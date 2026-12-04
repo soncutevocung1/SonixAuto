@@ -208,6 +208,18 @@ def seller_names(channel, saved_only=False) -> dict:
             names[home] = names["cua_hang"]
         elif names.get(home) and not names.get("cua_hang"):
             names["cua_hang"] = names[home]
+    # còn đúng 1 nhóm chưa có tên và kênh còn đúng 1 tên shop chưa dùng -> nhóm đó là shop còn lại
+    nhom = {k if not (k == "cua_hang" and home) else home for k in (seller_key(p) for p in ps) if k}
+    trong = [k for k in nhom if not names.get(k)]
+    if len(trong) == 1:
+        try:
+            from .config import load_settings
+            ds = [x.strip() for x in load_settings().get("channel_shops", {}).get(channel, []) or [] if x.strip()]
+        except Exception:
+            ds = []
+        con = [x for x in ds if x not in names.values() and x not in ("Shop 1", "Shop 2")]
+        if len(con) == 1:
+            names[trong[0]] = con[0]
     return names
 
 
