@@ -430,12 +430,10 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
             _len_truoc(w) or w.SetActive()
             auto.SendKeys("{Esc}")  # CapCut cũ: Esc tắt được hộp "Liên kết tệp phương tiện"
             time.sleep(0.8)
-        for _ in range(3):  # CapCut 9.9+: Esc không tắt hộp -> bấm Hủy
-            if not dong_hop_chan(w, log):
-                break
+        # hộp chặn hiện lại / hiện muộn: vòng chờ hộp Xuất bên dưới tự đóng (dong_hop_chan mỗi lần đọc màn hình)
         it = None
         for lan in range(3):
-            x0 = _doc(w)
+            x0 = _doc(w) if lan else []  # lần đầu chưa bấm gì: khỏi đọc màn hình
             if la_hop_xuat(x0):  # hộp Xuất đã mở sẵn (lần bấm trước) -> không bấm Ctrl+E nữa (bấm lại sẽ đóng hộp)
                 it = x0
                 break
