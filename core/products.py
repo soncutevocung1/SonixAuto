@@ -172,12 +172,43 @@ def _seller_file(channel):
     return SHOWCASE_DIR / f"{slug(channel)}_nguoi_ban.json"
 
 
-def seller_names(channel) -> dict:
-    """{mã người bán: tên shop bác đặt}."""
+def _home_seller(products) -> str:
+    """Mã người bán của shop kênh: người bán có nhiều sản phẩm nhất trong thẻ «Cửa hàng của tôi»."""
+    c = {}
+    for p in products:
+        if p.get("source") == "Cửa hàng của tôi" and p.get("seller_id"):
+            c[str(p["seller_id"])] = c.get(str(p["seller_id"]), 0) + 1
+    return max(c, key=c.get) if c else ""
+
+
+def seller_names(channel, saved_only=False) -> dict:
+    """{mã người bán: tên shop}. Ngoài tên bác đặt, app tự đoán: nhóm người bán chưa có tên mà bác đã ghi shop cho
+    vài sản phẩm của nhóm đó -> cả nhóm lấy tên được ghi nhiều nhất; 'cua_hang' đi theo người bán của shop kênh."""
     try:
-        return json.loads(_seller_file(channel).read_text(encoding="utf-8"))
+        saved = json.loads(_seller_file(channel).read_text(encoding="utf-8"))
     except Exception:
-        return {}
+        saved = {}
+    if saved_only:
+        return saved
+    names = {k: v for k, v in saved.items() if v}
+    ps = load_showcase(channel)["products"]
+    tags = shop_tags(channel)
+    votes = {}
+    for p in ps:
+        k, t = seller_key(p), tags.get(str(p["id"]), "")
+        if k and t:
+            votes.setdefault(k, {}).setdefault(t, 0)
+            votes[k][t] += 1
+    for k, v in votes.items():
+        if k not in names:
+            names[k] = max(v, key=v.get)
+    home = _home_seller(ps)
+    if home:
+        if names.get("cua_hang") and not names.get(home):
+            names[home] = names["cua_hang"]
+        elif names.get(home) and not names.get("cua_hang"):
+            names["cua_hang"] = names[home]
+    return names
 
 
 def save_seller_names(channel, names: dict):
@@ -196,9 +227,12 @@ def seller_key(p) -> str:
 
 def sellers(channel) -> list:
     """[(mã người bán, số sản phẩm, [id vài sản phẩm mẫu])], nhiều sản phẩm nhất trước."""
-    g = {}
-    for p in load_showcase(channel)["products"]:
+    g, ps = {}, load_showcase(channel)["products"]
+    home = _home_seller(ps)
+    for p in ps:
         k = seller_key(p)
+        if k == "cua_hang" and home:
+            k = home  # sản phẩm «Cửa hàng của tôi» chưa có mã người bán = cùng shop của kênh
         if k:
             g.setdefault(k, []).append(p["id"])
     return sorted(((k, len(v), v[:4]) for k, v in g.items()), key=lambda x: -x[1])

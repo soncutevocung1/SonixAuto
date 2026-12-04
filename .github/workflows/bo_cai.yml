@@ -74,6 +74,14 @@ jobs:
           name: SonixAuto_Setup_${{ env.VER }}
           path: dist/*.exe
 
+      - name: Ghi chu ban nay
+        shell: pwsh
+        run: |
+          $l = Get-Content GHI_CHU_PHIEN_BAN.md -Encoding utf8
+          $i = ($l | Select-String -Pattern '^## ' | Select-Object -First 2).LineNumber
+          $to = if ($i.Count -gt 1) { $i[1] - 2 } else { $l.Count - 1 }
+          $l[($i[0])..$to] | Set-Content ghi_chu_ban_nay.md -Encoding utf8
+
       - name: Dua len Releases
         uses: softprops/action-gh-release@v2
         with:
@@ -81,4 +89,18 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: dist/*.exe
           name: Sonix Auto ${{ env.VER }}
-          body_path: GHI_CHU_PHIEN_BAN.md
+          body_path: ghi_chu_ban_nay.md
+
+      # Kho gọn: chỉ giữ bản mới nhất (xoá bản phát hành + tag cũ v*). Bản "khuon-reup-aff" (khuôn dựng) giữ nguyên.
+      - name: Xoa ban phat hanh cu
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tags = gh release list -R $env:GITHUB_REPOSITORY -L 500 --json tagName -q '.[].tagName'
+          foreach ($t in $tags) {
+            if ($t -like 'v*' -and $t -ne "v$env:VER") {
+              gh release delete $t -R $env:GITHUB_REPOSITORY --cleanup-tag --yes
+              Write-Host "Da xoa $t"
+            }
+          }
