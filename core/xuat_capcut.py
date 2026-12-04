@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import subprocess
+import re
 import time
 import unicodedata
 from pathlib import Path
@@ -281,7 +282,7 @@ def dua_len_dau(ten: str):
         mp.write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
 
 
-def tat_capcut(giay=20):
+def tat_capcut(giay=12):
     w = _cua_so()
     if w:
         try:
@@ -374,11 +375,22 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         # đọc được, không có thì theo mép phải cửa sổ (luôn cách mép phải ~339 px).
         r0 = w.BoundingRectangle
 
+        giua = r0.left + (r0.right - r0.left) / 2
+
+        def la_du_an(t):  # OCR đọc "Dự án" thành "Dy�n", "Dvan", "Du an"...: so gần đúng
+            g = re.sub(r"[^a-z]", "", _kd(t))
+            return _kd(t) in DU_AN or g in ("projects", "project") or re.fullmatch(r"d[uyv]?a?n", g) is not None
+
         def trang_chu():
             x = _doc(w, anh("1_trangchu"))
             for xx, yy, t in x:
-                if _kd(t) in DU_AN and xx < r0.left + (r0.right - r0.left) / 2:
+                if la_du_an(t) and xx < giua:
                     return x, (xx, yy)
+            # không đọc ra chữ "Dự án": lấy theo hàng nút [Thùng rác] [Đồng bộ dự án] cùng dòng bên phải
+            nut = _tim([q for q in x if q[0] > giua], "thung rac", "trash", "dong b", "sync", chua=True)
+            if nut:
+                trai = [q for q in x if abs(q[1] - nut[1]) < 15 and q[0] < giua]
+                return x, ((min(trai)[0] if trai else r0.left + 260), nut[1])
             return None
         kq = _cho(trang_chu, 45, 1)
         if not kq:
