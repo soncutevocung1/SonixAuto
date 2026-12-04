@@ -903,7 +903,8 @@ D:\\SONIX_UP_VIDEO\\
                                keep_audio=int(ka0),
                                visibility=vis0, ai_content=int(ai0), disclosure=disc0,
                                music_mode=mus0.partition("::")[0] if mus0 != "none" else "none",
-                               music_ref=mus0.partition("::")[2])
+                               music_ref=mus0.partition("::")[2],
+                               music_by_user=int(mus0 == "none"))  # chọn Không thêm nhạc -> tool không tự gắn nhạc
                     n_new += 1
             worker.start()
             st.session_state["_ana_msg"] = n_new
@@ -1232,10 +1233,15 @@ for _ in _show(tabs[1]):
             r3 = st.columns([2.2, 1.2, 1.2])
             bm = r3[0].selectbox("Nhạc nền", mus_opts, key=f"bm_{_ck}", format_func=lambda x: mus_fmt.get(x, x),
                                  label_visibility="collapsed")
+            # chọn hết video của kênh -> áp dụng luôn cho video còn đang phân tích (xong sau vẫn giữ nhạc bác chọn)
+            _dang_pt = [x["id"] for x in db.list_jobs(["analyzing"], "tiktok", chname)] \
+                if sel_ids and set(sel_ids) == {x["id"] for x in jobs} else []
+            if _dang_pt:
+                st.caption(f"Còn {len(_dang_pt)} video đang phân tích: bấm Áp dụng nhạc thì các video đó cũng theo.")
             r3[1].button("Áp dụng nhạc", key=f"bma_{_ck}", disabled=not sel_ids, width="stretch", type="primary",
-                         on_click=lambda ids=sel_ids, v=bm: (
+                         on_click=lambda ids=sel_ids, v=bm, them=_dang_pt: (
                              _bulk_fav(ids) if v == "auto::favitem" else _bulk(
-                                 ids, music_mode=v.partition("::")[0] if v != "none" else "none",
+                                 ids + them, music_mode=v.partition("::")[0] if v != "none" else "none",
                                  music_ref=v.partition("::")[2], music_by_user=1)))
             with r3[2]:
                 _seg("Âm gốc của video đang chọn", [0, 1], _same("keep_audio", lambda v: 1 if v is None else int(v)),
