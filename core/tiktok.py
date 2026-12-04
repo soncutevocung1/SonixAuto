@@ -675,13 +675,49 @@ def _search(page, text):
 def _goto_page(modal, k):
     btn = _visible(modal.locator("button, li").filter(has_text=re.compile(rf"^\s*{k}\s*$")))
     if not btn:
-        return False
+        return _next_page(modal)  # trang k bị ẩn sau dấu "..." -> bấm mũi tên sang trang
     btn.click()
     _sleep(1.5, 2.5)
     return True
 
 
-def _find_product(page, pid, name):
+def _next_page(modal) -> bool:
+    """Bấm mũi tên ">" sang trang sau. False nếu đã ở trang cuối."""
+    arr = modal.locator("li[class*='right-arrow'], li[class*='pagination-next'], button[aria-label*='next' i]")
+    try:
+        if not arr.count():
+            return False
+        a = arr.last
+        cls = (a.get_attribute("class") or "") + (a.get_attribute("aria-disabled") or "")
+        if "disabled" in cls or "true" in cls or not a.is_visible():
+            return False
+        before = modal.inner_text()[:3000]
+        a.click()
+        _sleep(1.5, 2.5)
+        return modal.inner_text()[:3000] != before
+    except Exception:
+        return False
+
+
+# Hộp Thêm liên kết sản phẩm có 2 tab: "Cửa hàng của tôi" (sản phẩm shop của kênh) và "Trưng bày sản phẩm" (cả hàng
+# tiếp thị liên kết của shop khác). Phải đọc / tìm ở CẢ 2 tab.
+PRODUCT_TABS = [r"^(Cửa hàng của tôi|My shop|Your shop)$", r"^(Trưng bày sản phẩm|Showcase|Product showcase)$"]
+
+
+def _product_tabs(modal) -> list:
+    """Các tab sản phẩm đang có trong hộp (locator), theo thứ tự PRODUCT_TABS."""
+    out = []
+    for rx in PRODUCT_TABS:
+        el = modal.get_by_text(_rx(rx))
+        try:
+            if el.count() and el.last.is_visible():
+                out.append(el.last)
+        except Exception:
+            pass
+    return out
+
+
+def _find_in_tab(page, pid, name):
     row = _row_of(page, pid)
     if row:
         return row
@@ -696,6 +732,23 @@ def _find_product(page, pid, name):
         if not _goto_page(modal, k):
             break
         row = _row_of(page, pid)
+        if row:
+            return row
+    return None
+
+
+def _find_product(page, pid, name):
+    row = _find_in_tab(page, pid, name)
+    if row:
+        return row
+    # không có ở tab đang mở -> tìm ở tab còn lại ("Cửa hàng của tôi" / "Trưng bày sản phẩm")
+    for tab in _product_tabs(top_modal(page)):
+        try:
+            tab.click()
+            _sleep(1.5, 2.5)
+        except Exception:
+            continue
+        row = _find_in_tab(page, pid, name)
         if row:
             return row
     return None
@@ -1628,6 +1681,18 @@ def _parse_rows(rows):
     return res
 
 
+def _api_product(x, kieu) -> dict:
+    """1 sản phẩm trong dữ liệu TikTok -> dạng lưu Trưng bày của tool."""
+    cov = x.get("cover") or {}
+    img = (cov.get("url_list") or cov.get("thumb_url_list") or [""])[0]
+    st = x.get("stock_status")
+    return {"id": str(x.get("product_id")), "name": x.get("title") or "", "price": x.get("format_available_price") or "",
+            "stock": str(x.get("stock_num")) if x.get("stock_num") is not None else "",
+            "status": "Hết hàng" if st == 0 else "", "image": img,
+            "seller_id": str((x.get("seller_info") or {}).get("seller_id") or ""),
+            "source": "Cửa hàng của tôi" if kieu == "cua_hang" or x.get("source") == "Your shop" else "Trưng bày"}
+
+
 def sync_showcase(settings, channel, log=print):
     """Đọc toàn bộ Trưng bày sản phẩm của kênh (mở trang đăng bằng video đen, không đăng)."""
     from playwright.sync_api import sync_playwright
@@ -1642,19 +1707,49 @@ def sync_showcase(settings, channel, log=print):
             upload_file(page, blank)
             wait_uploaded(page, lock=lock)
             clear_popups(page)
+            api = {}  # dữ liệu TikTok trả về khi lật trang: đủ tên, giá, tồn kho, ảnh lớn, mã người bán
+            tong = {}
+
+            def on_resp(r):
+                kieu = "trung_bay" if "showcase_product/list" in r.url else "cua_hang" \
+                    if "selection/search" in r.url else ""
+                if not kieu:
+                    return
+                try:
+                    d = json.loads(r.body().decode("utf-8", "replace")).get("data") or {}
+                    if d.get("total") is not None:
+                        tong[kieu] = int(d["total"])
+                    for x in d.get("products") or []:
+                        api[str(x.get("product_id"))] = _api_product(x, kieu)
+                except Exception:
+                    pass
+            page.on("response", on_resp)
             _open_add_link(page, channel)
             modal = top_modal(page)
-            found, k = {}, 1
-            while True:
-                rows = _parse_rows(page.evaluate(SHOWCASE_JS))
-                new = [r for r in rows if r["id"] not in found]
-                for r in rows:
-                    found[r["id"]] = r
-                log(f"  - Trang {k}: {len(rows)} sản phẩm (mới {len(new)})")
-                lock.touch()
-                k += 1
-                if not _goto_page(modal, k):
-                    break
+            found = {}
+            tabs = _product_tabs(modal) or [None]
+            for ti, tab in enumerate(tabs):
+                ten_tab = (tab.inner_text().strip() if tab else "Trưng bày")
+                if tab is not None:
+                    tab.click()
+                    _sleep(2, 3)
+                k = 1
+                for _ in range(60):
+                    rows = _parse_rows(page.evaluate(SHOWCASE_JS))
+                    new = [r for r in rows if r["id"] not in found]
+                    for r in rows:
+                        found.setdefault(r["id"], r)
+                    log(f"  - {ten_tab} · trang {k}: {len(rows)} sản phẩm (mới {len(new)})")
+                    lock.touch()
+                    k += 1
+                    if not _goto_page(modal, k):
+                        break
+            for pid, x in api.items():  # thông tin đầy đủ từ TikTok đè lên chữ đọc trên trang
+                found[pid] = {**found.get(pid, {}), **{k_: v for k_, v in x.items() if v not in ("", None)}}
+            if tong:
+                log("  - TikTok báo: " + ", ".join(f"{'Cửa hàng của tôi' if k_ == 'cua_hang' else 'Trưng bày'} "
+                                                  f"{v} sản phẩm" for k_, v in tong.items())
+                    + f" → đọc được {len(found)} mã (trùng nhau tính 1)")
             products = list(found.values())
             img_dir = SHOWCASE_DIR / slug(channel)
             img_dir.mkdir(parents=True, exist_ok=True)
