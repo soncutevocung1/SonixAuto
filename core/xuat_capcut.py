@@ -362,12 +362,12 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
     w = _cho(_cua_so, 90, 2)
     if not w:
         raise XuatError("CapCut không mở lên")
-    time.sleep(6)
+    time.sleep(2)  # trang chủ còn đang vẽ: phần dưới tự chờ chữ "Dự án" hiện ra
     anh = (lambda n: str(anh_dir / f"{n}.png")) if anh_dir else (lambda n: "")
     try:
         _len_truoc(w) or w.SetActive()
         auto.SendKeys("{Esc}")  # tắt thông báo / quảng cáo nếu có
-        time.sleep(1)
+        time.sleep(0.5)
         DU_AN = ("du an", "dy an", "du án", "dv an", "projects")
         # Hàng "Dự án": [Dự án] ........ [kính lúp] [lưới] [Thùng rác] [Đồng bộ dự án]. Chữ nhỏ trên nút hay bị
         # OCR đọc sai ("Thùng rác" -> "gu buqu"), nên chỉ cần thấy chữ "Dự án" ở nửa trái; kính lúp tính theo nút
@@ -380,7 +380,7 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
                 if _kd(t) in DU_AN and xx < r0.left + (r0.right - r0.left) / 2:
                     return x, (xx, yy)
             return None
-        kq = _cho(trang_chu, 40, 2)
+        kq = _cho(trang_chu, 45, 1)
         if not kq:
             raise XuatError("Không thấy mục Dự án ở trang chủ CapCut")
         it, (hx, hy) = kq
@@ -403,16 +403,21 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
             if not ww:
                 return None
             x = _doc(ww)
-            return (ww, x) if _tim(x, "nhap", "import", "dong thoi gian", "timeline", chua=True) else None
-        r = _cho(vao, 60, 3)
+            # hộp "Liên kết tệp phương tiện" hiện ngay khi mở dự án, che màn hình chỉnh sửa -> cũng tính là đã vào
+            if _tim(x, "nhap", "import", "dong thoi gian", "timeline", *HOP_CHAN, chua=True):
+                return ww, x
+            return None
+        r = _cho(vao, 90, 1.5)
         if not r:
             raise XuatError("Không mở được dự án")
-        w = r[0]
-        time.sleep(3)
-        for _ in range(2):  # hộp "Liên kết tệp phương tiện" (file cũ của khuôn) -> bỏ qua
+        w, x0 = r
+        if dong_hop_chan(w, log, x0):  # hộp chặn đã thấy -> đóng luôn, không phải chờ
+            time.sleep(0.5)
+        else:
+            time.sleep(1.5)
             _len_truoc(w) or w.SetActive()
-            auto.SendKeys("{Esc}")
-            time.sleep(1)
+            auto.SendKeys("{Esc}")  # CapCut cũ: Esc tắt được hộp "Liên kết tệp phương tiện"
+            time.sleep(0.8)
         for _ in range(3):  # CapCut 9.9+: Esc không tắt hộp -> bấm Hủy
             if not dong_hop_chan(w, log):
                 break
@@ -483,15 +488,15 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         _doc(w, anh("3b_dang_xuat"))
         t0 = time.time()
         log("Đang xuất...")
-        f = _cho(thay, 300, 3)
+        f = _cho(thay, 300, 1.5)
         if not f:
             raise XuatError("Không thấy file xuất ra (quá 5 phút)")
         last, same = -1, 0
-        while same < 4 and time.time() - t0 < 900:  # chờ file thôi lớn lên
+        while same < 3 and time.time() - t0 < 900:  # chờ file thôi lớn lên
             s = os.path.getsize(f)
             same = same + 1 if s == last and s > 0 else 0
             last = s
-            time.sleep(2)
+            time.sleep(1.5)
         log(f"Xuất xong {time.time() - t0:.0f} giây, {last / 1e6:.0f} MB")
         it = _doc(w, anh("4_xong"))
         d = _tim(it, "dong", "close", "done")
