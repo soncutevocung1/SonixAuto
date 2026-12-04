@@ -98,6 +98,40 @@ def _len_truoc(w):
         return False
 
 
+_ANH_CUOI = [None, None]  # ảnh chụp lần _doc gần nhất + vị trí trên màn hình (để tìm nút theo màu)
+
+
+def _nut_mau_xanh(hang_y, anh=None):
+    """Tâm nút xanh ngọc (nút Xuất của CapCut) trên hàng y (toạ độ màn hình). None nếu không thấy."""
+    try:
+        import numpy as np
+        img, bb = anh or _ANH_CUOI
+        if img is None:
+            return None
+        a = np.asarray(img.convert("RGB")).astype(int)
+        yy = int(hang_y - bb[1])
+        if not 3 <= yy < a.shape[0] - 3:
+            return None
+        row = a[yy - 3:yy + 4]
+        m = ((row[:, :, 0] < 90) & (row[:, :, 1] > 150) & (row[:, :, 2] > 160)).any(0)
+        xs = np.where(m)[0]
+        if len(xs) < 30:
+            return None
+        # lấy khối liền dài nhất (nút), bỏ chấm xanh lẻ
+        khoi, bd = [], xs[0]
+        for i in range(1, len(xs) + 1):
+            if i == len(xs) or xs[i] - xs[i - 1] > 3:
+                khoi.append((bd, xs[i - 1]))
+                if i < len(xs):
+                    bd = xs[i]
+        a0, a1 = max(khoi, key=lambda k: k[1] - k[0])
+        if a1 - a0 < 30:
+            return None
+        return int((a0 + a1) / 2 + bb[0]), int(hang_y)
+    except Exception:
+        return None
+
+
 def _doc(w, luu: str = ""):
     """Chụp cửa sổ CapCut, đọc chữ -> [(x, y, chữ)] theo toạ độ màn hình."""
     import numpy as np
@@ -106,6 +140,7 @@ def _doc(w, luu: str = ""):
     r = w.BoundingRectangle
     bb = (r.left, r.top, r.right, r.bottom)
     img = ImageGrab.grab(bbox=bb, all_screens=True)
+    _ANH_CUOI[:] = [img, bb]
     if luu:
         img.save(luu)
     res, _ = _ocr()(np.array(img)[:, :, ::-1])
@@ -178,6 +213,50 @@ def dong_hop_chan(w, log=print, items=None) -> bool:
         auto.SendKeys("{Esc}")
     time.sleep(1.2)
     return True
+
+
+_DAU_HOP_XUAT = ("xuat sang", "export to", "phan giai", "resolution", "dinh dang", "format", "khung hinh",
+                 "frame rate", "toc do bit", "bit rate", "bitrate", "bo ma hoa", "codec")
+
+
+def la_hop_xuat(x) -> bool:
+    """Màn hình đang mở hộp Xuất? (CapCut 9.9 đổi chữ: OCR có lúc đọc sai "Xuất sang" -> dựa vào nhiều dấu hiệu)."""
+    n = sum(1 for c in _DAU_HOP_XUAT if _tim(x, c, chua=True))
+    tieu_de = any(_kd(t).replace(" ", "").startswith(("xuat-", "export-")) for _, _, t in x)
+    return n >= 2 or (tieu_de and n >= 1)
+
+
+def o_xuat(it, anh=None):
+    """Trong hộp Xuất: (thư mục 'Xuất sang' đọc được, toạ độ nút Xuất xanh) — None nếu không tìm ra."""
+    import re as _re
+    duong_it = [(x, y, t) for x, y, t in it if _re.match(r"^[a-z]:[/\\]", _kd(t))]
+    xs = _tim(it, "xuat sang", "export to", chua=True)
+    if xs:
+        cung = [q for q in duong_it if abs(q[1] - xs[1]) < 14]
+        duong_it = cung or duong_it
+    duong = duong_it[0][2] if duong_it else ""
+    if not xs and duong_it:  # nhãn "Xuất sang" đọc sai chữ: lấy chữ bên trái cùng hàng với đường dẫn
+        hang = [q for q in it if abs(q[1] - duong_it[0][1]) < 14 and q[0] < duong_it[0][0] - 40]
+        xs = min(hang)[:2] if hang else None
+    # hàng dưới cùng: "Khoảng thời gian: .. | Kích thước: .." + [Xuất] [Hủy]
+    kt = next(((x, y) for x, y, t in it if any(c in _kd(t) for c in ("khoang th", "kich th", "duration", "size:"))
+               or _re.search(r"\d+\s*mb\b", _kd(t))), None)
+    huy = next(((x, y) for x, y, t in it if _kd(t) in ("huy", "cancel", "hoy", "huv", "hiy")), None)
+    hang_y = kt[1] if kt else huy[1] if huy else None
+    p = _nut_mau_xanh(hang_y, anh) if hang_y is not None else None
+    if p is None and hang_y is not None:  # không tìm được theo màu -> theo chữ
+        tu_x = kt[0] + 250 if kt else 0
+        nut = sorted((x, y) for x, y, t in it if abs(y - hang_y) < 25 and x > tu_x and len(_kd(t)) <= 8)
+        # KHÔNG lấy chữ "Xuất" ở thanh trên cùng cửa sổ (bấm vào sẽ mở lại hộp Xuất): chỉ tìm trên hàng dưới cùng
+        if len(nut) >= 2:
+            p = nut[0]
+        elif huy:
+            p = (huy[0] - 80, huy[1])
+        elif nut:
+            p = nut[0]
+        elif xs:
+            p = (xs[0] + 202, hang_y)
+    return duong, p
 
 
 def dua_len_dau(ten: str):
@@ -339,9 +418,13 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
                 break
         it = None
         for lan in range(3):
+            x0 = _doc(w)
+            if la_hop_xuat(x0):  # hộp Xuất đã mở sẵn (lần bấm trước) -> không bấm Ctrl+E nữa (bấm lại sẽ đóng hộp)
+                it = x0
+                break
             _len_truoc(w) or w.SetActive()
             auto.SendKeys("{Ctrl}e")
-            it = _cho(lambda: (lambda x: x if _tim(x, "xuat sang", "export to", chua=True) else
+            it = _cho(lambda: (lambda x: x if la_hop_xuat(x) else
                                (dong_hop_chan(w, log, x) and None))(_doc(w, anh("2_xuat"))), 15, 1.5)
             if it:
                 break
@@ -372,17 +455,9 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         auto.SendKeys(token)
         time.sleep(0.8)
         it = _doc(w, anh("3_ten"))
-        xs0 = _tim(it, "xuat sang", "export to", chua=True)
-        # ô "Xuất sang" (thư mục CapCut lưu file, nhớ từ lần xuất trước) nằm cùng hàng, bên phải nhãn
-        duong = next((t for x, y, t in it if xs0 and abs(y - xs0[1]) < 14 and x > xs0[0] + 40 and ":" in t), "")
+        duong, p = o_xuat(it)
         if duong:
             log(f"   CapCut lưu vào: {duong}")
-        xs = _tim(it, "xuat sang", "export to", chua=True)
-        kt = _tim(it, "khoang thoi gian", "kich thuoc", "duration", "size", chua=True)
-        # Nút Xuất xanh của hộp (chữ trắng nền xanh, OCR hay không đọc được) nằm cùng hàng "Khoảng thời gian",
-        # thẳng cột với ô "Xuất sang" + 202 px. KHÔNG lấy chữ "Xuất" ở thanh trên cùng cửa sổ (mở lại hộp Xuất).
-        nut = [(x, y) for x, y, t in it if _kd(t) in ("xuat", "export") and kt and abs(y - kt[1]) < 25]
-        p = nut[0] if nut else ((xs[0] + 202, kt[1]) if xs and kt else None)
         if not p:
             raise XuatError("Không thấy nút Xuất")
         noi = _thu_muc_tim(duong)
