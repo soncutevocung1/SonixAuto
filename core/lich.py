@@ -157,6 +157,32 @@ def dang_bu(ids, per_batch=3, gap_min=30) -> int:
     return len(jobs)
 
 
+def sua_gio_hong(settings, channel) -> int:
+    """Trước khi xác nhận: GIỮ NGUYÊN giờ bác đã xếp, chỉ dời video có giờ hỏng (đã qua / quá sát giờ đăng / trùng giờ
+    video khác) sang khung trống gần nhất. (Trước đây dồn lại cả lịch -> giờ bác xếp bị lệch, ngày đầu hụt video.)"""
+    if post_now(settings, channel):
+        return 0
+    js = sorted([j for j in db.list_jobs(["draft"], "tiktok", channel) if j.get("scheduled_at")],
+                key=lambda j: (j["scheduled_at"], j["id"]))
+    som = datetime.now() + timedelta(minutes=25)  # TikTok cần hẹn trước >= 15 phút, chừa thời gian đẩy video lên
+    taken = set(db.taken_times(channel))
+    hong = []
+    for j in js:
+        t = _dt(j["scheduled_at"])
+        if not t or t < som or j["scheduled_at"] in taken:
+            hong.append(j)
+        else:
+            taken.add(j["scheduled_at"])
+    if not hong:
+        return 0
+    p = channel_plan(settings, channel)
+    times = sch.plan(len(hong), som, settings["golden_hours"], p["per_day"], p["gap_min"], p["start"], p["end"],
+                     False, p["golden_per_slot"], taken=taken)
+    for j, t in zip(hong, times):
+        db.update_job(j["id"], scheduled_at=t.strftime(FMT))
+    return len(hong)
+
+
 def don_lich(settings, channel) -> int:
     """Dồn lại lịch các video CHỜ DUYỆT của kênh (giữ thứ tự): lấp chỗ trống do bỏ / xoá video, bỏ giờ trùng, giờ đã
     qua. Video bác tự đặt giờ thì giữ nguyên. Trả về số video đã đổi giờ."""

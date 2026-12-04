@@ -1574,9 +1574,9 @@ for _ in _show(tabs[1]):
                 st.session_state[f"cf_err_{slug(chn)}"] = bad
                 return
             now_ = datetime.now()
-            try:  # trước khi xác nhận: lấp chỗ trống / giờ trùng / giờ đã qua của các video chờ duyệt
+            try:  # trước khi xác nhận: giữ giờ bác đã xếp, chỉ dời video giờ đã qua / quá sát / trùng giờ
                 from core import lich as _l
-                _l.don_lich(S, chn)
+                _l.sua_gio_hong(S, chn)
             except Exception:
                 pass
             if post_now(S, chn) and len(ids) > 1:  # đăng ngay nhiều video: sắp theo thứ tự đăng bác chọn
