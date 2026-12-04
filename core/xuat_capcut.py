@@ -143,6 +143,43 @@ def _cho(dk, giay, buoc=1.0):
     return None
 
 
+HOP_CHAN = ("lien ket tep", "link media", "relink", "khong tim thay mot so tep", "media not found", "missing media")
+
+
+def _nut_huy(x, tieu_de):
+    """Toạ độ nút Hủy của hộp "Liên kết tệp phương tiện". Chữ "Hủy" nhỏ trên nền xám OCR hay đọc sót -> lấy theo
+    nút xanh "Liên kết tệp phương tiện" (Hủy nằm ngay bên phải, cách ~115 px)."""
+    huy = [(xx, yy) for xx, yy, t in x if _kd(t) in ("huy", "cancel", "bo qua", "skip") and yy > tieu_de[1]]
+    if huy:
+        return max(huy, key=lambda q: q[1])
+    nut = [(xx, yy) for xx, yy, t in x if yy > tieu_de[1] and len(_kd(t)) <= 30
+           and (_kd(t).startswith("lien ket tep") or _kd(t).startswith("link media") or _kd(t) == "relink")]
+    if nut:
+        xx, yy = max(nut, key=lambda q: (q[1], q[0]))
+        return xx + 115, yy
+    return None
+
+
+def dong_hop_chan(w, log=print, items=None) -> bool:
+    """Hộp che màn hình chỉnh sửa (vd "Liên kết tệp phương tiện": file cũ còn sót trong khuôn). CapCut 9.9 trở đi
+    bấm Esc không tắt nữa -> bấm nút Hủy / Cancel của hộp. True nếu đã đóng 1 hộp."""
+    x = items if items is not None else _doc(w)
+    tieu_de = _tim(x, *HOP_CHAN, chua=True)
+    if not tieu_de:
+        return False
+    tieu_de = min(((xx, yy) for xx, yy, t in x if any(c in _kd(t) for c in HOP_CHAN)), key=lambda q: q[1])
+    p = _nut_huy(x, tieu_de)
+    if p:
+        _bam(w, *p)
+        log("   đóng hộp «Liên kết tệp phương tiện» (file cũ của khuôn) → Hủy")
+    else:
+        import uiautomation as auto
+        _len_truoc(w) or w.SetActive()
+        auto.SendKeys("{Esc}")
+    time.sleep(1.2)
+    return True
+
+
 def dua_len_dau(ten: str):
     """Cho dự án `ten` thành mới chỉnh sửa nhất (CapCut xếp lên đầu trang chủ). CapCut phải đang tắt."""
     now = int(time.time() * 1_000_000)
@@ -297,10 +334,18 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
             _len_truoc(w) or w.SetActive()
             auto.SendKeys("{Esc}")
             time.sleep(1)
-        _len_truoc(w) or w.SetActive()
-        auto.SendKeys("{Ctrl}e")
-        it = _cho(lambda: (lambda x: x if _tim(x, "xuat sang", "export to", chua=True) else None)(_doc(w, anh("2_xuat"))),
-                  20, 1.5)
+        for _ in range(3):  # CapCut 9.9+: Esc không tắt hộp -> bấm Hủy
+            if not dong_hop_chan(w, log):
+                break
+        it = None
+        for lan in range(3):
+            _len_truoc(w) or w.SetActive()
+            auto.SendKeys("{Ctrl}e")
+            it = _cho(lambda: (lambda x: x if _tim(x, "xuat sang", "export to", chua=True) else
+                               (dong_hop_chan(w, log, x) and None))(_doc(w, anh("2_xuat"))), 15, 1.5)
+            if it:
+                break
+            log(f"   chưa mở được hộp Xuất, thử lại (lần {lan + 2})")
         if not it:
             raise XuatError("Không mở được hộp Xuất (Ctrl+E)")
         # độ phân giải 1080P
