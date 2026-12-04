@@ -342,7 +342,7 @@ def build_content(d: dict, clips: list, voice: str, music: str = "", title_parts
         _set_range(s, pos, dur, _us(src_start), int(dur * speed))
         if s.get("clip"):
             s["clip"].setdefault("transform", {"x": 0.0, "y": 0.0})
-            s["clip"]["transform"]["y"] = max(0.0, min(float(y), VIDEO_Y_MAX))
+            s["clip"]["transform"]["y"] = max(-1.0, min(float(y), VIDEO_Y_MAX if y == VIDEO_Y else 1.0))
         new_segs.append(s)
         pos += dur
         if i > 2000:
@@ -478,10 +478,52 @@ def _tu_du(dst: Path, khuon: Path = None):
             f.write_text(t2, encoding="utf-8")
 
 
+KHUON_GOC = "mẫu"  # khuôn đầu tiên (đẩy video lên 0.53 theo dải xanh); khuôn khác: giữ vị trí video bác đặt trong khuôn
+
+
+def danh_sach_khuon() -> list:
+    """Các dự án CapCut dùng làm khuôn: tên bắt đầu bằng 'Mẫu' (vd 'mẫu', 'Mẫu 1', 'Mẫu 2')."""
+    out = []
+    if CAPCUT_DRAFTS.exists():
+        for p in CAPCUT_DRAFTS.iterdir():
+            if p.is_dir() and _nfc(p.name).lower().startswith(_nfc("mẫu")) and (p / "draft_content.json").exists():
+                out.append(p.name)
+    return sorted(out, key=lambda x: (_nfc(x).lower() != _nfc(KHUON_GOC), _nfc(x).lower()))
+
+
+def kiem_khuon(template: str) -> str:
+    """'' nếu khuôn dùng được, không thì câu báo thiếu gì."""
+    f = CAPCUT_DRAFTS / template / "draft_content.json"
+    if not f.exists():
+        return f"Không thấy dự án '{template}' trong CapCut trên máy này (khuôn trên đám mây phải mở 1 lần cho tải về)"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+    except Exception as e:
+        return f"Không đọc được khuôn: {e}"
+    try:
+        _tracks(d)
+    except CapCutError:
+        return "Khuôn cần có ít nhất 1 lớp video chính và 1 lớp giọng đọc (âm thanh)"
+    if not d["materials"].get("texts"):
+        return "Khuôn chưa có chữ tiêu đề"
+    return ""
+
+
+def _video_y_khuon(template: str, d: dict) -> float:
+    if _nfc(template).lower() == _nfc(KHUON_GOC).lower():
+        return VIDEO_Y
+    try:
+        s = _tracks(d)["main"]["segments"][0]
+        return float(((s.get("clip") or {}).get("transform") or {}).get("y") or 0.0)
+    except Exception:
+        return 0.0
+
+
 def tao_du_an(template: str, name: str, clips: list, voice: str, music: str = "", title_parts=None,
-              music_volume: float = None, video_y: float = VIDEO_Y, nhan: str = None) -> dict:
+              music_volume: float = None, video_y: float = None, nhan: str = None) -> dict:
     """Tạo dự án CapCut mới. Trả về {'name', 'path', 'duration'}.
-    nhan: chữ nhãn nhỏ nền vàng (None = giữ như khuôn, '' = bỏ nhãn)."""
+    nhan: chữ nhãn nhỏ nền vàng (None = giữ như khuôn, '' = bỏ nhãn).
+    video_y: độ đẩy video lên (None = theo khuôn)."""
     if capcut_dang_mo():
         raise CapCutError("CapCut đang mở. Bác tắt CapCut rồi bấm lại.")
     src = CAPCUT_DRAFTS / template
@@ -493,6 +535,8 @@ def tao_du_an(template: str, name: str, clips: list, voice: str, music: str = ""
     dst = CAPCUT_DRAFTS / name
 
     d = json.loads((src / "draft_content.json").read_text(encoding="utf-8"))
+    if video_y is None:
+        video_y = _video_y_khuon(template, d)
     total = build_content(d, clips, voice, music, title_parts, music_volume, video_y)
     if nhan is not None:
         set_nhan(d, nhan)

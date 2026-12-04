@@ -93,13 +93,31 @@ def kenh_dung(S: dict) -> list:
     return co if chon is None else [k for k in chon if k in co]
 
 
-def goi_y_viet(S: dict, co_phong_cach: bool) -> str:
+def nguon_viet(S: dict) -> tuple:
+    """Viết theo đâu (ô 'Viết theo' ở mục 1. Kịch bản): S['edit_viet_theo'] = '' (phong cách mẫu ở mục 0)
+    hoặc 'kenh:<tên kênh tham khảo>'. Trả về (phong_cach, [lời mẫu], phần thêm vào lời nhắc, tên hiển thị)."""
+    from core import mau, tham_khao
+    chon = S.get("edit_viet_theo") or ""
+    if chon.startswith("kenh:"):
+        k = chon[5:]
+        pc, loi = tham_khao.phong_cach_kenh(THAM_KHAO_DIR / k)
+        if pc:
+            return pc, loi, goi_y_viet(S, True, chi_tieu_de=True), f"kênh {k}"
+    _p = mau.doc(S["edit_phong_cach"]) if S.get("edit_phong_cach") else {}
+    pc = _p if _p.get("nhip") or _p.get("cach_viet") else {}
+    if pc:
+        return pc, mau.loi_mau(pc["ten"]), goi_y_viet(S, True), f"phong cách {pc['ten']}"
+    ref = kich_ban_tham_khao()
+    return {}, [x for k in kenh_dung(S) for x in ref.get(k, [])], goi_y_viet(S, False), "công thức mặc định"
+
+
+def goi_y_viet(S: dict, co_phong_cach: bool, chi_tieu_de: bool = False) -> str:
     """Phần thêm vào lời nhắc AI khi viết: dạng content kênh tham khảo đã phân tích + tiêu đề mẫu người dùng nhập.
     co_phong_cach: đang viết theo phong cách mẫu -> thêm vài kịch bản của kênh tham khảo (không thì chúng đã là mẫu)."""
     from core import tham_khao
     ref = kich_ban_tham_khao()
     phan = []
-    for k in kenh_dung(S):
+    for k in ([] if chi_tieu_de else kenh_dung(S)):  # viết theo hẳn 1 kênh -> không trộn kênh khác
         pt = tham_khao.doc_phan_tich(THAM_KHAO_DIR / k)
         if pt:
             phan.append(f"* Kênh {k}:\n{pt.get('mo_ta', '')}\nCách viết: {pt.get('cach_viet', '')}\n"
@@ -171,8 +189,13 @@ def chon_canh(sp_key: str, kb: dict, giong_path: str, S: dict, luoi: bool = True
     return canh.chon(sp_key, canh.chia_cau(kb["loi"], dur), seed=seed, luoi=luoi, nhip=nhip_phong_cach(S))
 
 
+def khuon_cua(S: dict, kenh: str = "") -> str:
+    """Khuôn CapCut dùng cho kênh nhận video (nhớ riêng từng kênh, mục 4); chưa chọn -> khuôn mặc định."""
+    return ((S.get("edit_khuon_kenh") or {}).get(kenh or "") or S.get("edit_template") or TEMPLATE)
+
+
 def tao_du_an(sp_key: str, kb: dict, giong_path: str, S: dict, ten: str = "", nhac: str = "", luoi: bool = True,
-              seed=None, nhip: float = None, clips: list = None) -> dict:
+              seed=None, nhip: float = None, clips: list = None, khuon: str = "") -> dict:
     """Chọn cảnh theo câu thoại (hoặc dùng clips đã duyệt) rồi tạo dự án CapCut.
     nhac: đường dẫn file nhạc, '' = ngẫu nhiên, 'none' = không. nhip: giây mỗi cảnh (None = theo phong cách đang chọn)."""
     from core import canh
@@ -190,7 +213,8 @@ def tao_du_an(sp_key: str, kb: dict, giong_path: str, S: dict, ten: str = "", nh
         src = nhac or (str(random.choice(musics)) if musics else "")
         music = capcut_draft.tach_nhac(src, EDIT_DIR / "nhac") if src else ""
     ten = ten_an_toan(ten or f"SONIX {kich_ban.SAN_PHAM[sp_key]['ten']} {time.strftime('%d-%m %H%M')}")
-    return capcut_draft.tao_du_an(S.get("edit_template") or TEMPLATE, ten, clips, giong_path, music, kb["tieu_de"],
+    return capcut_draft.tao_du_an(khuon or S.get("edit_template") or TEMPLATE, ten, clips, giong_path, music,
+                                  kb["tieu_de"],
                                   nhan=nhan_cua(kb, S))
 
 
@@ -217,7 +241,7 @@ def xuat(ten_du_an: list, S: dict, kenh: str, log=print) -> list:
 
 
 def lam_video(sp_key: str, kb: dict, S: dict, ten: str = "", nhac: str = "", luoi: bool = True, seed=None,
-              log=print, kenh: str = "") -> dict:
+              log=print, kenh: str = "", khuon: str = "") -> dict:
     """1 nút: lồng tiếng (nếu chưa có / lời đã đổi) -> chọn cảnh (hoặc dùng cảnh đã duyệt) -> tạo dự án CapCut."""
     g = kb.get("giong")
     if not g or not Path(g).exists():
@@ -231,8 +255,9 @@ def lam_video(sp_key: str, kb: dict, S: dict, ten: str = "", nhac: str = "", luo
         log("Chọn cảnh theo từng câu...")
         clips = chon_canh(sp_key, kb, g, S, luoi=luoi, seed=seed)
     cho_capcut_tat(log)
-    log("Tạo dự án CapCut...")
-    r = tao_du_an(sp_key, kb, g, S, ten=ten, nhac=nhac, luoi=luoi, clips=clips)
+    khuon = khuon or khuon_cua(S, kenh)
+    log(f"Tạo dự án CapCut từ khuôn '{khuon}'...")
+    r = tao_du_an(sp_key, kb, g, S, ten=ten, nhac=nhac, luoi=luoi, clips=clips, khuon=khuon)
     log(f"Đã tạo dự án: {r['name']} ({r['duration']:.1f} giây)")
     if kenh:
         xuat([r["name"]], S, kenh, log)
@@ -240,12 +265,10 @@ def lam_video(sp_key: str, kb: dict, S: dict, ten: str = "", nhac: str = "", luo
 
 
 def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", luoi: bool = True, log=print,
-              kenh: str = "") -> list:
+              kenh: str = "", khuon: str = "") -> list:
     """Làm n video liền: mỗi video AI viết lời mới (khác các bản trước) -> lồng tiếng -> chọn cảnh -> dự án CapCut."""
-    from core import mau
-    pc = mau.doc(S["edit_phong_cach"]) if S.get("edit_phong_cach") else {}
-    ref = kich_ban_tham_khao()
-    mau_loi = mau.loi_mau(pc["ten"]) if pc else [x for k in kenh_dung(S) for x in ref.get(k, [])]
+    pc, mau_loi, them, ten_viet = nguon_viet(S)
+    log(f"Viết theo {ten_viet}")
     da, out = [], []
     stamp = time.strftime("%d-%m %H%M")
     for i in range(1, n + 1):
@@ -253,7 +276,7 @@ def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", l
         y = y_tuong + (("\nĐÃ VIẾT CÁC BẢN SAU, bản này phải khác câu mở và cách dẫn: " + " | ".join(da[-4:]))
                        if da else "")
         try:
-            kb = kich_ban.viet(sp_key, mau_loi, S, y_tuong=y, phong_cach=pc or None, them=goi_y_viet(S, bool(pc)))
+            kb = kich_ban.viet(sp_key, mau_loi, S, y_tuong=y, phong_cach=pc or None, them=them)
         except Exception as e:
             log(f"Viết lời lỗi: {e}")
             continue
@@ -263,7 +286,7 @@ def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", l
         luu.write_text(json.dumps(kb, ensure_ascii=False, indent=1), encoding="utf-8")  # lời từng video để xem lại
         try:
             r = lam_video(sp_key, kb, S, ten=f"SONIX {kich_ban.SAN_PHAM[sp_key]['ten'].upper()} {stamp} #{i}",
-                          nhac=nhac, luoi=luoi, seed=i * 7, log=log)
+                          nhac=nhac, luoi=luoi, seed=i * 7, log=log, khuon=khuon or khuon_cua(S, kenh))
             out.append(r)
         except Exception as e:
             log(f"Video {i} lỗi: {e}")

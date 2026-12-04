@@ -105,13 +105,14 @@ def main(argv):
                 kb = json.loads(Path(cfg["kb"]).read_text(encoding="utf-8"))
                 try:
                     edit_video.lam_video(cfg["sp"], kb, S, ten=cfg.get("ten", ""), nhac=cfg.get("nhac", ""),
-                                         luoi=cfg.get("luoi", True), log=log, kenh=cfg.get("kenh", ""))
+                                         luoi=cfg.get("luoi", True), log=log, kenh=cfg.get("kenh", ""),
+                                         khuon=cfg.get("khuon", ""))
                 finally:
                     Path(cfg["kb"]).write_text(json.dumps(kb, ensure_ascii=False, indent=1), encoding="utf-8")
             else:
                 edit_video.hang_loat(cfg["sp"], int(cfg["n"]), S, y_tuong=cfg.get("y_tuong", ""),
                                      nhac=cfg.get("nhac", ""), luoi=cfg.get("luoi", True), log=log,
-                                     kenh=cfg.get("kenh", ""))
+                                     kenh=cfg.get("kenh", ""), khuon=cfg.get("khuon", ""))
         elif kind == "xoay":
             from core import xoay
             cfg = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
@@ -137,23 +138,11 @@ def main(argv):
             from core import tham_khao
             ten, f = argv[1], argv[2]
             links = [ln.strip() for ln in Path(f).read_text(encoding="utf-8").splitlines() if ln.strip()]
-            mo = []
-            for ln in links:  # link kênh (@ten, không có /video/) -> lấy ~12 video mới nhất của kênh
-                if "/video/" not in ln and "@" in ln:
-                    try:
-                        ds = tham_khao.danh_sach_video(ln, 12)
-                        log(f"Kênh {ln}: lấy {len(ds)} video")
-                        mo += [v["url"] for v in ds]
-                    except Exception as e:
-                        log(f"Không lấy được danh sách video của kênh {ln} ({e}). Dán link từng video thay thế.")
-                else:
-                    mo.append(ln)
-            links = list(dict.fromkeys(mo))
-            tham_khao.quet_kenh(links, DATA_DIR / "edit" / "tham_khao" / ten, n=len(links), log=log)
+            so_hoc = int(argv[3]) if len(argv) > 3 else 20
+            # link kênh (@ten) -> lấy các video NHIỀU VIEW NHẤT của kênh; link video -> học đúng video đó
             try:
-                from core.config import load_settings
-                tham_khao.phan_tich(DATA_DIR / "edit" / "tham_khao" / ten, load_settings(), log=log)
-            except Exception as e:
+                tham_khao.hoc_kenh(DATA_DIR / "edit" / "tham_khao" / ten, links, S, so_hoc=so_hoc, log=log)
+            except ValueError as e:
                 log(f"Chưa phân tích được dạng content: {e}")
         else:
             raise ValueError(f"Không biết việc {kind}")

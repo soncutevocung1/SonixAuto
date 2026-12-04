@@ -1,6 +1,11 @@
 # Ghi chú phiên bản Sonix Auto
 
 
+## 2.12.11 · Edit Video: nhiều khuôn CapCut, viết theo kênh
+- **Chọn khuôn CapCut theo kênh** (mục 4): mọi dự án CapCut tên bắt đầu bằng **Mẫu** (vd *mẫu*, *Mẫu 1*, *Mẫu 2*) đều dùng làm khuôn được. Mỗi kênh nhớ 1 khuôn riêng, video các kênh không còn giống nhau. Muốn sửa khuôn: mở dự án đó trong CapCut, sửa nền / chữ / vị trí video, tắt CapCut; video tạo sau dùng bản đã sửa.
+- **Viết theo kênh** (mục 1): ô *Viết theo* chọn *Phong cách mẫu* hoặc *Cách viết kênh X*. AI viết lời giống kênh đã học (mở đầu, nhịp, xưng hô, độ dài, cách chốt), áp dụng cả Làm hàng loạt.
+- **Học kênh theo video nhiều view**: dán link kênh, chọn số video học, app tự đọc lượt xem và học các video nhiều view nhất. Nút **Học thêm** để học thêm video mới lên top. Sửa lỗi không đọc được trang kênh TikTok và lỗi tải tiếng khi máy có phần mềm diệt virus quét HTTPS.
+
 ## 2.12.10
 - *Shop của từng sản phẩm*: chọn shop cho sản phẩm **không còn làm mờ / tải lại trang** mỗi lần bấm. Chọn hết rồi bấm **Lưu shop** 1 lần.
 - **Bước 1 · Đặt tên shop**: 3 ô tự gõ tên shop (vd Toàn Cầu, Mai Vàng), không còn "Shop 1 / Shop 2". Sản phẩm đã ghi "Shop 1 / Shop 2" tự chuyển sang tên mới; đổi tên shop thì sản phẩm đi theo.

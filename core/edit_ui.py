@@ -312,33 +312,46 @@ def _script(S, sp):
     td_mau = (S.get("edit_tieu_de_mau") or "").strip()
     with st.expander(f"Tham khảo content kênh khác · {len(dung)}/{len(ref)} kênh đang dùng"
                      + (f" · {len([x for x in td_mau.splitlines() if x.strip()])} dòng tiêu đề mẫu" if td_mau else "")):
-        st.markdown("Dán **link kênh** (vd `https://www.tiktok.com/@tenkenh`) hoặc **link từng video** (nên lấy video "
-                    "nhiều lượt xem), mỗi dòng 1 link. App tải tiếng, chép lời trên máy rồi cho AI **phân tích dạng "
-                    "content** của kênh (cách giật tít, dẫn dắt, chốt, kiểu tiêu đề). Khi viết kịch bản (cả làm hàng "
-                    "loạt), AI học theo các kênh được tick, không chép câu và không lấy sản phẩm của họ.")
+        st.markdown("Dán **link kênh** (vd `https://www.tiktok.com/@tenkenh`) hoặc **link từng video**, mỗi dòng 1 link. "
+                    "Với link kênh, app tự đọc lượt xem và **học các video nhiều view nhất** (tải tiếng, chép lời trên "
+                    "máy, AI phân tích cách viết). Học xong, chọn kênh ở ô **Viết theo** bên dưới để AI viết lời giống "
+                    "kênh đó. Bấm **Học thêm** để học thêm video mới lên top. Không chép câu, không lấy sản phẩm của họ.")
         c1, c2 = st.columns([1, 2])
         ten = c1.text_input("Tên kênh (đặt tuỳ ý)", key="ev_ref_name")
+        so_hoc = c1.number_input("Số video học (nhiều view nhất)", 5, 60, 20, step=5, key="ev_ref_so")
         links = c2.text_area("Link kênh / link video", key="ev_ref_links", height=100)
         tn = edit_video.ten_an_toan(ten.strip()) if ten.strip() else "kenh"
         chay = edit_job.dang_chay("quet_kenh_" + tn)
-        if st.button("Quét + phân tích kênh", disabled=chay or not links.strip(), key="ev_ref_quet"):
-            f = edit_job.JOB_DIR / f"links_{tn}.txt"
+
+        def _hoc(k, txt, n_):
+            f = edit_job.JOB_DIR / f"links_{k}.txt"
             f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text(links, encoding="utf-8")
-            edit_job.chay_ngam("quet_kenh_" + tn, "quet_kenh", tn, str(f), env=_env(), flags=_flags())
+            f.write_text(txt, encoding="utf-8")
+            edit_job.chay_ngam("quet_kenh_" + k, "quet_kenh", k, str(f), str(int(n_)), env=_env(), flags=_flags())
             st.rerun()
+
+        if st.button("Học kênh này", disabled=chay or not links.strip() or not co_ai, key="ev_ref_quet",
+                     help="Cần AI (ô AI viết kịch bản) để phân tích. Chạy nền, khoảng 1 phút / video."):
+            _hoc(tn, links, so_hoc)
         for k in dict.fromkeys(list(ref) + [tn]):
-            _job_box("quet_kenh_" + k, f"Quét kênh {k}")
+            _job_box("quet_kenh_" + k, f"Học kênh {k}")
         if ref:
-            st.markdown("**Kênh đã quét** (tick = AI học khi viết)")
+            st.markdown("**Kênh đã học** (tick = khi viết theo phong cách mẫu, AI học thêm cách giật tít của kênh này)")
         moi = []
         for k, v in ref.items():
             pt = _tk.doc_phan_tich(edit_video.THAM_KHAO_DIR / k)
-            r = st.columns([3, 1])
-            if r[0].checkbox(f"{k} · {len(v)} kịch bản" + (f" · phân tích {pt.get('luc', '')}" if pt else
-                                                             " · **chưa phân tích**"),
+            kinfo = _tk.doc_kenh(edit_video.THAM_KHAO_DIR / k)
+            r = st.columns([3, 1, 1])
+            if r[0].checkbox(f"{k} · {len(v)} kịch bản" + (f" · video cao nhất {pt['view_cao']:,} view".replace(",", ".")
+                                                             if pt.get("view_cao") else "")
+                             + (f" · phân tích {pt.get('luc', '')}" if pt else " · **chưa phân tích**"),
                              value=k in dung, key=f"ev_tk_{k}"):
                 moi.append(k)
+            if kinfo.get("url") and r[2].button("Học thêm", key=f"ev_tkht_{k}",
+                                                disabled=edit_job.dang_chay("quet_kenh_" + k) or not co_ai,
+                                                help=f"Đọc lại {kinfo['url']}, lấy thêm video nhiều view (video đã học "
+                                                     "thì bỏ qua) rồi phân tích lại"):
+                _hoc(k, kinfo["url"], (kinfo.get("so_hoc") or 20) + 10)
             if r[1].button("Phân tích lại" if pt else "Phân tích", key=f"ev_tkpt_{k}", disabled=not co_ai):
                 with st.spinner(f"AI đang phân tích kênh {k}..."):
                     try:
@@ -363,11 +376,25 @@ def _script(S, sp):
             S["edit_tieu_de_mau"] = td
             save_settings(S)
 
-    from . import mau as _mau
-    _p = _mau.doc(S["edit_phong_cach"]) if S.get("edit_phong_cach") else {}
-    pc = _p if _p.get("nhip") or _p.get("cach_viet") else {}
-    st.caption(f"Viết theo phong cách: **{pc.get('ten')}**" if pc else
-               "Viết theo công thức mặc định (chọn / học phong cách ở mục 0 để viết theo mẫu).")
+    # Viết theo: phong cách mẫu (mục 0) hoặc hẳn 1 kênh tham khảo đã học
+    da_hoc = [k for k in ref if _tk.doc_phan_tich(edit_video.THAM_KHAO_DIR / k)]
+    opts_v = [""] + [f"kenh:{k}" for k in da_hoc]
+    cur_v = S.get("edit_viet_theo") or ""
+
+    def _ten_v(x):
+        if not x:
+            return f"Phong cách mẫu: {S.get('edit_phong_cach') or 'công thức mặc định'}"
+        pt = _tk.doc_phan_tich(edit_video.THAM_KHAO_DIR / x[5:])
+        return (f"Cách viết kênh {x[5:]} · học {pt.get('so_video', '?')} video"
+                + (f" · ~{pt['chu_tb']} chữ" if pt.get("chu_tb") else ""))
+
+    v = st.selectbox("Viết theo", opts_v, index=opts_v.index(cur_v) if cur_v in opts_v else 0, format_func=_ten_v,
+                     key="ev_viet_theo",
+                     help="Chọn kênh đã học (ở ô 'Tham khảo content kênh khác' phía trên) để AI viết lời giống cách "
+                          "kênh đó: mở đầu, nhịp câu, xưng hô, độ dài, cách chốt. Áp dụng cả cho Làm hàng loạt.")
+    if v != cur_v:
+        S["edit_viet_theo"] = v
+        save_settings(S)
     y = st.text_input("Ý tưởng / ưu đãi đợt này (không bắt buộc)", key=f"ev_idea_{sp}",
                       placeholder="vd: mua 2 tặng 1, chỉ hôm nay")
     c = st.columns([1, 1, 2])
@@ -375,13 +402,8 @@ def _script(S, sp):
                    help=None if co_ai else "Chưa chọn AI viết kịch bản (ô AI viết kịch bản ở trên)"):
         with st.spinner("AI đang viết..."):
             try:
-                from . import mau as mau_mod
-                if pc:
-                    mau = mau_mod.loi_mau(pc["ten"])
-                else:
-                    mau = [x for k in edit_video.kenh_dung(S) for x in ref.get(k, [])]
-                r = kich_ban.viet(sp, mau, S, y_tuong=y, phong_cach=pc or None,
-                                  them=edit_video.goi_y_viet(S, bool(pc)))
+                pc, mau, them, _ = edit_video.nguon_viet(S)
+                r = kich_ban.viet(sp, mau, S, y_tuong=y, phong_cach=pc or None, them=them)
                 kb.update(r, giong="")
                 kb.pop("nhan", None)  # kịch bản mới: bỏ nhãn riêng của video cũ
                 _save_kb(sp, kb)
@@ -601,7 +623,7 @@ def _project(S, sp, kb, n_ok):
                           format_func=lambda x: {"": "Ngẫu nhiên", "none": "Không nhạc"}.get(x, Path(x).stem))
     luoi = c[2].checkbox("Khung 4 ô người dùng", value=True, key="ev_grid")
     kenhs = [c["name"] for c in S.get("channels", []) if c.get("enabled", True)]
-    k1, k2 = st.columns([2, 3])
+    k1, k3 = st.columns([1, 1])
     # 1 kênh chung cho mọi sản phẩm (trước đây nhớ riêng từng sản phẩm -> đổi sản phẩm là lặng lẽ đổi kênh)
     nho = (S.get("edit_kenh") or {}).get("reup", "")
     kenh = k1.selectbox("Kênh nhận video", [""] + kenhs, index=([""] + kenhs).index(nho) if nho in kenhs else 0,
@@ -609,8 +631,22 @@ def _project(S, sp, kb, n_ok):
     if kenh != nho:
         S.setdefault("edit_kenh", {})["reup"] = kenh
         save_settings(S)
+    # Khuôn CapCut (nền, khung, chữ...): mỗi kênh nhớ 1 khuôn riêng để các kênh không giống nhau
+    khuons = capcut_draft.danh_sach_khuon()
+    khuon_nho = edit_video.khuon_cua(S, kenh)
+    ds_khuon = khuons + ([khuon_nho] if khuon_nho not in khuons else [])
+    khuon = k3.selectbox(f"Khuôn CapCut cho {kenh or 'video này'}", ds_khuon, index=ds_khuon.index(khuon_nho),
+                         key=f"ev_khuon_{kenh}",
+                         help="Khuôn = dự án CapCut tên bắt đầu bằng 'Mẫu' (vd Mẫu 1, Mẫu 2). Muốn sửa khuôn: mở dự án đó "
+                              "trong CapCut, sửa nền / chữ / vị trí video, rồi tắt CapCut. Video tạo sau dùng bản đã sửa.")
+    if khuon != khuon_nho:
+        S.setdefault("edit_khuon_kenh", {})[kenh or ""] = khuon
+        save_settings(S)
+    loi_khuon = capcut_draft.kiem_khuon(khuon)
+    if loi_khuon:
+        st.error(f"Khuôn **{khuon}**: {loi_khuon}")
     if kenh:
-        k2.caption(f"Tạo dự án xong, tool **tự xuất 1080p** từ CapCut rồi đưa vào `{kenh}\\CHƯA UP\\"
+        st.caption(f"Tạo dự án xong, tool **tự xuất 1080p** từ CapCut rồi đưa vào `{kenh}\\CHƯA UP\\"
                    f"{time.strftime('%d.%m.%Y')}\\01.mp4, 02.mp4...`. Lúc xuất tool điều khiển CapCut như người "
                    "(khoảng 1,5 phút / video): **đừng đụng chuột, bàn phím**.")
     with st.expander("Xem trước cảnh theo từng câu (đổi cảnh không ưng)", expanded=bool(kb.get("canh"))):
@@ -618,8 +654,8 @@ def _project(S, sp, kb, n_ok):
     mo = capcut_draft.capcut_dang_mo()
     if mo:
         st.info("CapCut đang mở: bấm nút vẫn được, tool sẽ chờ bác tắt CapCut rồi mới ghi dự án.")
-    thieu = [m for m, ok in [("lời", kb.get("loi")), ("cảnh (bấm Quét cảnh)", n_ok), ("khuôn CapCut", co_khuon)]
-             if not ok]
+    thieu = [m for m, ok in [("lời", kb.get("loi")), ("cảnh (bấm Quét cảnh)", n_ok), ("khuôn CapCut", co_khuon),
+                             (f"khuôn {khuon} dùng được", not loi_khuon)] if not ok]
     if thieu:
         st.caption("Còn thiếu: " + ", ".join(thieu))
     name = "lam_video_" + sp
@@ -631,7 +667,7 @@ def _project(S, sp, kb, n_ok):
         cfg = edit_job.JOB_DIR / f"{name}.json"
         cfg.parent.mkdir(parents=True, exist_ok=True)
         cfg.write_text(json.dumps({"sp": sp, "kb": str(_kb_path(sp)), "ten": ten, "nhac": nhac, "luoi": luoi,
-                                   "kenh": kenh}, ensure_ascii=False), encoding="utf-8")
+                                   "kenh": kenh, "khuon": khuon}, ensure_ascii=False), encoding="utf-8")
         edit_job.chay_ngam(name, "lam_video", sp, str(cfg), env=_env(), flags=_flags())
         st.rerun()
     _job_box(name, "Làm video")
@@ -648,8 +684,8 @@ def _project(S, sp, kb, n_ok):
         if st.button(f"Làm {int(n)} video", disabled=chay2 or bool(thieu) or not edit_co_ai(S)):
             cfg = edit_job.JOB_DIR / f"{name2}.json"
             cfg.parent.mkdir(parents=True, exist_ok=True)
-            cfg.write_text(json.dumps({"sp": sp, "n": int(n), "y_tuong": y, "nhac": nhac, "luoi": luoi, "kenh": kenh},
-                                      ensure_ascii=False), encoding="utf-8")
+            cfg.write_text(json.dumps({"sp": sp, "n": int(n), "y_tuong": y, "nhac": nhac, "luoi": luoi, "kenh": kenh,
+                                       "khuon": khuon}, ensure_ascii=False), encoding="utf-8")
             edit_job.chay_ngam(name2, "hang_loat", sp, str(cfg), env=_env(), flags=_flags())
             st.rerun()
         if not edit_co_ai(S):
