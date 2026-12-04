@@ -5,6 +5,7 @@ Không dùng AI: nhận diện theo tên file (ví dụ file tên có chữ "tc0
 import base64
 import io
 import json
+import re
 import time
 from pathlib import Path
 
@@ -307,6 +308,24 @@ def _by_filename(video_path, settings):
     return "", "Không dùng AI, tên file không có từ khoá sản phẩm"
 
 
+def _item_from_text(text, settings) -> tuple:
+    """Sản phẩm được nhắc trong 1 câu (vd lời giải thích của AI): khớp nhiều từ khoá nhất, cần >= 1 từ khoá tên
+    (không tính dung tích). Trả (key, lý do) hoặc ('', '')."""
+    t = norm(text or "")
+    if not t:
+        return "", ""
+    best, best_n = "", 0
+    for it in settings.get("items", []):
+        kws = [norm(k) for k in (it.get("keywords") or "").split(",") if len(k.strip()) >= 2]
+        ten = [k for k in kws if not re.fullmatch(r"[\d ]+(l|lit|ml|kg|g|gr)", k)]
+        if not any(k in t for k in ten) and norm(it["name"]) not in t:
+            continue
+        n = sum(1 for k in kws if k in t) + (2 if norm(it["name"]) in t else 0)
+        if n > best_n:
+            best, best_n = it["key"], n
+    return (best, "lời giải thích của AI") if best else ("", "")
+
+
 def analyze(job_id, video_path, channel, settings, model, caption_only=False, known_item="") -> dict:
     """Trả về dict để cập nhật vào job. caption_only: chỉ viết lại caption cho sản phẩm đã xác nhận."""
     work = WORK_DIR / str(job_id)
@@ -343,6 +362,15 @@ def analyze(job_id, video_path, channel, settings, model, caption_only=False, kn
             if sure:
                 res["item_key"], res["confidence"] = sure, max(int(res.get("confidence") or 0), ocr["conf"])
                 res["note"] = f"Máy đọc nhãn: {ocr['why']}. " + res.get("note", "")
+            elif not res.get("item_key"):
+                # AI trả "không có sản phẩm" nhưng lời giải thích lại nói ra tên sản phẩm (Gemini Flash-Lite hay bị)
+                # hoặc máy đọc nhãn thấy sản phẩm -> lấy theo đó
+                k2, why2 = _item_from_text(res.get("note", ""), settings)
+                if not k2 and (ocr or {}).get("item"):
+                    k2, why2 = ocr["item"], f"máy đọc nhãn: {ocr['why']}"
+                if k2:
+                    res["item_key"], res["confidence"] = k2, max(int(res.get("confidence") or 0), 70)
+                    res["note"] = f"Nhận theo {why2}. " + res.get("note", "")
         except Exception as e:
             error = f"AI lỗi ({type(e).__name__}: {str(e)[:120]}) → dùng cách dự phòng. "
     if res is None and ocr and ocr.get("item") and not _by_filename(video_path, settings)[0]:

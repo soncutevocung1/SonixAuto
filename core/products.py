@@ -81,7 +81,10 @@ def mapping(settings, channel) -> dict:
         if ids is None:
             ids = auto_match(it, show)
         elif show_all:
+            had = bool(ids)
             ids = [i for i in ids if i in ok_ids]  # bỏ hàng tặng / livestream
+            if had and not ids:  # mã đã ghép không còn trong Trưng bày (gỡ khỏi giỏ / đồng bộ thiếu) -> gợi ý lại
+                ids = auto_match(it, show)
         out[it["key"]] = {"cart": m.get("cart") or it.get("cart") or it["name"][:30], "ids": ids}
     return out
 
@@ -165,15 +168,62 @@ def save_shop_tags(channel, tags: dict):
                                    encoding="utf-8")
 
 
-def shop_of(channel, p, tags=None) -> str:
+def _seller_file(channel):
+    return SHOWCASE_DIR / f"{slug(channel)}_nguoi_ban.json"
+
+
+def seller_names(channel) -> dict:
+    """{mã người bán: tên shop bác đặt}."""
+    try:
+        return json.loads(_seller_file(channel).read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_seller_names(channel, names: dict):
+    SHOWCASE_DIR.mkdir(parents=True, exist_ok=True)
+    _seller_file(channel).write_text(json.dumps({k: v.strip() for k, v in names.items() if v and v.strip()},
+                                                ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def seller_key(p) -> str:
+    """Người bán của sản phẩm: mã người bán TikTok, sản phẩm shop của kênh thì 'cua_hang'. '' nếu chưa rõ
+    (Trưng bày đồng bộ bằng bản cũ)."""
+    if p.get("seller_id"):
+        return str(p["seller_id"])
+    return "cua_hang" if p.get("source") == "Cửa hàng của tôi" else ""
+
+
+def sellers(channel) -> list:
+    """[(mã người bán, số sản phẩm, [id vài sản phẩm mẫu])], nhiều sản phẩm nhất trước."""
+    g = {}
+    for p in load_showcase(channel)["products"]:
+        k = seller_key(p)
+        if k:
+            g.setdefault(k, []).append(p["id"])
+    return sorted(((k, len(v), v[:4]) for k, v in g.items()), key=lambda x: -x[1])
+
+
+def shop_of(channel, p, tags=None, names=None) -> str:
+    """Shop của sản phẩm: bác ghi riêng cho sản phẩm > tên bác đặt cho người bán > tên shop đọc được."""
     pid = p["id"] if isinstance(p, dict) else p
     t = (shop_tags(channel) if tags is None else tags).get(str(pid), "")
-    return t or (p.get("shop", "") if isinstance(p, dict) else "")
+    if t or not isinstance(p, dict):
+        return t
+    k = seller_key(p)
+    if k:
+        n = (seller_names(channel) if names is None else names).get(k, "")
+        if n:
+            return n
+    return p.get("shop", "")
 
 
 def shop_names(settings, channel) -> list:
     """Tên các shop của kênh: bác đặt ở Kênh & sản phẩm + tên đã ghi cho sản phẩm."""
     names = [s.strip() for s in (settings.get("channel_shops", {}).get(channel) or []) if s.strip()]
+    for v in seller_names(channel).values():
+        if v and v not in names:
+            names.append(v)
     if names:
         return names
     for v in list(shop_tags(channel).values()) + shops(channel):
@@ -185,11 +235,11 @@ def shop_names(settings, channel) -> list:
 def pick_by_shop(settings, channel, item_key, shop) -> list:
     """Sản phẩm [{'id','name'}] gắn cho video theo shop: shop = tên 1 shop, hoặc 'all' (mỗi shop 1 mã).
     Không có mã nào của shop đó -> []."""
-    tags = shop_tags(channel)
+    tags, sn = shop_tags(channel), seller_names(channel)
     cands = [p for p in candidates(settings, channel, item_key) if p.get("name") != "(chưa đồng bộ Trưng bày)"]
     out, seen_shop = [], set()
     for p in cands:
-        s = shop_of(channel, p, tags)
+        s = shop_of(channel, p, tags, sn)
         if shop == "all":
             if s and s not in seen_shop:
                 seen_shop.add(s)

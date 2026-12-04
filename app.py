@@ -1718,45 +1718,80 @@ for _ in _show(tabs[3]):
                          "(shop.tiktok.com/streamer/account/violation) để xem lý do và kháng nghị nếu bị nhầm.")
             if sc["products"]:
                 with st.expander("Shop của từng sản phẩm (để chọn shop lúc duyệt)"):
-                    st.caption("TikTok không cho biết sản phẩm thuộc shop nào, bác ghi 1 lần ở đây. Đồng bộ lại Trưng "
-                               "bày vẫn giữ.")
-                    _old = [x for x in prod.shop_names(S, n) if x not in ("Shop 1", "Shop 2")]
-                    # Bước 1: đặt tên shop (trong khung form: gõ không làm tải lại trang)
-                    with st.form(f"shname_{slug(n)}", border=True):
-                        st.markdown("**Bước 1 · Đặt tên shop** (gõ tên bác dễ nhận ra, vd: Toàn Cầu, Mai Vàng)")
-                        _fc = st.columns(3)
-                        _in = [_fc[i].text_input(f"Shop thứ {i + 1}", _old[i] if i < len(_old) else "",
-                                                 key=f"shn{i}_{slug(n)}", placeholder="Để trống nếu không có")
-                               for i in range(3)]
-                        if st.form_submit_button("Lưu tên shop", type="primary"):
-                            _nl = [x.strip() for x in _in if x.strip()]
-                            _tg = prod.shop_tags(n)
-                            # đổi tên shop -> sản phẩm đã ghi tên cũ chuyển theo tên mới
-                            _ren = {o: _in[i].strip() for i, o in enumerate(_old[:3]) if _in[i].strip()}
-                            for _i, _ph in enumerate(("Shop 1", "Shop 2")):
-                                if _i < len(_nl) and _ph not in _nl:
-                                    _ren[_ph] = _nl[_i]
-                            prod.save_shop_tags(n, {k_: _ren.get(v, v) for k_, v in _tg.items()
-                                                    if _ren.get(v, v) in _nl})
-                            S.setdefault("channel_shops", {})[n] = _nl
-                            save_settings(S)
-                            st.session_state.pop(f"shed_{slug(n)}", None)
-                            st.rerun()
-                    _nl = [x for x in S.get("channel_shops", {}).get(n, []) if x.strip()]
+                    _sel = prod.sellers(n)
+                    if _sel:
+                        # Trưng bày đồng bộ bản mới có mã người bán -> bác chỉ đặt tên cho từng người bán 1 lần
+                        _sn = prod.seller_names(n)
+                        _smap = {p["id"]: p for p in sc["products"]}
+                        with st.form(f"shseller_{slug(n)}", border=True):
+                            st.markdown("**Bước 1 · Đặt tên shop cho từng người bán** (app tự nhóm sản phẩm theo "
+                                        "người bán, nhìn ảnh rồi gõ tên shop bác dễ nhận ra)")
+                            _vals = {}
+                            for _k, _cnt, _ids in _sel:
+                                _c = st.columns([2.2, 1.6, 2])
+                                _ims = [prod.image_of(n, i) for i in _ids[:3]]
+                                _ims = [x for x in _ims if x]
+                                if _ims:
+                                    _c[0].image(_ims, width=56)
+                                _c[1].markdown(f"**{_cnt} sản phẩm**<br><span style='font-size:12px;opacity:.75'>"
+                                               + ("Cửa hàng của kênh" if _k == "cua_hang" else f"người bán …{_k[-5:]}")
+                                               + "<br>" + html_escape(_smap.get(_ids[0], {}).get("name", "")[:40])
+                                               + "</span>", unsafe_allow_html=True)
+                                _vals[_k] = _c[2].text_input("Tên shop", _sn.get(_k, ""), key=f"sln_{slug(n)}_{_k}",
+                                                             placeholder="vd: Toàn Cầu", label_visibility="collapsed")
+                            if st.form_submit_button("Lưu tên shop", type="primary"):
+                                prod.save_seller_names(n, _vals)
+                                _nl = []
+                                # tên shop = tên vừa đặt + tên còn đang ghi riêng cho sản phẩm (đổi tên không để lại tên cũ)
+                                for v in list(_vals.values()) + list(prod.shop_tags(n).values()):
+                                    if v.strip() and v.strip() not in _nl and v.strip() not in ("Shop 1", "Shop 2"):
+                                        _nl.append(v.strip())
+                                S.setdefault("channel_shops", {})[n] = _nl
+                                save_settings(S)
+                                st.session_state.pop(f"shed_{slug(n)}", None)
+                                st.rerun()
+                        _b2 = "**Bước 2 (không bắt buộc) · Sửa shop riêng từng sản phẩm** nếu app nhóm chưa đúng"
+                    else:
+                        st.caption("Trưng bày đồng bộ bằng bản cũ chưa có mã người bán: bấm **Đồng bộ Trưng bày** lại "
+                                   "để app tự nhóm theo shop, hoặc tự đặt tên shop ở đây.")
+                        _old = [x for x in prod.shop_names(S, n) if x not in ("Shop 1", "Shop 2")]
+                        # Bước 1: đặt tên shop (trong khung form: gõ không làm tải lại trang)
+                        with st.form(f"shname_{slug(n)}", border=True):
+                            st.markdown("**Bước 1 · Đặt tên shop** (gõ tên bác dễ nhận ra, vd: Toàn Cầu, Mai Vàng)")
+                            _fc = st.columns(3)
+                            _in = [_fc[i].text_input(f"Shop thứ {i + 1}", _old[i] if i < len(_old) else "",
+                                                     key=f"shn{i}_{slug(n)}", placeholder="Để trống nếu không có")
+                                   for i in range(3)]
+                            if st.form_submit_button("Lưu tên shop", type="primary"):
+                                _nl = [x.strip() for x in _in if x.strip()]
+                                _tg = prod.shop_tags(n)
+                                # đổi tên shop -> sản phẩm đã ghi tên cũ chuyển theo tên mới
+                                _ren = {o: _in[i].strip() for i, o in enumerate(_old[:3]) if _in[i].strip()}
+                                for _i, _ph in enumerate(("Shop 1", "Shop 2")):
+                                    if _i < len(_nl) and _ph not in _nl:
+                                        _ren[_ph] = _nl[_i]
+                                prod.save_shop_tags(n, {k_: _ren.get(v, v) for k_, v in _tg.items()
+                                                        if _ren.get(v, v) in _nl})
+                                S.setdefault("channel_shops", {})[n] = _nl
+                                save_settings(S)
+                                st.session_state.pop(f"shed_{slug(n)}", None)
+                                st.rerun()
+                        _b2 = "**Bước 2 · Chọn shop cho từng sản phẩm** (nhìn ảnh, bấm ô cột Shop)"
+                    _nl = prod.shop_names(S, n)
+                    _nl = [x for x in _nl if x not in ("Shop 1", "Shop 2")] or _nl
                     if not _nl:
                         st.info("Đặt tên shop ở Bước 1 và bấm «Lưu tên shop» trước, rồi mới chọn shop cho sản phẩm.")
                     else:
-                        _tg = prod.shop_tags(n)
+                        _tg, _snm = prod.shop_tags(n), prod.seller_names(n)
                         _df = pd.DataFrame([{"Ảnh": prod.thumb_uri(n, p["id"]) or None,
                                              "Sản phẩm": p.get("name", "")[:80], "Giá": p.get("price", ""),
                                              "Mã": "…" + str(p["id"])[-6:], "id": str(p["id"]),
-                                             "Shop": (prod.shop_of(n, p, _tg) if prod.shop_of(n, p, _tg) in _nl
-                                                      else "Chưa chọn")} for p in sc["products"]])
+                                             "Shop": (prod.shop_of(n, p, _tg, _snm) if prod.shop_of(n, p, _tg, _snm)
+                                                      in _nl else "Chưa chọn")} for p in sc["products"]])
                         # Bước 2: chọn shop từng sản phẩm. Trong form: chọn bao nhiêu ô cũng không tải lại / mờ
                         # trang, bấm «Lưu shop» 1 lần ở cuối.
                         with st.form(f"shtag_{slug(n)}", border=False):
-                            st.markdown("**Bước 2 · Chọn shop cho từng sản phẩm** (nhìn ảnh, bấm ô cột Shop), "
-                                        "chọn xong hết rồi bấm **Lưu shop**")
+                            st.markdown(_b2 + ", xong bấm **Lưu shop**")
                             _ed = st.data_editor(_df, hide_index=True, width="stretch", key=f"shed_{slug(n)}",
                                                  row_height=64, disabled=["Ảnh", "Sản phẩm", "Giá", "Mã"],
                                                  column_order=["Ảnh", "Shop", "Sản phẩm", "Giá", "Mã"],
@@ -1768,8 +1803,12 @@ for _ in _show(tabs[3]):
                                                          "Shop (bấm để chọn)", options=["Chưa chọn"] + _nl,
                                                          width=180, required=True)})
                             if st.form_submit_button("Lưu shop", type="primary"):
-                                prod.save_shop_tags(n, {r["id"]: "" if r["Shop"] in (None, "Chưa chọn") else r["Shop"]
-                                                        for r in _ed.to_dict("records")})
+                                # chỉ ghi riêng sản phẩm bác chọn KHÁC với shop theo người bán
+                                _goc = {p["id"]: prod.shop_of(n, p, {}, _snm) for p in sc["products"]}
+                                prod.save_shop_tags(n, {r["id"]: ("" if r["Shop"] in (None, "Chưa chọn") else r["Shop"])
+                                                        for r in _ed.to_dict("records")
+                                                        if (r["Shop"] if r["Shop"] != "Chưa chọn" else "")
+                                                        != _goc.get(r["id"], "")})
                                 st.success("Đã lưu shop cho sản phẩm.")
 
             st.markdown("**Ghép sản phẩm nhận diện với sản phẩm trong Trưng bày + tên giỏ hàng mẫu**")

@@ -1720,7 +1720,11 @@ def sync_showcase(settings, channel, log=print):
                     if d.get("total") is not None:
                         tong[kieu] = int(d["total"])
                     for x in d.get("products") or []:
-                        api[str(x.get("product_id"))] = _api_product(x, kieu)
+                        moi = _api_product(x, kieu)
+                        cu = api.get(moi["id"], {})
+                        api[moi["id"]] = {**cu, **{k_: v for k_, v in moi.items() if v not in ("", None)}}
+                        if cu.get("source") == "Cửa hàng của tôi":
+                            api[moi["id"]]["source"] = cu["source"]
                 except Exception:
                     pass
             page.on("response", on_resp)
