@@ -1113,10 +1113,11 @@ for _ in _show(tabs[1]):
         def _bulk_keep(ids, which):
             for i in ids:
                 j = db.get_job(i)
+                ds = prod.resolve(S, j["channel"], j["item_key"], tat_ca=True)[0] or j["products"]
                 if which == "all":
-                    products, _ = prod.resolve(S, j["channel"], j["item_key"])
-                else:
-                    products = j["products"][which:which + 1] or j["products"][:1]
+                    products = ds
+                else:  # giỏ 1 / giỏ 2 theo danh sách ghép (video giờ chỉ tự gắn 1 mã)
+                    products = ds[which:which + 1] or j["products"][:1]
                 db.update_job(i, products=products)
                 forget(i)
 
@@ -1461,10 +1462,11 @@ for _ in _show(tabs[1]):
                         _cands = prod.candidates(S, chname, st.session_state[k("it", jid)], _sel_p)
                         st.markdown("**Sản phẩm sẽ gắn** · bấm chọn đúng mã (xem ảnh, giá, shop)")
                         _shn = prod.shop_names(S, chname)
-                        _tags = prod.shop_tags(chname)
+                        _tags, _snm = prod.shop_tags(chname), prod.seller_names(chname)
+                        _cmap = {c["id"]: c for c in _cands}
                         if _shn:
                             _sc = st.columns(len(_shn) + (1 if len(_shn) > 1 else 0))
-                            _cur_shops = {prod.shop_of(chname, i, _tags) for i in _sel_p} - {""}
+                            _cur_shops = {prod.shop_of(chname, _cmap.get(i, i), _tags, _snm) for i in _sel_p} - {""}
                             for _si, _sn in enumerate(_shn):
                                 _sc[_si].button(f"Shop {_sn}", key=f"psh{_si}_{jid}", width="stretch",
                                                 type="primary" if _cur_shops == {_sn} else "secondary",
@@ -1483,8 +1485,8 @@ for _ in _show(tabs[1]):
                                 st.markdown(
                                     f"<div style='font-size:12.5px;line-height:1.3'><b>{html_escape(_p.get('name', ''))[:70]}"
                                     f"</b><br>{html_escape(_p.get('price', ''))} · tồn {html_escape(str(_p.get('stock', '')))}"
-                                    + (f"<br>Shop: <b>{html_escape(prod.shop_of(chname, _p, _tags))}</b>"
-                                       if prod.shop_of(chname, _p, _tags) else "")
+                                    + (f"<br>Shop: <b>{html_escape(prod.shop_of(chname, _p, _tags, _snm))}</b>"
+                                       if prod.shop_of(chname, _p, _tags, _snm) else "")
                                     + f"<br><span style='opacity:.7'>mã …{str(_p['id'])[-6:]}</span></div>",
                                     unsafe_allow_html=True)
                                 _on = _p["id"] in _sel_p

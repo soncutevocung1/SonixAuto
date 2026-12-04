@@ -89,7 +89,7 @@ def mapping(settings, channel) -> dict:
     return out
 
 
-def resolve(settings, channel, item_key) -> tuple:
+def resolve(settings, channel, item_key, tat_ca=False) -> tuple:
     """Trả về (danh sách sản phẩm [{'id','name'}], tên giỏ) cho 1 sản phẩm nhận diện."""
     if not item_key:
         return [], ""
@@ -97,7 +97,8 @@ def resolve(settings, channel, item_key) -> tuple:
     if not m:
         return [], ""
     names = {p["id"]: p.get("name", "") for p in load_showcase(channel)["products"]}
-    return [{"id": i, "name": names.get(i, "")} for i in m["ids"]], m["cart"][:30]
+    # TikTok chỉ hiện 1 giỏ trên video (gắn 2 mã thì mã sau không xem được) -> tự gắn 1 mã; muốn thêm thì bấm ở bước duyệt
+    return [{"id": i, "name": names.get(i, "")} for i in (m["ids"] if tat_ca else m["ids"][:1])], m["cart"][:30]
 
 
 def item_for(settings, channel, products) -> str:
@@ -181,7 +182,7 @@ def _home_seller(products) -> str:
     return max(c, key=c.get) if c else ""
 
 
-def seller_names(channel, saved_only=False) -> dict:
+def seller_names(channel, saved_only=False, _ben_ngoai=True) -> dict:
     """{mã người bán: tên shop}. Ngoài tên bác đặt, app tự đoán: nhóm người bán chưa có tên mà bác đã ghi shop cho
     vài sản phẩm của nhóm đó -> cả nhóm lấy tên được ghi nhiều nhất; 'cua_hang' đi theo người bán của shop kênh."""
     try:
@@ -220,6 +221,22 @@ def seller_names(channel, saved_only=False) -> dict:
         con = [x for x in ds if x not in names.values() and x not in ("Shop 1", "Shop 2")]
         if len(con) == 1:
             names[trong[0]] = con[0]
+            trong = []
+    if trong and _ben_ngoai:
+        # cùng 1 người bán TikTok ở kênh khác đã có tên shop -> dùng tên hay gặp nhất
+        try:
+            from .config import load_settings
+            khac = [c.get("name") for c in load_settings().get("channels", []) if c.get("name") and c.get("name") != channel]
+        except Exception:
+            khac = []
+        dem = {}
+        for kn in khac:
+            for k, v in seller_names(kn, _ben_ngoai=False).items():
+                if k in trong and v:
+                    dem.setdefault(k, {}).setdefault(v, 0)
+                    dem[k][v] += 1
+        for k, v in dem.items():
+            names[k] = max(v, key=v.get)
     return names
 
 
