@@ -1,7 +1,7 @@
 {
- "version": "2.12.12",
- "built_at": "2026-12-05T00:28:54Z",
- "notes": "- Khuôn CapCut nhân bản từ *mẫu* (vd Mẫu 1, Mẫu 2) giờ cũng **tự đẩy video lên** trên dải màu như khuôn gốc, không bị dải màu che sản phẩm. Bác tự kéo video lên / xuống trong khuôn thì app giữ đúng vị trí đó.",
+ "version": "2.12.13",
+ "built_at": "2026-12-05T00:37:09Z",
+ "notes": "- Sửa lỗi **Telegram báo CERTIFICATE_VERIFY_FAILED** (và lỗi tải video TikTok tương tự) trên máy có phần mềm diệt virus quét HTTPS như Avast, Kaspersky, ESET. App giờ dùng kho chứng chỉ của Windows nên kết nối bình thường, không cần tắt diệt virus.",
  "files": [
   {
    "path": ".gitattributes",
@@ -100,8 +100,8 @@
   },
   {
    "path": "core/config.py",
-   "sha256": "980eed078c01c40933853525679cd158462834d56fffc159931e6b5c8b32dc62",
-   "size": 10551
+   "sha256": "c49570272aa209c7ac15074d9d0aa3f45f25e84d7a434f4736191a31150d59b5",
+   "size": 11315
   },
   {
    "path": "core/covers.py",
@@ -320,8 +320,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "901be1cd9cdb49af1ef75ef20fb0119105ade8169b13ac42e4be27579ec6d41c",
-   "size": 51494
+   "sha256": "9ae6a61827d522af0eb86ce5e91f423c4c9a36cfd6327f2c2422cd539d55f355",
+   "size": 51808
   },
   {
    "path": "HUONG_DAN.md",
@@ -365,7 +365,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "265bdf6d3382701a1724eb735de5bbbd037efe94fcf79404b34a9bfdb9a8e4de",
+   "sha256": "335641b06c893c82f8de8610ff0f038e980c2947201f679cac482f23a78ec775",
    "size": 9
   }
  ]

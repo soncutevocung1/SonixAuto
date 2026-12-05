@@ -5,6 +5,26 @@ import re
 import unicodedata
 from pathlib import Path
 
+
+def _chung_chi_windows():
+    """Kết nối HTTPS dùng kho chứng chỉ của Windows thay cho bộ có sẵn của Python. Máy có phần mềm diệt virus quét
+    HTTPS (Avast, Kaspersky, ESET...) chèn chứng chỉ riêng mà chỉ Windows tin -> không có bước này thì Telegram,
+    tải video TikTok... báo CERTIFICATE_VERIFY_FAILED."""
+    try:
+        import truststore
+    except ImportError:
+        try:
+            from pip._vendor import truststore  # pip luôn có sẵn bản này
+        except ImportError:
+            return
+    try:
+        truststore.inject_into_ssl()
+    except Exception:
+        pass
+
+
+_chung_chi_windows()  # mọi phần của app đều import config nên chỉ cần gọi ở đây
+
 APP_NAME = "SonixDangVideo"
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"            # KHÔNG chia sẻ (đăng nhập TikTok, token, API key)

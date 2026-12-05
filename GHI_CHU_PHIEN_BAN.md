@@ -1,6 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
 
+## 2.12.13
+- Sửa lỗi **Telegram báo CERTIFICATE_VERIFY_FAILED** (và lỗi tải video TikTok tương tự) trên máy có phần mềm diệt virus quét HTTPS như Avast, Kaspersky, ESET. App giờ dùng kho chứng chỉ của Windows nên kết nối bình thường, không cần tắt diệt virus.
+
 ## 2.12.12
 - Khuôn CapCut nhân bản từ *mẫu* (vd Mẫu 1, Mẫu 2) giờ cũng **tự đẩy video lên** trên dải màu như khuôn gốc, không bị dải màu che sản phẩm. Bác tự kéo video lên / xuống trong khuôn thì app giữ đúng vị trí đó.
 
