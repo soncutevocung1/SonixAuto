@@ -510,13 +510,16 @@ def kiem_khuon(template: str) -> str:
 
 
 def _video_y_khuon(template: str, d: dict) -> float:
+    """Độ đẩy video lên: khuôn để video ở giữa (y = 0, như khi nhân bản từ 'mẫu') -> đẩy lên 0.53 như khuôn gốc
+    (dải màu dưới không che sản phẩm). Bác tự kéo video lên / xuống trong khuôn -> giữ đúng vị trí đó."""
     if _nfc(template).lower() == _nfc(KHUON_GOC).lower():
         return VIDEO_Y
     try:
         s = _tracks(d)["main"]["segments"][0]
-        return float(((s.get("clip") or {}).get("transform") or {}).get("y") or 0.0)
+        y = float(((s.get("clip") or {}).get("transform") or {}).get("y") or 0.0)
     except Exception:
-        return 0.0
+        y = 0.0
+    return y if abs(y) > 0.01 else VIDEO_Y
 
 
 def tao_du_an(template: str, name: str, clips: list, voice: str, music: str = "", title_parts=None,

@@ -1,6 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
 
+## 2.12.12
+- Khuôn CapCut nhân bản từ *mẫu* (vd Mẫu 1, Mẫu 2) giờ cũng **tự đẩy video lên** trên dải màu như khuôn gốc, không bị dải màu che sản phẩm. Bác tự kéo video lên / xuống trong khuôn thì app giữ đúng vị trí đó.
+
 ## 2.12.11 · Edit Video: nhiều khuôn CapCut, viết theo kênh
 - **Chọn khuôn CapCut theo kênh** (mục 4): mọi dự án CapCut tên bắt đầu bằng **Mẫu** (vd *mẫu*, *Mẫu 1*, *Mẫu 2*) đều dùng làm khuôn được. Mỗi kênh nhớ 1 khuôn riêng, video các kênh không còn giống nhau. Muốn sửa khuôn: mở dự án đó trong CapCut, sửa nền / chữ / vị trí video, tắt CapCut; video tạo sau dùng bản đã sửa.
 - **Viết theo kênh** (mục 1): ô *Viết theo* chọn *Phong cách mẫu* hoặc *Cách viết kênh X*. AI viết lời giống kênh đã học (mở đầu, nhịp, xưng hô, độ dài, cách chốt), áp dụng cả Làm hàng loạt.

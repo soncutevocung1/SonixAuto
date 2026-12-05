@@ -1,7 +1,7 @@
 {
- "version": "2.12.11",
- "built_at": "2026-12-04T07:37:56Z",
- "notes": "- **Chọn khuôn CapCut theo kênh** (mục 4): mọi dự án CapCut tên bắt đầu bằng **Mẫu** (vd *mẫu*, *Mẫu 1*, *Mẫu 2*) đều dùng làm khuôn được. Mỗi kênh nhớ 1 khuôn riêng, video các kênh không còn giống nhau. Muốn sửa khuôn: mở dự án đó trong CapCut, sửa nền / chữ / vị trí video, tắt CapCut; video tạo sau dùng bản đã sửa.\n- **Viết theo kênh** (mục 1): ô *Viết theo* chọn *Phong cách mẫu* hoặc *Cách viết kênh X*. AI viết lời giống kênh đã học (mở đầu, nhịp, xưng hô, độ dài, cách chốt), áp dụng cả Làm hàng loạt.\n- **Học kênh theo video nhiều view**: dán link kênh, chọn số video học, app tự đọc lượt xem và học các video nhiều view nhất. Nút **Học thêm** để học thêm video mới lên top. Sửa lỗi không đọc được trang kênh TikTok và lỗi tải tiếng khi máy có phần mềm diệt virus quét HTTPS.",
+ "version": "2.12.12",
+ "built_at": "2026-12-05T00:28:54Z",
+ "notes": "- Khuôn CapCut nhân bản từ *mẫu* (vd Mẫu 1, Mẫu 2) giờ cũng **tự đẩy video lên** trên dải màu như khuôn gốc, không bị dải màu che sản phẩm. Bác tự kéo video lên / xuống trong khuôn thì app giữ đúng vị trí đó.",
  "files": [
   {
    "path": ".gitattributes",
@@ -75,8 +75,8 @@
   },
   {
    "path": "core/capcut_draft.py",
-   "sha256": "7bf99fe1562777c0279472c4007c42597761de65c9aca68de3a7a6f705b7f30b",
-   "size": 25650
+   "sha256": "73a01334527fa380e8bc0fdf710a9d007501067fd5e66d58d847b153518cd78c",
+   "size": 25967
   },
   {
    "path": "core/caption.py",
@@ -320,8 +320,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "9f2e9b87f9f981f616e59d43fd5cb050359c81bf646bbe6adc8bfad860a84dd7",
-   "size": 51213
+   "sha256": "901be1cd9cdb49af1ef75ef20fb0119105ade8169b13ac42e4be27579ec6d41c",
+   "size": 51494
   },
   {
    "path": "HUONG_DAN.md",
@@ -365,7 +365,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "dfd58ebd878545fe5ede2fca4676b05cf04e9cbd72829e61dc690f6049593e7c",
+   "sha256": "265bdf6d3382701a1724eb735de5bbbd037efe94fcf79404b34a9bfdb9a8e4de",
    "size": 9
   }
  ]
