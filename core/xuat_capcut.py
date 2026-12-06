@@ -450,10 +450,12 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         lab = _tim(it, "phan gia", "resolution", chua=True)
         cur = [t for x, y, t in it if lab and abs(y - lab[1]) < 12 and x > lab[0] + 40]
         if lab and not any("1080" in t for t in cur):
+            # CapCut đang nhớ 4K / 2K (vd lần trước xuất 4K) -> mở danh sách, chọn mục có "1080" (chữ đọc có thể là
+            # "1080P", "1080p HD"...), bỏ qua dòng của chính ô đang chọn
             _bam(w, lab[0] + 180, lab[1])
             time.sleep(1.5)
-            it2 = _doc(w)
-            o = _tim(it2, "1080p")
+            it2 = _doc(w, anh("2b_do_phan_giai"))
+            o = next(((x, y) for x, y, t in it2 if "1080" in _kd(t).replace(" ", "") and abs(y - lab[1]) > 12), None)
             if not o:
                 raise XuatError("Không chọn được 1080P")
             _bam(w, *o)
