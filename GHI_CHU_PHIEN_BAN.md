@@ -3,6 +3,7 @@
 
 ## 2.12.16
 - Tự xuất CapCut **không còn bỏ sót video**: xuất xong chờ CapCut tắt hẳn (có lúc chạy ngầm cả phút) rồi mới mở video sau, thử 3 lần, video lỗi được xuất lại 1 lượt ở cuối. Còn sót thì báo rõ tên dự án.
+- Máy bận (đang quét cảnh...) mà hộp Xuất hiện chữ chậm: tool đọc lại ô Tên vài lần thay vì báo *Không thấy ô Tên* rồi mở lại cả dự án (đỡ ~3 phút mỗi lần).
 - Làm hàng loạt: **Vbee / ElevenLabs hết lượt lồng tiếng thì dừng ngay** và báo rõ (trước đây AI vẫn viết lời các video còn lại rồi lỗi hết, tốn tiền AI mà không ra video).
 
 ## 2.12.15 · Đồng bộ đủ 2 giỏ hàng, xuất CapCut nhanh hơn

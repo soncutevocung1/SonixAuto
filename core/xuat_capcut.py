@@ -484,6 +484,12 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         # tên file tạm
         token = "SONIXXUAT" + time.strftime("%y%m%d%H%M%S")
         tl = _tim(it, "ten", "name")
+        for _ in range(4):  # máy bận: hộp Xuất hiện khung trước, chữ vẽ sau -> đọc lại vài lần thay vì mở lại cả dự án
+            if tl:
+                break
+            time.sleep(1.5)
+            it = _doc(w, anh("2d_doc_lai_o_ten"))
+            tl = _tim(it, "ten", "name")
         if not tl:
             raise XuatError("Không thấy ô Tên trong hộp Xuất")
         _bam(w, tl[0] + 230, tl[1])
