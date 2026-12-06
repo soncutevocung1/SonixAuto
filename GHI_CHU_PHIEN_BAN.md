@@ -3,6 +3,7 @@
 
 ## 2.12.16
 - Tự xuất CapCut **không còn bỏ sót video**: xuất xong chờ CapCut tắt hẳn (có lúc chạy ngầm cả phút) rồi mới mở video sau, thử 3 lần, video lỗi được xuất lại 1 lượt ở cuối. Còn sót thì báo rõ tên dự án.
+- Làm hàng loạt: **Vbee / ElevenLabs hết lượt lồng tiếng thì dừng ngay** và báo rõ (trước đây AI vẫn viết lời các video còn lại rồi lỗi hết, tốn tiền AI mà không ra video).
 
 ## 2.12.15 · Đồng bộ đủ 2 giỏ hàng, xuất CapCut nhanh hơn
 - **Đồng bộ Trưng bày đọc đủ cả 2 tab** *Cửa hàng của tôi* và *Trưng bày* (trước chỉ đọc 1 tab nên kênh bán 2 shop chỉ thấy sản phẩm 1 shop, vd Phân Bón Cà Phê 39 → 86 sản phẩm). Tự đặt tên shop theo người bán, kênh khác cùng người bán dùng lại tên. **Máy nào thiếu sản phẩm: bấm Đồng bộ Trưng bày lại.**

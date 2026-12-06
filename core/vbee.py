@@ -76,6 +76,10 @@ def tao_giong(text: str, out: str, app_id: str, token: str, voice: str = DEFAULT
         raise VbeeError("Token Vbee sai hoặc hết hạn")
     js = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
     if r.status_code != 200 or js.get("status") == 0:
+        m = str(js.get("error_message") or r.text[:200])
+        if "quota" in m.lower() or "exceeded" in m.lower():
+            raise VbeeError(f"Vbee hết lượt lồng tiếng (gói đã dùng hết ký tự). Bác vào vbee.vn mua thêm / chờ gói "
+                            f"gia hạn, hoặc đổi sang giọng ElevenLabs trong Cài đặt. ({m})")
         raise VbeeError(f"Vbee báo lỗi {r.status_code}: {js.get('error_message') or r.text[:200]}")
     res = js.get("result") or {}
     rid = res.get("request_id")

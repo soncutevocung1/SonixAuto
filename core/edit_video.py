@@ -290,6 +290,10 @@ def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", l
             out.append(r)
         except Exception as e:
             log(f"Video {i} lỗi: {e}")
+            if "hết lượt" in str(e):  # dịch vụ lồng tiếng hết lượt: video sau cũng lỗi -> dừng, khỏi tốn tiền AI viết lời
+                log(f"✖ DỪNG làm thêm: lồng tiếng hết lượt. Đã làm {len(out)} video; lời các video đã viết lưu ở "
+                    f"data\\edit\\hang_loat. Nạp thêm lượt rồi bấm làm tiếp số còn thiếu ({n - len(out)} video).")
+                break
     log(f"Xong {len(out)}/{n} video")
     if kenh and out:
         xuat([r["name"] for r in out], S, kenh, log)
