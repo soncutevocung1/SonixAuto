@@ -503,9 +503,31 @@ def _tim_tai_nguyen(p: str, m: dict) -> str:
     return ""
 
 
+def _bo_hieu_ung_chu_thieu(d: dict) -> int:
+    """Hiệu ứng chữ (text_effect) trỏ vào file không có trên máy này và không tìm được bản thay: bỏ khỏi dự án.
+    Chữ vẫn giữ Kiểu mặc định (màu, viền) như bác đặt; CapCut vốn đã vẽ chữ không có hiệu ứng này nên video y như cũ,
+    nhưng hết bị mở chậm và hỏi 'Liên kết tệp'. Trả về số hiệu ứng đã bỏ."""
+    effs = d.get("materials", {}).get("effects") or []
+    bo = set()
+    for m in effs:
+        p = m.get("path")
+        if m.get("type") == "text_effect" and isinstance(p, str) and p and not os.path.exists(p) \
+                and not _tim_tai_nguyen(p, m):
+            bo.add(m.get("id"))
+    if not bo:
+        return 0
+    d["materials"]["effects"] = [m for m in effs if m.get("id") not in bo]
+    for tr in d.get("tracks", []):
+        for sg in tr.get("segments", []):
+            if sg.get("extra_material_refs"):
+                sg["extra_material_refs"] = [r for r in sg["extra_material_refs"] if r not in bo]
+    return len(bo)
+
+
 def sua_tai_nguyen(d: dict) -> list:
-    """Sửa đường dẫn hiệu ứng chữ / font / sticker của khuôn làm trên máy khác cho đúng máy này.
-    Trả về tên các tài nguyên máy này chưa có."""
+    """Sửa đường dẫn hiệu ứng chữ / font / sticker của khuôn làm trên máy khác cho đúng máy này; hiệu ứng chữ máy này
+    không có thì bỏ. Trả về tên các tài nguyên khác máy này chưa có."""
+    _bo_hieu_ung_chu_thieu(d)
     thieu = []
 
     def di(o):

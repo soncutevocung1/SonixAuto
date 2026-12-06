@@ -648,10 +648,10 @@ def _project(S, sp, kb, n_ok):
     else:
         _thieu_hu = capcut_draft.tai_nguyen_thieu(khuon)
         if _thieu_hu:
-            st.warning(f"Khuôn **{khuon}** làm trên máy khác, máy này chưa có hiệu ứng: {', '.join(map(str, _thieu_hu[:4]))}. "
-                       "Video vẫn xuất được nhưng mỗi video CapCut mở chậm hơn (~2 phút) và hỏi *Liên kết tệp* (tool tự bấm Hủy). "
-                       f"Muốn nhanh: mở **{khuon}** trong CapCut, bấm vào chữ tiêu đề, chọn lại hiệu ứng chữ đó trong mục "
-                       "Hiệu ứng (cho CapCut tải về máy này), rồi tắt CapCut.")
+            st.warning(f"Khuôn **{khuon}** làm trên máy khác, máy này chưa có: {', '.join(map(str, _thieu_hu[:4]))} "
+                       "(font / sticker). Video vẫn xuất được nhưng CapCut mở chậm hơn và hỏi *Liên kết tệp* (tool tự bấm Hủy). "
+                       f"Muốn nhanh: mở **{khuon}** trong CapCut, bấm vào lớp đó, chọn lại font / sticker đó cho CapCut tải về "
+                       "máy này, rồi tắt CapCut.")
     if kenh:
         st.caption(f"Tạo dự án xong, tool **tự xuất 1080p** từ CapCut rồi đưa vào `{kenh}\\CHƯA UP\\"
                    f"{time.strftime('%d.%m.%Y')}\\01.mp4, 02.mp4...`. Lúc xuất tool điều khiển CapCut như người "
