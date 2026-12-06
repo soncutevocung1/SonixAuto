@@ -101,5 +101,5 @@ def tom_tat(S, ten: str) -> dict:
         "source_dir": src, "source_so": _dem(src) if src else 0,
         "tn_dir": tn, "nhac": [p.name for p in edit_video.nhac_nen(r)],
         "anh": sorted(p.name for p in tn.glob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if tn.is_dir() else [],
-        "khuon": (capcut_draft.CAPCUT_DRAFTS / tpl / "draft_content.json").exists(), "ten_khuon": tpl,
+        "khuon": (capcut_draft.thu_muc_khuon(tpl) / "draft_content.json").exists(), "ten_khuon": tpl,
     }

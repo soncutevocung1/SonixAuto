@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import subprocess
+import re
 import time
 import unicodedata
 from pathlib import Path
@@ -98,6 +99,40 @@ def _len_truoc(w):
         return False
 
 
+_ANH_CUOI = [None, None]  # ảnh chụp lần _doc gần nhất + vị trí trên màn hình (để tìm nút theo màu)
+
+
+def _nut_mau_xanh(hang_y, anh=None):
+    """Tâm nút xanh ngọc (nút Xuất của CapCut) trên hàng y (toạ độ màn hình). None nếu không thấy."""
+    try:
+        import numpy as np
+        img, bb = anh or _ANH_CUOI
+        if img is None:
+            return None
+        a = np.asarray(img.convert("RGB")).astype(int)
+        yy = int(hang_y - bb[1])
+        if not 3 <= yy < a.shape[0] - 3:
+            return None
+        row = a[yy - 3:yy + 4]
+        m = ((row[:, :, 0] < 90) & (row[:, :, 1] > 150) & (row[:, :, 2] > 160)).any(0)
+        xs = np.where(m)[0]
+        if len(xs) < 30:
+            return None
+        # lấy khối liền dài nhất (nút), bỏ chấm xanh lẻ
+        khoi, bd = [], xs[0]
+        for i in range(1, len(xs) + 1):
+            if i == len(xs) or xs[i] - xs[i - 1] > 3:
+                khoi.append((bd, xs[i - 1]))
+                if i < len(xs):
+                    bd = xs[i]
+        a0, a1 = max(khoi, key=lambda k: k[1] - k[0])
+        if a1 - a0 < 30:
+            return None
+        return int((a0 + a1) / 2 + bb[0]), int(hang_y)
+    except Exception:
+        return None
+
+
 def _doc(w, luu: str = ""):
     """Chụp cửa sổ CapCut, đọc chữ -> [(x, y, chữ)] theo toạ độ màn hình."""
     import numpy as np
@@ -106,6 +141,7 @@ def _doc(w, luu: str = ""):
     r = w.BoundingRectangle
     bb = (r.left, r.top, r.right, r.bottom)
     img = ImageGrab.grab(bbox=bb, all_screens=True)
+    _ANH_CUOI[:] = [img, bb]
     if luu:
         img.save(luu)
     res, _ = _ocr()(np.array(img)[:, :, ::-1])
@@ -143,6 +179,87 @@ def _cho(dk, giay, buoc=1.0):
     return None
 
 
+HOP_CHAN = ("lien ket tep", "link media", "relink", "khong tim thay mot so tep", "media not found", "missing media")
+
+
+def _nut_huy(x, tieu_de):
+    """Toạ độ nút Hủy của hộp "Liên kết tệp phương tiện". Chữ "Hủy" nhỏ trên nền xám OCR hay đọc sót -> lấy theo
+    nút xanh "Liên kết tệp phương tiện" (Hủy nằm ngay bên phải, cách ~115 px)."""
+    huy = [(xx, yy) for xx, yy, t in x if _kd(t) in ("huy", "cancel", "bo qua", "skip") and yy > tieu_de[1]]
+    if huy:
+        return max(huy, key=lambda q: q[1])
+    nut = [(xx, yy) for xx, yy, t in x if yy > tieu_de[1] and len(_kd(t)) <= 30
+           and (_kd(t).startswith("lien ket tep") or _kd(t).startswith("link media") or _kd(t) == "relink")]
+    if nut:
+        xx, yy = max(nut, key=lambda q: (q[1], q[0]))
+        return xx + 115, yy
+    return None
+
+
+def dong_hop_chan(w, log=print, items=None) -> bool:
+    """Hộp che màn hình chỉnh sửa (vd "Liên kết tệp phương tiện": file cũ còn sót trong khuôn). CapCut 9.9 trở đi
+    bấm Esc không tắt nữa -> bấm nút Hủy / Cancel của hộp. True nếu đã đóng 1 hộp."""
+    x = items if items is not None else _doc(w)
+    tieu_de = _tim(x, *HOP_CHAN, chua=True)
+    if not tieu_de:
+        return False
+    tieu_de = min(((xx, yy) for xx, yy, t in x if any(c in _kd(t) for c in HOP_CHAN)), key=lambda q: q[1])
+    p = _nut_huy(x, tieu_de)
+    if p:
+        _bam(w, *p)
+        log("   đóng hộp «Liên kết tệp phương tiện» (file cũ của khuôn) → Hủy")
+    else:
+        import uiautomation as auto
+        _len_truoc(w) or w.SetActive()
+        auto.SendKeys("{Esc}")
+    time.sleep(1.2)
+    return True
+
+
+_DAU_HOP_XUAT = ("xuat sang", "export to", "phan giai", "resolution", "dinh dang", "format", "khung hinh",
+                 "frame rate", "toc do bit", "bit rate", "bitrate", "bo ma hoa", "codec")
+
+
+def la_hop_xuat(x) -> bool:
+    """Màn hình đang mở hộp Xuất? (CapCut 9.9 đổi chữ: OCR có lúc đọc sai "Xuất sang" -> dựa vào nhiều dấu hiệu)."""
+    n = sum(1 for c in _DAU_HOP_XUAT if _tim(x, c, chua=True))
+    tieu_de = any(_kd(t).replace(" ", "").startswith(("xuat-", "export-")) for _, _, t in x)
+    return n >= 2 or (tieu_de and n >= 1)
+
+
+def o_xuat(it, anh=None):
+    """Trong hộp Xuất: (thư mục 'Xuất sang' đọc được, toạ độ nút Xuất xanh) — None nếu không tìm ra."""
+    import re as _re
+    duong_it = [(x, y, t) for x, y, t in it if _re.match(r"^[a-z]:[/\\]", _kd(t))]
+    xs = _tim(it, "xuat sang", "export to", chua=True)
+    if xs:
+        cung = [q for q in duong_it if abs(q[1] - xs[1]) < 14]
+        duong_it = cung or duong_it
+    duong = duong_it[0][2] if duong_it else ""
+    if not xs and duong_it:  # nhãn "Xuất sang" đọc sai chữ: lấy chữ bên trái cùng hàng với đường dẫn
+        hang = [q for q in it if abs(q[1] - duong_it[0][1]) < 14 and q[0] < duong_it[0][0] - 40]
+        xs = min(hang)[:2] if hang else None
+    # hàng dưới cùng: "Khoảng thời gian: .. | Kích thước: .." + [Xuất] [Hủy]
+    kt = next(((x, y) for x, y, t in it if any(c in _kd(t) for c in ("khoang th", "kich th", "duration", "size:"))
+               or _re.search(r"\d+\s*mb\b", _kd(t))), None)
+    huy = next(((x, y) for x, y, t in it if _kd(t) in ("huy", "cancel", "hoy", "huv", "hiy")), None)
+    hang_y = kt[1] if kt else huy[1] if huy else None
+    p = _nut_mau_xanh(hang_y, anh) if hang_y is not None else None
+    if p is None and hang_y is not None:  # không tìm được theo màu -> theo chữ
+        tu_x = kt[0] + 250 if kt else 0
+        nut = sorted((x, y) for x, y, t in it if abs(y - hang_y) < 25 and x > tu_x and len(_kd(t)) <= 8)
+        # KHÔNG lấy chữ "Xuất" ở thanh trên cùng cửa sổ (bấm vào sẽ mở lại hộp Xuất): chỉ tìm trên hàng dưới cùng
+        if len(nut) >= 2:
+            p = nut[0]
+        elif huy:
+            p = (huy[0] - 80, huy[1])
+        elif nut:
+            p = nut[0]
+        elif xs:
+            p = (xs[0] + 202, hang_y)
+    return duong, p
+
+
 def dua_len_dau(ten: str):
     """Cho dự án `ten` thành mới chỉnh sửa nhất (CapCut xếp lên đầu trang chủ). CapCut phải đang tắt."""
     now = int(time.time() * 1_000_000)
@@ -165,7 +282,7 @@ def dua_len_dau(ten: str):
         mp.write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
 
 
-def tat_capcut(giay=20):
+def tat_capcut(giay=12):
     w = _cua_so()
     if w:
         try:
@@ -246,25 +363,36 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
     w = _cho(_cua_so, 90, 2)
     if not w:
         raise XuatError("CapCut không mở lên")
-    time.sleep(6)
+    time.sleep(2)  # trang chủ còn đang vẽ: phần dưới tự chờ chữ "Dự án" hiện ra
     anh = (lambda n: str(anh_dir / f"{n}.png")) if anh_dir else (lambda n: "")
     try:
         _len_truoc(w) or w.SetActive()
         auto.SendKeys("{Esc}")  # tắt thông báo / quảng cáo nếu có
-        time.sleep(1)
+        time.sleep(0.5)
         DU_AN = ("du an", "dy an", "du án", "dv an", "projects")
         # Hàng "Dự án": [Dự án] ........ [kính lúp] [lưới] [Thùng rác] [Đồng bộ dự án]. Chữ nhỏ trên nút hay bị
         # OCR đọc sai ("Thùng rác" -> "gu buqu"), nên chỉ cần thấy chữ "Dự án" ở nửa trái; kính lúp tính theo nút
         # đọc được, không có thì theo mép phải cửa sổ (luôn cách mép phải ~339 px).
         r0 = w.BoundingRectangle
 
+        giua = r0.left + (r0.right - r0.left) / 2
+
+        def la_du_an(t):  # OCR đọc "Dự án" thành "Dy�n", "Dvan", "Du an"...: so gần đúng
+            g = re.sub(r"[^a-z]", "", _kd(t))
+            return _kd(t) in DU_AN or g in ("projects", "project") or re.fullmatch(r"d[uyv]?a?n", g) is not None
+
         def trang_chu():
             x = _doc(w, anh("1_trangchu"))
             for xx, yy, t in x:
-                if _kd(t) in DU_AN and xx < r0.left + (r0.right - r0.left) / 2:
+                if la_du_an(t) and xx < giua:
                     return x, (xx, yy)
+            # không đọc ra chữ "Dự án": lấy theo hàng nút [Thùng rác] [Đồng bộ dự án] cùng dòng bên phải
+            nut = _tim([q for q in x if q[0] > giua], "thung rac", "trash", "dong b", "sync", chua=True)
+            if nut:
+                trai = [q for q in x if abs(q[1] - nut[1]) < 15 and q[0] < giua]
+                return x, ((min(trai)[0] if trai else r0.left + 260), nut[1])
             return None
-        kq = _cho(trang_chu, 40, 2)
+        kq = _cho(trang_chu, 45, 1)
         if not kq:
             raise XuatError("Không thấy mục Dự án ở trang chủ CapCut")
         it, (hx, hy) = kq
@@ -287,20 +415,35 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
             if not ww:
                 return None
             x = _doc(ww)
-            return (ww, x) if _tim(x, "nhap", "import", "dong thoi gian", "timeline", chua=True) else None
-        r = _cho(vao, 60, 3)
+            # hộp "Liên kết tệp phương tiện" hiện ngay khi mở dự án, che màn hình chỉnh sửa -> cũng tính là đã vào
+            if _tim(x, "nhap", "import", "dong thoi gian", "timeline", *HOP_CHAN, chua=True):
+                return ww, x
+            return None
+        r = _cho(vao, 90, 1.5)
         if not r:
             raise XuatError("Không mở được dự án")
-        w = r[0]
-        time.sleep(3)
-        for _ in range(2):  # hộp "Liên kết tệp phương tiện" (file cũ của khuôn) -> bỏ qua
+        w, x0 = r
+        if dong_hop_chan(w, log, x0):  # hộp chặn đã thấy -> đóng luôn, không phải chờ
+            time.sleep(0.5)
+        else:
+            time.sleep(1.5)
             _len_truoc(w) or w.SetActive()
-            auto.SendKeys("{Esc}")
-            time.sleep(1)
-        _len_truoc(w) or w.SetActive()
-        auto.SendKeys("{Ctrl}e")
-        it = _cho(lambda: (lambda x: x if _tim(x, "xuat sang", "export to", chua=True) else None)(_doc(w, anh("2_xuat"))),
-                  20, 1.5)
+            auto.SendKeys("{Esc}")  # CapCut cũ: Esc tắt được hộp "Liên kết tệp phương tiện"
+            time.sleep(0.8)
+        # hộp chặn hiện lại / hiện muộn: vòng chờ hộp Xuất bên dưới tự đóng (dong_hop_chan mỗi lần đọc màn hình)
+        it = None
+        for lan in range(3):
+            x0 = _doc(w) if lan else []  # lần đầu chưa bấm gì: khỏi đọc màn hình
+            if la_hop_xuat(x0):  # hộp Xuất đã mở sẵn (lần bấm trước) -> không bấm Ctrl+E nữa (bấm lại sẽ đóng hộp)
+                it = x0
+                break
+            _len_truoc(w) or w.SetActive()
+            auto.SendKeys("{Ctrl}e")
+            it = _cho(lambda: (lambda x: x if la_hop_xuat(x) else
+                               (dong_hop_chan(w, log, x) and None))(_doc(w, anh("2_xuat"))), 15, 1.5)
+            if it:
+                break
+            log(f"   chưa mở được hộp Xuất, thử lại (lần {lan + 2})")
         if not it:
             raise XuatError("Không mở được hộp Xuất (Ctrl+E)")
         # độ phân giải 1080P
@@ -327,17 +470,9 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         auto.SendKeys(token)
         time.sleep(0.8)
         it = _doc(w, anh("3_ten"))
-        xs0 = _tim(it, "xuat sang", "export to", chua=True)
-        # ô "Xuất sang" (thư mục CapCut lưu file, nhớ từ lần xuất trước) nằm cùng hàng, bên phải nhãn
-        duong = next((t for x, y, t in it if xs0 and abs(y - xs0[1]) < 14 and x > xs0[0] + 40 and ":" in t), "")
+        duong, p = o_xuat(it)
         if duong:
             log(f"   CapCut lưu vào: {duong}")
-        xs = _tim(it, "xuat sang", "export to", chua=True)
-        kt = _tim(it, "khoang thoi gian", "kich thuoc", "duration", "size", chua=True)
-        # Nút Xuất xanh của hộp (chữ trắng nền xanh, OCR hay không đọc được) nằm cùng hàng "Khoảng thời gian",
-        # thẳng cột với ô "Xuất sang" + 202 px. KHÔNG lấy chữ "Xuất" ở thanh trên cùng cửa sổ (mở lại hộp Xuất).
-        nut = [(x, y) for x, y, t in it if _kd(t) in ("xuat", "export") and kt and abs(y - kt[1]) < 25]
-        p = nut[0] if nut else ((xs[0] + 202, kt[1]) if xs and kt else None)
         if not p:
             raise XuatError("Không thấy nút Xuất")
         noi = _thu_muc_tim(duong)
@@ -363,15 +498,15 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         _doc(w, anh("3b_dang_xuat"))
         t0 = time.time()
         log("Đang xuất...")
-        f = _cho(thay, 300, 3)
+        f = _cho(thay, 300, 1.5)
         if not f:
             raise XuatError("Không thấy file xuất ra (quá 5 phút)")
         last, same = -1, 0
-        while same < 4 and time.time() - t0 < 900:  # chờ file thôi lớn lên
+        while same < 3 and time.time() - t0 < 900:  # chờ file thôi lớn lên
             s = os.path.getsize(f)
             same = same + 1 if s == last and s > 0 else 0
             last = s
-            time.sleep(2)
+            time.sleep(1.5)
         log(f"Xuất xong {time.time() - t0:.0f} giây, {last / 1e6:.0f} MB")
         it = _doc(w, anh("4_xong"))
         d = _tim(it, "dong", "close", "done")

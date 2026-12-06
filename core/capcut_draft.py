@@ -481,19 +481,51 @@ def _tu_du(dst: Path, khuon: Path = None):
 KHUON_GOC = "mẫu"  # khuôn đầu tiên (đẩy video lên 0.53 theo dải xanh); khuôn khác: giữ vị trí video bác đặt trong khuôn
 
 
+def _du_an_dang_ky() -> list:
+    """Các dự án CapCut đăng ký trong danh sách (kể cả dự án ở thư mục khác, vd bác đổi nơi lưu sang ổ E)."""
+    try:
+        root = json.loads((CAPCUT_DRAFTS / "root_meta_info.json").read_text(encoding="utf-8"))
+        return sorted(root.get("all_draft_store", []), key=lambda e: -int(e.get("tm_draft_modified") or 0))
+    except Exception:
+        return []
+
+
+def thu_muc_khuon(ten: str) -> Path:
+    """Thư mục của dự án khuôn: thư mục mặc định của CapCut trước, không có thì tìm theo danh sách dự án của CapCut
+    (dự án lưu ở ổ khác như E:\\Capcut\\CapCut Drafts)."""
+    p = CAPCUT_DRAFTS / ten
+    if (p / "draft_content.json").exists():
+        return p
+    for e in _du_an_dang_ky():
+        f = e.get("draft_fold_path") or ""
+        if f and _nfc(e.get("draft_name") or "").lower() == _nfc(ten).lower() and (Path(f) / "draft_content.json").exists():
+            return Path(f)
+    return p
+
+
 def danh_sach_khuon() -> list:
-    """Các dự án CapCut dùng làm khuôn: tên bắt đầu bằng 'Mẫu' (vd 'mẫu', 'Mẫu 1', 'Mẫu 2')."""
-    out = []
+    """Các dự án CapCut dùng làm khuôn: tên bắt đầu bằng 'Mẫu' (vd 'mẫu', 'Mẫu 1', 'Mẫu 2'), ở thư mục mặc định
+    hoặc bất kỳ thư mục nào CapCut đang lưu dự án."""
+    out, da = [], set()
+
+    def them(ten, thu_muc):
+        k = _nfc(ten).lower()
+        if k.startswith(_nfc("mẫu")) and k not in da and (Path(thu_muc) / "draft_content.json").exists():
+            da.add(k)
+            out.append(ten)
     if CAPCUT_DRAFTS.exists():
         for p in CAPCUT_DRAFTS.iterdir():
-            if p.is_dir() and _nfc(p.name).lower().startswith(_nfc("mẫu")) and (p / "draft_content.json").exists():
-                out.append(p.name)
+            if p.is_dir():
+                them(p.name, p)
+    for e in _du_an_dang_ky():
+        if e.get("draft_name") and e.get("draft_fold_path"):
+            them(e["draft_name"], e["draft_fold_path"])
     return sorted(out, key=lambda x: (_nfc(x).lower() != _nfc(KHUON_GOC), _nfc(x).lower()))
 
 
 def kiem_khuon(template: str) -> str:
     """'' nếu khuôn dùng được, không thì câu báo thiếu gì."""
-    f = CAPCUT_DRAFTS / template / "draft_content.json"
+    f = thu_muc_khuon(template) / "draft_content.json"
     if not f.exists():
         return f"Không thấy dự án '{template}' trong CapCut trên máy này (khuôn trên đám mây phải mở 1 lần cho tải về)"
     try:
@@ -529,7 +561,7 @@ def tao_du_an(template: str, name: str, clips: list, voice: str, music: str = ""
     video_y: độ đẩy video lên (None = theo khuôn)."""
     if capcut_dang_mo():
         raise CapCutError("CapCut đang mở. Bác tắt CapCut rồi bấm lại.")
-    src = CAPCUT_DRAFTS / template
+    src = thu_muc_khuon(template)
     if not (src / "draft_content.json").exists():
         raise CapCutError(f"Không thấy dự án mẫu '{template}' trong CapCut")
     base, n = name, 2

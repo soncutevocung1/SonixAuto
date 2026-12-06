@@ -592,7 +592,7 @@ def _khuon(S):
     from . import khuon
     tn = edit_video.input_root(S) / edit_video.TAI_NGUYEN
     tpl = S.get("edit_template") or edit_video.TEMPLATE
-    co = (capcut_draft.CAPCUT_DRAFTS / tpl / "draft_content.json").exists()
+    co = (capcut_draft.thu_muc_khuon(tpl) / "draft_content.json").exists()
     nhac = edit_video.nhac_nen(edit_video.input_root(S))
     if co and nhac:
         return True

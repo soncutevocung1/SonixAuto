@@ -27,6 +27,15 @@ def _music_item_ok(channel, settings, job) -> bool:
 def khop(settings, channel, job, root, log=None) -> list:
     """Sửa 1 video cho khớp sản phẩm. Trả về các việc đã sửa (để ghi nhật ký)."""
     done = []
+    if job.get("item_key") and not job.get("products"):  # có sản phẩm mà chưa gắn giỏ -> gắn theo ghép sản phẩm
+        products, cart = prod.resolve(settings, channel, job["item_key"])
+        if products:
+            upd = {"products": products}
+            if not job.get("cart_name"):
+                upd["cart_name"] = cart
+            db.update_job(job["id"], **upd)
+            job.update(upd)
+            done.append(f"gắn giỏ còn thiếu: …{str(products[0]['id'])[-6:]}")
     k = prod.item_for(settings, channel, job.get("products"))
     if k and k != (job.get("item_key") or ""):
         db.update_job(job["id"], item_key=k)
