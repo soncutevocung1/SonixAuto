@@ -89,13 +89,15 @@ if _ip not in (None, "", "127.0.0.1", "::1", "localhost"):
 def spawn(args=()):
     """Chạy bộ đăng / việc phụ ở chế độ ẩn (không bật cửa sổ đen)."""
     from core.config import LOG_DIR
-    try:  # ghi lỗi khởi động của việc phụ (vd nút Đồng bộ Trưng bày bấm mà không chạy) để còn biết vì sao
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
-        out = open(LOG_DIR / "viec_phu.log", "a", encoding="utf-8")
-        out.write(f"\n=== {time.strftime('%d/%m %H:%M:%S')} {' '.join(map(str, args))}\n")
-        out.flush()
-    except Exception:
-        out = subprocess.DEVNULL
+    out = subprocess.DEVNULL
+    if args:  # việc phụ (vd nút Đồng bộ Trưng bày bấm mà không chạy): ghi lỗi khởi động để còn biết vì sao
+        try:
+            LOG_DIR.mkdir(parents=True, exist_ok=True)
+            out = open(LOG_DIR / "viec_phu.log", "a", encoding="utf-8")
+            out.write(f"\n=== {time.strftime('%d/%m %H:%M:%S')} {' '.join(map(str, args))}\n")
+            out.flush()
+        except Exception:
+            out = subprocess.DEVNULL
     subprocess.Popen([sys.executable, str(BASE_DIR / "runner.py"), *args], cwd=str(BASE_DIR), env=desktop.env(),
                      creationflags=desktop.no_window_flags(), stdout=out, stderr=out)
     if out is not subprocess.DEVNULL:
