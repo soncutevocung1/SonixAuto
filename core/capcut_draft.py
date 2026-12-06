@@ -635,6 +635,29 @@ def _video_y_khuon(template: str, d: dict) -> float:
     return y if abs(y) > 0.01 else VIDEO_Y
 
 
+def _bo_tep_thieu(meta: dict, dst: Path) -> int:
+    """Danh sách 'Tệp phương tiện' (draft_materials) chép từ khuôn còn ghi các file khuôn từng nhập mà dự án mới
+    không chép theo (chỉ chép media thật sự dùng) -> CapCut hiện 'Phương tiện bị mất', dò lâu và hỏi 'Liên kết tệp'.
+    Bỏ các mục trỏ tới file không có; lớp video trên dòng thời gian không dùng danh sách này. Trả về số mục đã bỏ."""
+    bo = 0
+    for g in meta.get("draft_materials") or []:
+        giu = []
+        for v in g.get("value") or []:
+            f = str(v.get("file_Path") or "")
+            r = f[4:] if f.startswith("//?/") else f
+            if r.startswith("./"):
+                co = os.path.exists(_LP + str(dst / r[2:].replace("/", os.sep)))
+            else:
+                co = not f or os.path.exists(f)
+            if co:
+                giu.append(v)
+            else:
+                bo += 1
+        if "value" in g:
+            g["value"] = giu
+    return bo
+
+
 def tao_du_an(template: str, name: str, clips: list, voice: str, music: str = "", title_parts=None,
               music_volume: float = None, video_y: float = None, nhan: str = None) -> dict:
     """Tạo dự án CapCut mới. Trả về {'name', 'path', 'duration'}.
@@ -681,6 +704,7 @@ def tao_du_an(template: str, name: str, clips: list, voice: str, music: str = ""
         mp = dst / "draft_meta_info.json"
         meta = json.loads(mp.read_text(encoding="utf-8"))
         meta.update(cloud_reset)
+        _bo_tep_thieu(meta, dst)
         meta.update({"draft_id": new_id, "draft_name": name, "draft_fold_path": _fwd(dst),
                      "tm_draft_create": now, "tm_draft_modified": now, "tm_duration": total})
         mp.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")

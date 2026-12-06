@@ -7,6 +7,7 @@
 - Khuôn CapCut lưu ở **ổ khác** (vd E:\Capcut\CapCut Drafts) giờ hiện trong danh sách khuôn.
 - Xuất CapCut **luôn chọn đúng 1080P** dù lần trước CapCut xuất 4K (trước đây có lúc báo *Không chọn được 1080P*).
 - Khuôn chép từ **máy khác**: app tự sửa đường dẫn hiệu ứng cho đúng máy này; **hiệu ứng chữ máy này không có thì tự bỏ** (chữ vẫn giữ kiểu mặc định, màu, viền như khuôn). CapCut hết mở chậm ~2 phút và hết hỏi *Liên kết tệp* mỗi video.
+- Dự án tạo từ khuôn **bỏ các file cũ trong ô Tệp phương tiện** của khuôn (ô đỏ *Phương tiện bị mất*): CapCut mở nhanh, không dò file mất.
 
 ## 2.12.13
 - Sửa lỗi **Telegram báo CERTIFICATE_VERIFY_FAILED** (và lỗi tải video TikTok tương tự) trên máy có phần mềm diệt virus quét HTTPS như Avast, Kaspersky, ESET. App giờ dùng kho chứng chỉ của Windows nên kết nối bình thường, không cần tắt diệt virus.
