@@ -386,7 +386,7 @@ def build_content(d: dict, clips: list, voice: str, music: str = "", title_parts
     # 5) Giọng
     vseg = tr["voice"]["segments"][0]
     vid = dr.clone_mat(vseg["material_id"], path=_fwd(voice), duration=total, name=Path(voice).stem,
-                       type="extract_music", music_id=str(uuid.uuid4()))
+                       type="music", music_id=str(uuid.uuid4()))  # "extract_music" = CapCut tính là "Trích xuất âm thanh" (Pro), chặn xuất
     s = dr.clone_seg(vseg)
     s["material_id"] = vid
     _set_range(s, 0, total, 0, total)
@@ -398,7 +398,7 @@ def build_content(d: dict, clips: list, voice: str, music: str = "", title_parts
         mdur = _us(probe(music)["duration"])
         if mdur > 0:
             mid = dr.clone_mat(mseg["material_id"], path=_fwd(music), duration=mdur, name=Path(music).stem,
-                               type="extract_music", music_id=str(uuid.uuid4()))
+                               type="music", music_id=str(uuid.uuid4()))  # "extract_music" = CapCut tính là "Trích xuất âm thanh" (Pro), chặn xuất
             segs, pos = [], 0
             while pos < total:
                 s = dr.clone_seg(mseg)

@@ -1,6 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
 
+## 2.12.14
+- Sửa lỗi **tự xuất CapCut báo "Không mở được hộp Xuất"**: bản CapCut mới tính giọng đọc / nhạc nền app gắn vào là tính năng Pro *Trích xuất âm thanh* và chặn xuất. App giờ gắn âm thanh theo kiểu nhạc thường nên xuất được như trước. Nếu CapCut lại đòi Pro, app báo rõ thay vì báo chung chung.
+
 ## 2.12.13
 - Sửa lỗi **Telegram báo CERTIFICATE_VERIFY_FAILED** (và lỗi tải video TikTok tương tự) trên máy có phần mềm diệt virus quét HTTPS như Avast, Kaspersky, ESET. App giờ dùng kho chứng chỉ của Windows nên kết nối bình thường, không cần tắt diệt virus.
 

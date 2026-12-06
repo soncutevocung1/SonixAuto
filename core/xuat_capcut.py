@@ -302,6 +302,10 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
         it = _cho(lambda: (lambda x: x if _tim(x, "xuat sang", "export to", chua=True) else None)(_doc(w, anh("2_xuat"))),
                   20, 1.5)
         if not it:
+            x = _doc(w)
+            if _tim(x, "tinh nang pro", "pro features", "dung thu mien phi", "free trial", chua=True):
+                raise XuatError("CapCut chặn xuất: dự án đang dùng tính năng Pro (CapCut hiện bảng 'Bạn đang sử dụng các "
+                                "tính năng Pro'). Mở dự án trong CapCut xem tính năng nào trong danh sách rồi bỏ nó đi")
             raise XuatError("Không mở được hộp Xuất (Ctrl+E)")
         # độ phân giải 1080P
         lab = _tim(it, "phan gia", "resolution", chua=True)
