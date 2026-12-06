@@ -1,7 +1,7 @@
 {
- "version": "2.12.14",
- "built_at": "2026-12-06T04:05:14Z",
- "notes": "- Sửa lỗi **tự xuất CapCut báo \"Không mở được hộp Xuất\"**: bản CapCut mới tính giọng đọc / nhạc nền app gắn vào là tính năng Pro *Trích xuất âm thanh* và chặn xuất. App giờ gắn âm thanh theo kiểu nhạc thường nên xuất được như trước. Nếu CapCut lại đòi Pro, app báo rõ thay vì báo chung chung.",
+ "version": "2.12.15",
+ "built_at": "2026-12-06T06:22:11Z",
+ "notes": "- **Đồng bộ Trưng bày đọc đủ cả 2 tab** *Cửa hàng của tôi* và *Trưng bày* (trước chỉ đọc 1 tab nên kênh bán 2 shop chỉ thấy sản phẩm 1 shop, vd Phân Bón Cà Phê 39 → 86 sản phẩm). Tự đặt tên shop theo người bán, kênh khác cùng người bán dùng lại tên. **Máy nào thiếu sản phẩm: bấm Đồng bộ Trưng bày lại.**\n- Tự gắn giỏ: nhận sản phẩm từ lời AI / chữ trên video, tự điền sản phẩm khi trống; gắn 1 mã (TikTok chỉ hiện 1 giỏ). Lúc đăng tìm sản phẩm ở cả 2 tab.\n- Sửa lỗi chọn **Không thêm nhạc** mà app tự gắn nhạc Yêu thích. Áp nhạc hàng loạt giờ áp cả video đang phân tích.\n- Sửa lỗi **xếp lịch bị nhảy giờ** khi bấm Xác nhận: chỉ xếp lại video có giờ hỏng, giữ đủ số video/ngày bác đã chia.\n- Khuôn CapCut lưu ở **ổ khác** (vd E:\\Capcut\\CapCut Drafts) giờ hiện trong danh sách khuôn.\n- Xuất CapCut **luôn chọn đúng 1080P** dù lần trước CapCut xuất 4K (trước đây có lúc báo *Không chọn được 1080P*).\n- Khuôn chép từ **máy khác**: app tự sửa đường dẫn hiệu ứng cho đúng máy này; **hiệu ứng chữ máy này không có thì tự bỏ** (chữ vẫn giữ kiểu mặc định, màu, viền như khuôn). CapCut hết mở chậm ~2 phút và hết hỏi *Liên kết tệp* mỗi video.\n- Dự án tạo từ khuôn **bỏ các file cũ trong ô Tệp phương tiện** của khuôn (ô đỏ *Phương tiện bị mất*): CapCut mở nhanh, không dò file mất.",
  "files": [
   {
    "path": ".gitattributes",
@@ -39,9 +39,39 @@
    "size": 415
   },
   {
+   "path": "GHI_CHU_PHIEN_BAN.md",
+   "sha256": "fd6b0ec7ea5f87a7aa5232902b594ca60bf5534921781f1b276f9b01b10b884a",
+   "size": 53932
+  },
+  {
+   "path": "HUONG_DAN.md",
+   "sha256": "d7b07ffed89ccd433842e38c67c50d901a9b579273810d790b0506f86baebe8d",
+   "size": 19135
+  },
+  {
+   "path": "KE_HOACH_EDIT_VIDEO.md",
+   "sha256": "9552ccf0237c34f904b18ba14bfe683a0b49207a25acecd5d25da3ce1897e8cb",
+   "size": 9720
+  },
+  {
+   "path": "Sonix Auto.exe",
+   "sha256": "56520ea759b4369b8942b12bb2a48ebccab3253c44d75664cbda4bb8c222e103",
+   "size": 224256
+  },
+  {
+   "path": "SonixDangVideo.pyw",
+   "sha256": "937410662f090102b5dee63bd46416762a77c93da0a4ba7dcfa1ab417d94df39",
+   "size": 3327
+  },
+  {
+   "path": "VERSION",
+   "sha256": "e818450cbfec81f127b4aa07aab93907e661df6f67e6e9c0c5233f4541ae4fb6",
+   "size": 8
+  },
+  {
    "path": "app.py",
-   "sha256": "ba10a41274b09a31b276e679ef14475b921c95232e250fa907166345838f1908",
-   "size": 141830
+   "sha256": "040fff3bcd11193da04d8a8b7197afdd72b6e8986eafa54dd4d7ce3b18ca41fc",
+   "size": 146663
   },
   {
    "path": "assets/sonix.ico",
@@ -65,8 +95,8 @@
   },
   {
    "path": "core/analyze.py",
-   "sha256": "1e3d6e4e78ef96e69117b8146407adea1af69509b1532a9e2516ebb86219ddc2",
-   "size": 28754
+   "sha256": "e4cd8fad7a89095dd4648d7f671eff125fe99fd3c2bbd07e5f1c6363f59280e4",
+   "size": 30317
   },
   {
    "path": "core/canh.py",
@@ -75,8 +105,8 @@
   },
   {
    "path": "core/capcut_draft.py",
-   "sha256": "5a3ef7abf0a2979c93902564d93f484ac5c0efce8e40f82f30d30ac04b67c26a",
-   "size": 26121
+   "sha256": "608609a0fdfa325fabf31f36613062b1102b9514f7ba24c72ab695be8f142976",
+   "size": 32289
   },
   {
    "path": "core/caption.py",
@@ -130,8 +160,8 @@
   },
   {
    "path": "core/dong_bo.py",
-   "sha256": "bce7b95acf0d11ecb089a744b9bd847b526a3ba134cec1d8a274202f861e462f",
-   "size": 2756
+   "sha256": "34543216fb25f84da43a94dc359b45a9ac5169bf8b6a33de68ba874eb5827948",
+   "size": 3263
   },
   {
    "path": "core/edit_job.py",
@@ -140,8 +170,8 @@
   },
   {
    "path": "core/edit_ui.py",
-   "sha256": "0b9d418e7f9200493a866ef7a3112d5175c78267a1876a34112a89cc720fcd99",
-   "size": 52844
+   "sha256": "6ebc10d83c07340738b7989e6d93d7db2917caf05e90257dbd1a973d408126f5",
+   "size": 53431
   },
   {
    "path": "core/edit_video.py",
@@ -185,8 +215,8 @@
   },
   {
    "path": "core/lich.py",
-   "sha256": "24053fd17be3e0af61aac78711780ca40d5e7de29cadca849f6e1ed160c62ee7",
-   "size": 9047
+   "sha256": "2deeed83436e2f748967f94bfa9137ff9e6e4eea7b6aa510d55e44eee21f8861",
+   "size": 10356
   },
   {
    "path": "core/loc_sp.py",
@@ -210,13 +240,13 @@
   },
   {
    "path": "core/phong_cach.py",
-   "sha256": "c1c1521cc5ff59b89d97531fe49acbc1dfdf76862e6d9772238849f22f1193c4",
-   "size": 4270
+   "sha256": "2b44fde810ebdb609261a86aa0374bd69fa0b011b765e414e498f69e3c8f1ecf",
+   "size": 4269
   },
   {
    "path": "core/products.py",
-   "sha256": "3a262988838b8a6cd863e04f59c8dda3faf5373781de5b7dceecb90b6dbbfdb2",
-   "size": 8523
+   "sha256": "92c48fe46ced08ac6e18e9ab0ce9a4ea335b8713b2c4ac88ce78696313a007f6",
+   "size": 13675
   },
   {
    "path": "core/progress.py",
@@ -270,8 +300,8 @@
   },
   {
    "path": "core/tiktok.py",
-   "sha256": "d23c9ec0da577ba4556ffedaf5a52b1354e72116647a4ee8cad159a375f4b4a7",
-   "size": 85628
+   "sha256": "11a412aa0aaf6f4c794de6d1f569eb81e93f074f667def131cb68f15481f9d16",
+   "size": 90358
   },
   {
    "path": "core/ui.py",
@@ -310,28 +340,13 @@
   },
   {
    "path": "core/xuat_capcut.py",
-   "sha256": "89cd67f0deeb645c1422e56f1dbef96c458b81df7170839d20b6cc98f7bfcbbc",
-   "size": 17947
+   "sha256": "6faa4c67eaa9169449c60cd9df1f07b47235cae2a29186555d076c4464346943",
+   "size": 25295
   },
   {
    "path": "dong_goi.py",
    "sha256": "7296cfebf3555942fe570fa240d33d119584d2bfffc1bd66ff153167383c5846",
    "size": 879
-  },
-  {
-   "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "548ab1120746746480bcfac1b2a77ff8a79c5baa910833a58a9a9cf4565ee29e",
-   "size": 52198
-  },
-  {
-   "path": "HUONG_DAN.md",
-   "sha256": "b39e79929c3dd1c757f9ae18058ee5f0de22f73950aeb4926a507d72815cce8a",
-   "size": 16971
-  },
-  {
-   "path": "KE_HOACH_EDIT_VIDEO.md",
-   "sha256": "9552ccf0237c34f904b18ba14bfe683a0b49207a25acecd5d25da3ce1897e8cb",
-   "size": 9720
   },
   {
    "path": "mo_tool_mac.sh",
@@ -345,28 +360,13 @@
   },
   {
    "path": "runner.py",
-   "sha256": "8dc2514bafa50d63227136d759749445fa9026255b043240e0c354e7cf53b93b",
-   "size": 30558
-  },
-  {
-   "path": "Sonix Auto.exe",
-   "sha256": "56520ea759b4369b8942b12bb2a48ebccab3253c44d75664cbda4bb8c222e103",
-   "size": 224256
-  },
-  {
-   "path": "SonixDangVideo.pyw",
-   "sha256": "937410662f090102b5dee63bd46416762a77c93da0a4ba7dcfa1ab417d94df39",
-   "size": 3327
+   "sha256": "1178f3468cb1ba7f82a26f5658402e71e42ce712e473f9f8a4f095fed4acb6a6",
+   "size": 30560
   },
   {
    "path": "tao_manifest.py",
    "sha256": "6dcb33c88afa4b4cf0d916e2406cba216f992dc783c3a3f31b05b598c3e01365",
    "size": 1803
-  },
-  {
-   "path": "VERSION",
-   "sha256": "224ae4502c0496315782a67d2ea7342620fe27eefa2238196ac7288aa98979dc",
-   "size": 9
   }
  ]
 }
