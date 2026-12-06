@@ -133,11 +133,14 @@ def _nut_mau_xanh(hang_y, anh=None):
         return None
 
 
-def _doc(w, luu: str = ""):
-    """Chụp cửa sổ CapCut, đọc chữ -> [(x, y, chữ)] theo toạ độ màn hình."""
+def _doc(w, luu: str = "", len_truoc: bool = True):
+    """Chụp cửa sổ CapCut, đọc chữ -> [(x, y, chữ)] theo toạ độ màn hình.
+    len_truoc=False: khi đang mở danh sách thả xuống (danh sách là cửa sổ con, ép CapCut lên trước sẽ nhấn Alt giả
+    -> danh sách đóng mất)."""
     import numpy as np
     from PIL import ImageGrab
-    _len_truoc(w)
+    if len_truoc:
+        _len_truoc(w)
     r = w.BoundingRectangle
     bb = (r.left, r.top, r.right, r.bottom)
     img = ImageGrab.grab(bbox=bb, all_screens=True)
@@ -454,12 +457,15 @@ def xuat_mot(ten: str, log=print, anh_dir: Path = None) -> Path:
             # "1080P", "1080p HD"...), bỏ qua dòng của chính ô đang chọn
             _bam(w, lab[0] + 180, lab[1])
             time.sleep(1.5)
-            it2 = _doc(w, anh("2b_do_phan_giai"))
+            it2 = _doc(w, anh("2b_do_phan_giai"), len_truoc=False)
             o = next(((x, y) for x, y, t in it2 if "1080" in _kd(t).replace(" ", "") and abs(y - lab[1]) > 12), None)
             if not o:
                 raise XuatError("Không chọn được 1080P")
-            _bam(w, *o)
+            auto.Click(int(o[0]), int(o[1]))  # bấm thẳng (không ép cửa sổ lên trước -> danh sách không bị đóng)
             time.sleep(1)
+            it3 = _doc(w, anh("2c_da_chon"))
+            if not any("1080" in t for x, y, t in it3 if abs(y - lab[1]) < 12 and x > lab[0] + 40):
+                raise XuatError("Đã bấm 1080P nhưng ô Độ phân giải chưa đổi")
             log("Chọn độ phân giải 1080P")
         # tên file tạm
         token = "SONIXXUAT" + time.strftime("%y%m%d%H%M%S")
