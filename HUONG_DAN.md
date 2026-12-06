@@ -148,8 +148,8 @@ D:\SONIX_UP_VIDEO\
 | CapCut mở dự án rất chậm (~2 phút) và hỏi *Liên kết tệp phương tiện* | Khuôn làm trên máy khác, hiệu ứng chữ trỏ vào thư mục CapCut của máy đó | Tự đổi đường dẫn sang bản có sẵn trên máy này; hiệu ứng chữ máy này không có thì tự bỏ (chữ vẫn giữ Kiểu mặc định, màu, viền như khuôn). Font / sticker thiếu thì tab Edit báo vàng | Chỉ khi có báo vàng: mở khuôn trong CapCut, chọn lại font / sticker đó cho CapCut tải về |
 | Mỗi video CapCut mở mất 2–5 phút, hiện *Liên kết tệp*, ô Tệp phương tiện đầy ô đỏ *Phương tiện bị mất* | Danh sách Tệp phương tiện của khuôn có nhiều file cũ; dự án mới chỉ chép file thật sự dùng | Tự bỏ các mục trỏ tới file không có khỏi danh sách (video trên dòng thời gian giữ nguyên) | Không cần làm gì |
 | Chọn nhầm khuôn khi đang làm hàng loạt | | Lời và giọng đã lưu trong `data\edit\hang_loat`, làm lại không tốn tiền AI / Vbee | Báo người hỗ trợ làm lại với khuôn đúng |
-| Chọn *Không thêm nhạc* mà vẫn bị gắn nhạc Yêu thích | (đã sửa ở 2.12.14) | Ghi nhớ lựa chọn của bác, áp cả video đang phân tích | |
-| Xếp lịch 10 video/ngày nhưng bấm Xác nhận lại nhảy giờ | (đã sửa ở 2.12.14) | Chỉ xếp lại video có giờ hỏng (đã qua, trùng), giữ giờ đã xếp | |
+| Chọn *Không thêm nhạc* mà vẫn bị gắn nhạc Yêu thích | (đã sửa ở 2.12.15) | Ghi nhớ lựa chọn của bác, áp cả video đang phân tích | |
+| Xếp lịch 10 video/ngày nhưng bấm Xác nhận lại nhảy giờ | (đã sửa ở 2.12.15) | Chỉ xếp lại video có giờ hỏng (đã qua, trùng), giữ giờ đã xếp | |
 
 ## 6. Chia sẻ cho người khác
 - Bấm **`3_DONG_GOI_CHIA_SE.bat`** → ra file `SonixAuto_ngày.zip`.

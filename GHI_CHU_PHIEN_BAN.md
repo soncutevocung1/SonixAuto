@@ -1,13 +1,18 @@
 # Ghi chú phiên bản Sonix Auto
 
 
-## 2.12.14 (chưa phát hành)
+## 2.12.15 · Đồng bộ đủ 2 giỏ hàng, xuất CapCut nhanh hơn
+- **Đồng bộ Trưng bày đọc đủ cả 2 tab** *Cửa hàng của tôi* và *Trưng bày* (trước chỉ đọc 1 tab nên kênh bán 2 shop chỉ thấy sản phẩm 1 shop, vd Phân Bón Cà Phê 39 → 86 sản phẩm). Tự đặt tên shop theo người bán, kênh khác cùng người bán dùng lại tên. **Máy nào thiếu sản phẩm: bấm Đồng bộ Trưng bày lại.**
+- Tự gắn giỏ: nhận sản phẩm từ lời AI / chữ trên video, tự điền sản phẩm khi trống; gắn 1 mã (TikTok chỉ hiện 1 giỏ). Lúc đăng tìm sản phẩm ở cả 2 tab.
 - Sửa lỗi chọn **Không thêm nhạc** mà app tự gắn nhạc Yêu thích. Áp nhạc hàng loạt giờ áp cả video đang phân tích.
 - Sửa lỗi **xếp lịch bị nhảy giờ** khi bấm Xác nhận: chỉ xếp lại video có giờ hỏng, giữ đủ số video/ngày bác đã chia.
 - Khuôn CapCut lưu ở **ổ khác** (vd E:\Capcut\CapCut Drafts) giờ hiện trong danh sách khuôn.
 - Xuất CapCut **luôn chọn đúng 1080P** dù lần trước CapCut xuất 4K (trước đây có lúc báo *Không chọn được 1080P*).
 - Khuôn chép từ **máy khác**: app tự sửa đường dẫn hiệu ứng cho đúng máy này; **hiệu ứng chữ máy này không có thì tự bỏ** (chữ vẫn giữ kiểu mặc định, màu, viền như khuôn). CapCut hết mở chậm ~2 phút và hết hỏi *Liên kết tệp* mỗi video.
 - Dự án tạo từ khuôn **bỏ các file cũ trong ô Tệp phương tiện** của khuôn (ô đỏ *Phương tiện bị mất*): CapCut mở nhanh, không dò file mất.
+
+## 2.12.14
+- Sửa lỗi **tự xuất CapCut báo "Không mở được hộp Xuất"**: bản CapCut mới tính giọng đọc / nhạc nền app gắn vào là tính năng Pro *Trích xuất âm thanh* và chặn xuất. App giờ gắn âm thanh theo kiểu nhạc thường nên xuất được như trước. Nếu CapCut lại đòi Pro, app báo rõ thay vì báo chung chung.
 
 ## 2.12.13
 - Sửa lỗi **Telegram báo CERTIFICATE_VERIFY_FAILED** (và lỗi tải video TikTok tương tự) trên máy có phần mềm diệt virus quét HTTPS như Avast, Kaspersky, ESET. App giờ dùng kho chứng chỉ của Windows nên kết nối bình thường, không cần tắt diệt virus.
