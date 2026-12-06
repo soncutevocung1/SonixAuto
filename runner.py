@@ -494,7 +494,7 @@ def run_task(args):
     settings = load_settings()
     ch = args.login or args.sync_showcase or args.sync_sounds or args.label_sounds or args.inspect
     if not get_channel(settings, ch):
-        print(f"Không có kênh «{ch}» trong tool")
+        log(f"✖ Không có kênh «{ch}» trong tool")
         return
     try:
         if args.login:
