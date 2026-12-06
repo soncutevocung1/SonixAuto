@@ -295,8 +295,18 @@ def tat_capcut(giay=12):
             w.SetActive()
             auto.SendKeys("{Alt}{F4}")
     if not _cho(lambda: not capcut_dang_mo(), giay):
-        subprocess.run(["taskkill", "/IM", "CapCut.exe", "/F"], capture_output=True, creationflags=0x08000000)
-        _cho(lambda: not capcut_dang_mo(), 10)
+        subprocess.run(["taskkill", "/IM", "CapCut.exe", "/F", "/T"], capture_output=True, creationflags=0x08000000)
+        _cho(lambda: not capcut_dang_mo(), 20)
+
+
+def cho_capcut_tat_han(log=print, giay=60):
+    """Xuất xong, CapCut có lúc còn chạy ngầm cả phút (lưu dự án, dọn bộ nhớ). Chờ tắt hẳn; quá lâu thì tắt cưỡng bức
+    (CapCut lúc này do tool mở để xuất, không phải bác đang dùng)."""
+    if not capcut_dang_mo():
+        return
+    log("   chờ CapCut tắt hẳn...")
+    if not _cho(lambda: not capcut_dang_mo(), giay):
+        tat_capcut(giay=5)
 
 
 def _gon(s: str) -> str:
@@ -549,19 +559,33 @@ def xuat_va_dua(ten_du_an: list, S: dict, kenh: str, log=print) -> list:
     GOC_KENH = root
     anh_dir = DATA_DIR / "edit" / "xuat_anh"
     anh_dir.mkdir(parents=True, exist_ok=True)
-    out = []
-    for i, ten in enumerate(ten_du_an, 1):
-        log(f"[{i}/{len(ten_du_an)}] Xuất {ten}")
-        for lan in (1, 2):
+    out, hong = [], []
+
+    def mot(ten) -> bool:
+        for lan in (1, 2, 3):
             try:
                 cho_ranh(log)
+                cho_capcut_tat_han(log)
                 f = xuat_mot(ten, log=log, anh_dir=anh_dir)
                 dst = dua_vao_kenh(f, root, kenh)
                 log(f"   -> {dst}")
                 out.append(dst)
-                break
+                return True
             except Exception as e:
                 log(f"   lỗi (lần {lan}): {e}")
                 tat_capcut()
                 time.sleep(3)
+        return False
+
+    for i, ten in enumerate(ten_du_an, 1):
+        log(f"[{i}/{len(ten_du_an)}] Xuất {ten}")
+        if not mot(ten):
+            hong.append(ten)
+            log("   tạm bỏ qua, xuất lại ở cuối")
+    for ten in list(hong):  # video lỗi: xuất lại 1 lượt cuối (thường do CapCut tắt chậm, lần sau được)
+        log(f"[xuất lại] {ten}")
+        if mot(ten):
+            hong.remove(ten)
+    if hong:
+        log("✖ Chưa xuất được: " + ", ".join(hong) + " (dự án vẫn còn trong CapCut, bấm xuất lại sau)")
     return out
