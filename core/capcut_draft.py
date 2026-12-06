@@ -452,30 +452,89 @@ def _tu_du(dst: Path, khuon: Path = None):
     """Cho dự án tự đủ file: media mà clip ghép (vd người dẫn) trỏ tới thư mục dự án KHÁC (khuôn) -> hard link vào
     materials của chính dự án và sửa đường dẫn. File trỏ về chính dự án mà thiếu -> tìm trong khuôn để link.
     (CapCut có lúc tự đổi đường dẫn clip ghép về thư mục dự án mà không chép file -> báo 'Media Not Found'.)"""
-    goc = _fwd(CAPCUT_DRAFTS) + "/"
     moi = _fwd(dst) + "/"
     tim = [p for p in ([khuon] if khuon else []) + [CAPCUT_DRAFTS / "mẫu"] if p]
+    goc_ds = [CAPCUT_DRAFTS] + ([khuon.parent] if khuon and khuon.parent != CAPCUT_DRAFTS else [])
     for f in Path(_LP + str(dst)).rglob("draft_content.json"):
         t = f.read_text(encoding="utf-8")
         t2 = t
-        for m in set(re.findall(re.escape(goc) + r'([^/"]+)/((?:materials|matting)/[^"]+)', t)):
-            ten, rel = m
-            rel_os = rel.replace("/", os.sep)
-            dich = Path(_LP + str(dst / rel_os))
-            if not dich.exists():
-                nguon = [CAPCUT_DRAFTS / ten / rel_os] + [p / rel_os for p in tim]
-                for s in nguon:
-                    if os.path.exists(_LP + str(s)):
-                        dich.parent.mkdir(parents=True, exist_ok=True)
-                        try:
-                            os.link(_LP + str(s), dich)
-                        except OSError:
-                            shutil.copy2(_LP + str(s), dich)
-                        break
-            if ten != dst.name:
-                t2 = t2.replace(goc + ten + "/" + rel, moi + rel)
+        for goc_p in goc_ds:
+            goc = _fwd(goc_p) + "/"
+            for m in set(re.findall(re.escape(goc) + r'([^/"]+)/((?:materials|matting)/[^"]+)', t)):
+                ten, rel = m
+                rel_os = rel.replace("/", os.sep)
+                dich = Path(_LP + str(dst / rel_os))
+                if not dich.exists():
+                    nguon = [goc_p / ten / rel_os] + [p / rel_os for p in tim]
+                    for s in nguon:
+                        if os.path.exists(_LP + str(s)):
+                            dich.parent.mkdir(parents=True, exist_ok=True)
+                            try:
+                                os.link(_LP + str(s), dich)
+                            except OSError:
+                                shutil.copy2(_LP + str(s), dich)
+                            break
+                if ten != dst.name:
+                    t2 = t2.replace(goc + ten + "/" + rel, moi + rel)
         if t2 != t:
             f.write_text(t2, encoding="utf-8")
+
+
+CAPCUT_DATA = CAPCUT_DRAFTS.parent.parent  # %LOCALAPPDATA%\CapCut\User Data
+_DUONG_TAI_NGUYEN = re.compile(r"^.*?[/\\]CapCut[/\\]User Data[/\\]", re.I)
+
+
+def _tim_tai_nguyen(p: str, m: dict) -> str:
+    """Hiệu ứng / font / sticker trỏ vào thư mục CapCut của MÁY KHÁC (vd C:/Users/HP/AppData/...): tìm bản cùng
+    loại trên máy này. '' = máy này chưa có (CapCut sẽ hỏi Liên kết tệp, tải lại khi mở dự án)."""
+    rel = _DUONG_TAI_NGUYEN.sub("", p.replace("\\", "/"))
+    if rel != p.replace("\\", "/"):
+        q = CAPCUT_DATA / rel
+        if q.exists():
+            return _fwd(q)
+    for k in ("effect_id", "resource_id"):
+        i = str(m.get(k) or "")
+        if not i:
+            continue
+        thu = CAPCUT_DATA / "Cache" / "effect" / i
+        if thu.is_dir():
+            con = sorted(x for x in thu.iterdir() if x.is_dir())
+            return _fwd(con[0] if con else thu)
+    return ""
+
+
+def sua_tai_nguyen(d: dict) -> list:
+    """Sửa đường dẫn hiệu ứng chữ / font / sticker của khuôn làm trên máy khác cho đúng máy này.
+    Trả về tên các tài nguyên máy này chưa có."""
+    thieu = []
+
+    def di(o):
+        if isinstance(o, dict):
+            p = o.get("path")
+            if isinstance(p, str) and _DUONG_TAI_NGUYEN.match(p.replace("\\", "/")) and not os.path.exists(p):
+                moi = _tim_tai_nguyen(p, o)
+                if moi:
+                    o["path"] = moi
+                else:
+                    ten = o.get("name") or o.get("effect_id") or p.rsplit("/", 1)[-1]
+                    if ten not in thieu:
+                        thieu.append(ten)
+            for v in o.values():
+                di(v)
+        elif isinstance(o, list):
+            for v in o:
+                di(v)
+    di(d.get("materials", {}))
+    return thieu
+
+
+def tai_nguyen_thieu(template: str) -> list:
+    """Tên hiệu ứng / font trong khuôn mà máy này chưa có (khuôn chép từ máy khác)."""
+    try:
+        d = json.loads((thu_muc_khuon(template) / "draft_content.json").read_text(encoding="utf-8"))
+        return sua_tai_nguyen(d)
+    except Exception:
+        return []
 
 
 KHUON_GOC = "mẫu"  # khuôn đầu tiên (đẩy video lên 0.53 theo dải xanh); khuôn khác: giữ vị trí video bác đặt trong khuôn
@@ -575,6 +634,7 @@ def tao_du_an(template: str, name: str, clips: list, voice: str, music: str = ""
     total = build_content(d, clips, voice, music, title_parts, music_volume, video_y)
     if nhan is not None:
         set_nhan(d, nhan)
+    sua_tai_nguyen(d)
     content = json.dumps(d, ensure_ascii=False)
 
     _copy_tree(src, dst, _needed_media(d))

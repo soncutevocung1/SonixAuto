@@ -1,6 +1,13 @@
 # Ghi chú phiên bản Sonix Auto
 
 
+## 2.12.14 (chưa phát hành)
+- Sửa lỗi chọn **Không thêm nhạc** mà app tự gắn nhạc Yêu thích. Áp nhạc hàng loạt giờ áp cả video đang phân tích.
+- Sửa lỗi **xếp lịch bị nhảy giờ** khi bấm Xác nhận: chỉ xếp lại video có giờ hỏng, giữ đủ số video/ngày bác đã chia.
+- Khuôn CapCut lưu ở **ổ khác** (vd E:\Capcut\CapCut Drafts) giờ hiện trong danh sách khuôn.
+- Xuất CapCut **luôn chọn đúng 1080P** dù lần trước CapCut xuất 4K (trước đây có lúc báo *Không chọn được 1080P*).
+- Khuôn chép từ **máy khác**: app tự sửa đường dẫn hiệu ứng chữ cho đúng máy này; máy chưa có hiệu ứng thì tab Edit báo vàng kèm cách sửa (tránh CapCut mở chậm và hỏi *Liên kết tệp*).
+
 ## 2.12.13
 - Sửa lỗi **Telegram báo CERTIFICATE_VERIFY_FAILED** (và lỗi tải video TikTok tương tự) trên máy có phần mềm diệt virus quét HTTPS như Avast, Kaspersky, ESET. App giờ dùng kho chứng chỉ của Windows nên kết nối bình thường, không cần tắt diệt virus.
 

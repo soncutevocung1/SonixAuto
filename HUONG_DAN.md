@@ -140,6 +140,16 @@ D:\SONIX_UP_VIDEO\
   2. Tab Nhật ký → **Tải gói báo cáo lỗi**.
   3. Gửi file đó cho người hỗ trợ. Gói này không chứa mật khẩu, token hay key.
 
+### Lỗi khi Edit Video / xuất CapCut (app tự xử lý)
+| Hiện tượng | Nguyên nhân | App tự làm gì | Bác cần làm gì |
+|---|---|---|---|
+| Xuất ra 4K hoặc báo *Không chọn được 1080P* | CapCut nhớ độ phân giải lần xuất trước (vd 4K) | Mở ô Độ phân giải, chọn 1080P, đọc lại ô cho chắc đã đổi rồi mới xuất | Không cần làm gì |
+| Khuôn *Mẫu 2* không hiện trong danh sách khuôn | Khuôn lưu ở ổ khác (vd `E:\Capcut\CapCut Drafts`) | Tìm khuôn theo danh sách dự án của CapCut ở mọi ổ | Đặt tên dự án bắt đầu bằng **Mẫu** |
+| CapCut mở dự án rất chậm (~2 phút) và hỏi *Liên kết tệp phương tiện* | Khuôn làm trên máy khác, hiệu ứng chữ trỏ vào thư mục CapCut của máy đó | Tự đổi đường dẫn sang bản hiệu ứng có sẵn trên máy này; lúc xuất gặp hộp hỏi thì bấm Hủy. Tab Edit hiện cảnh báo vàng nếu máy chưa có | Mở khuôn trong CapCut, bấm chữ tiêu đề, chọn lại hiệu ứng chữ đó cho CapCut tải về, tắt CapCut |
+| Chọn nhầm khuôn khi đang làm hàng loạt | | Lời và giọng đã lưu trong `data\edit\hang_loat`, làm lại không tốn tiền AI / Vbee | Báo người hỗ trợ làm lại với khuôn đúng |
+| Chọn *Không thêm nhạc* mà vẫn bị gắn nhạc Yêu thích | (đã sửa ở 2.12.14) | Ghi nhớ lựa chọn của bác, áp cả video đang phân tích | |
+| Xếp lịch 10 video/ngày nhưng bấm Xác nhận lại nhảy giờ | (đã sửa ở 2.12.14) | Chỉ xếp lại video có giờ hỏng (đã qua, trùng), giữ giờ đã xếp | |
+
 ## 6. Chia sẻ cho người khác
 - Bấm **`3_DONG_GOI_CHIA_SE.bat`** → ra file `SonixAuto_ngày.zip`.
 - Gói này **không chứa thư mục `data`** (đăng nhập TikTok, API key, token Facebook).
