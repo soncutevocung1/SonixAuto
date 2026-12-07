@@ -1,6 +1,6 @@
 {
  "version": "2.13.0",
- "built_at": "2026-12-07T14:38:39Z",
+ "built_at": "2026-12-07T14:38:47Z",
  "notes": "- Giao diện mới: Trang chủ \"Vườn Vui Vẻ\" (tổng quan hôm nay, biểu đồ ngày/tuần/tháng, ngày trống khoanh đỏ), bỏ cột trái, bỏ thanh tab ngang; bấm thẻ khu để vào, nút Trang chủ hoặc phím Esc để quay lại.\n- Nhật ký về Trang chủ. Báo lỗi: dán ảnh bằng Ctrl+V hoặc tải ảnh lên (bỏ chụp sau 8 giây).\n- Thẻ TikTok/Facebook/Edit trượt từng kênh.",
  "files": [
   {
@@ -351,7 +351,7 @@
   {
    "path": "core/xuat_capcut.py",
    "sha256": "b2ee08ba437a849ba630bf731c32bf0633d52dcf73f51ee3ffe27653cb5326ec",
-   "size": 26326
+   "size": 26928
   },
   {
    "path": "dong_goi.py",
