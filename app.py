@@ -536,6 +536,27 @@ def save_ui(field, wkey):
     save_settings(S)
 
 
+def render_log():
+    """Nhật ký chạy + gói báo cáo lỗi (nằm ở Trang chủ)."""
+    c = st.columns(3)
+    if c[0].button("Tải lại"):
+        st.rerun()
+    if c[1].button("Mở thư mục ảnh lỗi"):
+        open_folder(str(DEBUG_DIR))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        if RUNNER_LOG.exists():
+            z.write(RUNNER_LOG, "runner.log")
+        for f in sorted(DEBUG_DIR.glob("*"), key=lambda x: x.stat().st_mtime)[-40:]:
+            z.write(f, f"debug/{f.name}")
+    c[2].download_button("Tải gói báo cáo lỗi (gửi người hỗ trợ)", buf.getvalue(),
+                         file_name=f"{APP_NAME}_baocao_{datetime.now():%Y%m%d_%H%M}.zip",
+                         help="Chỉ gồm nhật ký + ảnh chụp lỗi. KHÔNG có mật khẩu, token, API key.")
+    if RUNNER_LOG.exists():
+        lines = RUNNER_LOG.read_text(encoding="utf-8", errors="ignore").splitlines()[-250:]
+        st.code("\n".join(reversed(lines)) or "(trống)", language=None)
+
+
 def _start_runner():
     spawn()
     time.sleep(3)
@@ -716,18 +737,15 @@ def warn_nocover():
 # ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn cột trái) ----------
 SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_EDIT, SEC_QL = (
     "home", "tiktok", "facebook", "shopee", "edit", "quanly")
-NAV = [(SEC_HOME, ":material/yard: Trang chủ - Vườn Vui Vẻ"), (SEC_TIKTOK, ":material/music_video: Vườn TikTok"),
-       (SEC_FB, ":material/thumb_up: Vườn Facebook"), (SEC_SHOPEE, ":material/shopping_bag: Vườn Shopee"),
-       (SEC_EDIT, ":material/movie_edit: Xưởng Dựng Phim"),
-       (SEC_QL, ":material/admin_panel_settings: Ban quản lý vườn")]
-st.markdown("<style>.st-key-sx_nav button{font-size:.92rem;font-weight:700;padding:.45rem .85rem;min-height:2.6rem}"
-            ".st-key-sx_nav button p{font-size:.92rem;font-weight:700}"
-            '[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],[data-testid="stExpandSidebarButton"]'
-            "{display:none!important}</style>", unsafe_allow_html=True)
+SEC_TITLES = {SEC_HOME: "Trang chủ - Vườn Vui Vẻ", SEC_TIKTOK: "Vườn TikTok", SEC_FB: "Vườn Facebook",
+              SEC_SHOPEE: "Vườn Shopee", SEC_EDIT: "Xưởng Dựng Phim", SEC_QL: "Ban quản lý vườn"}
+st.markdown("<style>[data-testid=\"stSidebar\"],[data-testid=\"stSidebarCollapsedControl\"],"
+            "[data-testid=\"stExpandSidebarButton\"]{display:none!important}"
+            ".st-key-back_home button{font-weight:700}</style>", unsafe_allow_html=True)
 st.session_state.setdefault("sx_nav", SEC_HOME)
-_qg = st.query_params.get("go")  # bấm vào khu trong tranh vườn ở Trang chủ
+_qg = st.query_params.get("go")  # bấm thẻ khu ở Trang chủ
 if _qg:
-    if _qg in dict(NAV):
+    if _qg in SEC_TITLES:
         st.session_state["sx_nav"] = _qg
     st.query_params.clear()
 
@@ -736,26 +754,38 @@ def _goto(key):
     st.session_state["sx_nav"] = key
 
 
-_sec = st.segmented_control("Mục", [k for k, _l in NAV], key="sx_nav",
-                            format_func=dict(NAV).get, label_visibility="collapsed") or SEC_HOME
+_sec = st.session_state["sx_nav"] if st.session_state["sx_nav"] in SEC_TITLES else SEC_HOME
 _alive = runner_alive()
-_hh = st.columns([6, 2.6, 1.1], vertical_alignment="center")
-_hh[0].markdown(ui.nav_css(_sec) + ui.hero_html(_sec, dict(NAV)[_sec].split(": ", 1)[-1]), unsafe_allow_html=True)
-with _hh[1]:
+if _sec == SEC_HOME:
+    _hh = st.columns([8.5, 2.6, 1.1], vertical_alignment="center")
+    _hh[0].markdown(ui.nav_css(_sec), unsafe_allow_html=True)
+    _pc, _tc = _hh[1], _hh[2]
+else:  # trong khu làm việc: nút quay lại (hoặc nhấn Esc) + tiêu đề
+    _hh = st.columns([1.5, 6, 2.6, 1.1], vertical_alignment="center")
+    _hh[0].button("Trang chủ", icon=":material/arrow_back:", key="back_home", on_click=_goto, args=(SEC_HOME,),
+                  width="stretch", help="Về Trang chủ (phím Esc)")
+    _hh[1].markdown(ui.nav_css(_sec) + ui.hero_html(_sec, SEC_TITLES[_sec]), unsafe_allow_html=True)
+    _pc, _tc = _hh[2], _hh[3]
+with _pc:
     st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
     if not _alive and _sec != SEC_HOME:
         st.button("Bật bộ đăng", icon=":material/play_arrow:", key="top_start", type="primary",
                   on_click=_start_runner, width="stretch")
 _dk = ui.mode(S) == "dark"
-if _hh[2].button("Sáng" if _dk else "Tối", key="top_theme", width="stretch",
-                 icon=":material/light_mode:" if _dk else ":material/dark_mode:", help="Chuyển giao diện sáng / tối"):
+if _tc.button("Sáng" if _dk else "Tối", key="top_theme", width="stretch",
+              icon=":material/light_mode:" if _dk else ":material/dark_mode:", help="Chuyển giao diện sáng / tối"):
     S["ui_theme"] = "light" if _dk else "dark"
     save_settings(S)
     st.rerun()
+components.html("""<script>(function(){var P=window.parent;if(P.__sxEsc)return;P.__sxEsc=true;
+P.document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;
+var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
+if(P.document.querySelector('[data-baseweb="popover"],[role="dialog"]'))return;
+var b=P.document.querySelector('.st-key-back_home button');if(b)b.click();});})();</script>""", height=0)
 sys_alerts()
 if _sec == SEC_HOME:
     from core import home_ui
-    home_ui.render(S, _alive, _goto, _start_runner, ui.avatar_uri())
+    home_ui.render(S, _alive, _goto, _start_runner, ui.avatar_uri(), render_log)
     with st.expander("Hệ thống (giao diện, cách mở, tắt tool)", icon=":material/tune:"):
         sys_controls()
         st.caption(f"Sonix Auto · phiên bản {upd.local_version()}")
@@ -839,10 +869,10 @@ def _sec_box(key):
 
 
 if _sec == SEC_QL:  # Ban quản lý vườn: 3 tab con
-    _ql = st.tabs(["Cài đặt", "Nhật ký", "Báo lỗi Admin"], key="tab_quanly", on_change="rerun")
+    _ql = st.tabs(["Cài đặt", "Báo lỗi Admin"], key="tab_quanly", on_change="rerun")
 else:
-    _ql = [None] * 3
-tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _ql[0], _sec_box(SEC_FB), _ql[1], _ql[2]]
+    _ql = [None] * 2
+tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _ql[0], _sec_box(SEC_FB), None, _ql[1]]
 TAB_TONGHOP = _t[3]
 CHANNELS = [c for c in S.get("channels", []) if c.get("enabled", True)]
 ROOT = S.get("root_folder", "")
@@ -2284,27 +2314,6 @@ Không dán key vào chat. Key nằm trong thư mục `data` trên máy bác."""
 for _ in _show(tabs[6]):
     from core import fb_ui
     fb_ui.render(S)
-
-# =============================== NHẬT KÝ ===============================
-for _ in _show(tabs[7]):
-    c = st.columns(3)
-    if c[0].button("Tải lại"):
-        st.rerun()
-    if c[1].button("Mở thư mục ảnh lỗi"):
-        open_folder(str(DEBUG_DIR))
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        if RUNNER_LOG.exists():
-            z.write(RUNNER_LOG, "runner.log")
-        for f in sorted(DEBUG_DIR.glob("*"), key=lambda x: x.stat().st_mtime)[-40:]:
-            z.write(f, f"debug/{f.name}")
-    c[2].download_button("Tải gói báo cáo lỗi (gửi người hỗ trợ)", buf.getvalue(),
-                         file_name=f"{APP_NAME}_baocao_{datetime.now():%Y%m%d_%H%M}.zip",
-                         help="Chỉ gồm nhật ký + ảnh chụp lỗi. KHÔNG có mật khẩu, token, API key.")
-    if RUNNER_LOG.exists():
-        lines = RUNNER_LOG.read_text(encoding="utf-8", errors="ignore").splitlines()[-250:]
-        st.code("\n".join(reversed(lines)) or "(trống)", language=None)
-
 
 # =============================== TỔNG HỢP ===============================
 for _ in _show(TAB_TONGHOP):

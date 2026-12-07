@@ -3,11 +3,11 @@
 Gồm: banner chào + vòng tiến độ + số liệu nhanh, các khu (bấm cả thẻ để vào), việc trong ngày
 (tự tính từ dữ liệu app) và số video đăng hôm nay theo kênh.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import streamlit as st
 
-from . import db, fbq, lich, stats, ui
+from . import db, fbq, lich, stats, tong_quan, ui
 
 # key mục -> (tên khu, mô tả ngắn, màu 1, màu 2, biểu tượng emoji)
 ROOMS = [
@@ -39,6 +39,16 @@ CSS = """<style>
   font:800 22px/1 Montserrat,sans-serif}
 .hv-ring small{display:block;font:600 10.5px 'Be Vietnam Pro',sans-serif;opacity:.85;margin-top:2px}
 .hv-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.hv-pf{border-radius:18px;padding:14px 16px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.38);backdrop-filter:blur(8px)}
+.hv-pf .h{display:flex;align-items:center;gap:8px;font:800 14px Montserrat,sans-serif}
+.hv-pf .h i{font-style:normal;width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.28);display:grid;place-items:center;font-size:16px}
+.hv-pf .big{font:800 34px/1.05 Montserrat,sans-serif;margin:8px 0 2px}.hv-pf .big small{font-size:15px;opacity:.85;font-weight:700}
+.hv-pf .u{font-size:11.5px;opacity:.92;min-height:30px}
+.hv-pf .pb{height:8px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden;margin:6px 0 8px}.hv-pf .pb b{display:block;height:100%;border-radius:99px;background:#fde047}
+.hv-badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800}
+.hv-badge.ok{background:#bbf7d0;color:#14532d}.hv-badge.mid{background:#fde68a;color:#78350f}.hv-badge.bad{background:#fecaca;color:#7f1d1d}.hv-badge.off{background:rgba(255,255,255,.3);color:#fff}
+.hv-kpi{border-radius:14px;padding:10px 14px;background:var(--sx-card);border:1px solid var(--sx-line)}.hv-kpi .l{font-size:12px;color:var(--sx-muted);font-weight:600}.hv-kpi .v{font:800 24px Montserrat,sans-serif}
+.hv-gap{display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:99px;border:2px solid #ef4444;color:#ef4444;font-size:12px;font-weight:800}
 .hv-stat{border-radius:16px;padding:12px 15px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.35);
   backdrop-filter:blur(8px)}
 .hv-stat .l{font-size:12px;font-weight:600;opacity:.92}.hv-stat .v{font:800 28px/1.1 Montserrat,sans-serif}
@@ -123,7 +133,120 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
     return (f"{n_err} lỗi cần xem", "#f87171") if n_err else ("Mọi thứ ổn", "#4ade80")
 
 
-def render(S, alive, goto, start, avatar):
+PF_META = {"tiktok": ("TikTok", "🎬"), "facebook": ("Facebook", "👍"), "edit": ("Edit video", "✂️"), "shopee": ("Shopee", "🛍️")}
+
+
+def _pf_card(c, S):
+    name, ico = PF_META[c["key"]]
+    done, target = c["done"], c["target"]
+    if c["key"] == "facebook" and not S.get("facebook_pages"):
+        big, bar, badge, u = "–", 0, '<span class="hv-badge off">Chưa nối trang</span>', "Vào Vườn Facebook để kết nối trang"
+    elif target:
+        bar = min(100, int(100 * done / target))
+        big = f'{done}<small> / {target}</small>'
+        if done >= target:
+            badge = '<span class="hv-badge ok">Đạt chỉ tiêu</span>'
+        elif done == 0 and c["plan"] == 0:
+            badge = '<span class="hv-badge bad">Chưa làm gì hôm nay</span>'
+        else:
+            badge = f'<span class="hv-badge mid">Còn thiếu {target - done}</span>'
+        u = c["hint"]
+    else:
+        bar = 100 if done else 0
+        big = f'{done}<small> {c["unit"]}</small>'
+        badge = ('<span class="hv-badge ok">Đã làm hôm nay</span>' if done else
+                 '<span class="hv-badge bad">Chưa làm gì hôm nay</span>')
+        u = c["hint"]
+    return (f'<div class="hv-pf"><div class="h"><i>{ico}</i>{name}</div><div class="big">{big}</div>'
+            f'<div class="u">{u}</div><div class="pb"><b style="width:{bar}%"></b></div>{badge}</div>')
+
+
+def _shopee_card():
+    return ('<div class="hv-pf"><div class="h"><i>🛍️</i>Shopee</div><div class="big">–</div><div class="u">Sẽ mở sau khi '
+            'Facebook xong</div><div class="pb"><b style="width:0"></b></div><span class="hv-badge off">Sắp khai trương</span></div>')
+
+
+def _chart(S):
+    """Biểu đồ theo ngày/tuần/tháng; ngày trống khoanh đỏ."""
+    import altair as alt
+    import pandas as pd
+    with st.container(border=True):
+        st.markdown('<div class="hv-card-t">Biểu đồ hoạt động</div>', unsafe_allow_html=True)
+        c1, c2, c3 = st.columns([1.1, 1.2, 2.2], vertical_alignment="bottom")
+        view = c1.segmented_control("Xem theo", ["Ngày", "Tuần", "Tháng"], default="Tuần", key="hv_view") or "Tuần"
+        anchor = c2.date_input({"Ngày": "Chọn ngày", "Tuần": "Chọn 1 ngày trong tuần", "Tháng": "Chọn 1 ngày trong tháng"}[view],
+                               date.today(), format="DD/MM/YYYY", key="hv_anchor")
+        keys = list(tong_quan.PLATFORMS)
+        pick = c3.pills("Nền tảng", [tong_quan.PLATFORMS[k][0] for k in keys], selection_mode="multi",
+                        default=[tong_quan.PLATFORMS[k][0] for k in keys], key="hv_pf")
+        chosen = [k for k in keys if tong_quan.PLATFORMS[k][0] in (pick or [])]
+        if not chosen:
+            st.info("Chọn ít nhất 1 nền tảng để xem biểu đồ.")
+            return
+        start, end = tong_quan.span(view, anchor)
+        today = date.today()
+        names = [tong_quan.PLATFORMS[k][0] for k in chosen]
+        colors = [tong_quan.PLATFORMS[k][1] for k in chosen]
+        rows, labels, totals, gaps = [], [], [], []
+        if view == "Ngày":
+            data = [(h, v) for h, v in tong_quan.hourly(chosen, anchor)]
+            for h, v in data:
+                lb = f"{h:02d}h"
+                labels.append(lb)
+                for k in chosen:
+                    rows.append({"Mốc": lb, "Nền tảng": tong_quan.PLATFORMS[k][0], "Số": v[k]})
+                totals.append((lb, sum(v.values())))
+            cap = f"Ngày {anchor:%d/%m/%Y}, tính theo giờ hẹn đăng"
+        else:
+            data = tong_quan.daily(chosen, start, end)
+            wd = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+            for d, v in data:
+                lb = f"{wd[d.weekday()]} {d:%d/%m}" if view == "Tuần" else f"{d:%d}"
+                labels.append(lb)
+                tot = sum(v.values())
+                totals.append((lb, tot))
+                if tong_quan.is_gap(d, tot, today):
+                    gaps.append((lb, d))
+                for k in chosen:
+                    rows.append({"Mốc": lb, "Nền tảng": tong_quan.PLATFORMS[k][0], "Số": v[k]})
+            cap = (f"Tuần {start:%d/%m} – {end:%d/%m/%Y}" if view == "Tuần" else f"Tháng {start:%m/%Y}")
+        df = pd.DataFrame(rows)
+        x = alt.X("Mốc:N", sort=labels, title=None, axis=alt.Axis(labelAngle=0 if view != "Tuần" else -25))
+        bars = alt.Chart(df).mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5).encode(
+            x=x, y=alt.Y("Số:Q", title=None, axis=alt.Axis(tickMinStep=1)),
+            color=alt.Color("Nền tảng:N", scale=alt.Scale(domain=names, range=colors), legend=alt.Legend(orient="top", title=None)),
+            tooltip=["Mốc", "Nền tảng", "Số"])
+        layers = [bars]
+        if gaps:
+            gdf = pd.DataFrame({"Mốc": [g[0] for g in gaps], "y": [0] * len(gaps), "t": ["Trống"] * len(gaps)})
+            layers.append(alt.Chart(gdf).mark_point(shape="circle", size=700 if view == "Tuần" else 330, filled=False,
+                                                    color="#ef4444", strokeWidth=3).encode(x=alt.X("Mốc:N", sort=labels), y="y:Q"))
+            if view == "Tuần":
+                layers.append(alt.Chart(gdf).mark_text(dy=-26, color="#ef4444", fontWeight="bold", fontSize=12).encode(
+                    x=alt.X("Mốc:N", sort=labels), y="y:Q", text="t:N"))
+        tl = f"{today:%d}" if view == "Tháng" else (f"{['T2','T3','T4','T5','T6','T7','CN'][today.weekday()]} {today:%d/%m}")
+        if view != "Ngày" and tl in labels:
+            layers.append(alt.Chart(pd.DataFrame({"Mốc": [tl]})).mark_rule(color="#10b981", strokeDash=[5, 4], strokeWidth=2).encode(
+                x=alt.X("Mốc:N", sort=labels)))
+        st.altair_chart(alt.layer(*layers).properties(height=300), width="stretch")
+        st.caption(cap + (" · vòng tròn đỏ = ngày trống, chưa có việc nào (từ nay tới 7 ngày tới)" if view != "Ngày" else ""))
+        total = sum(t for _l, t in totals)
+        n_days = max(1, len(totals)) if view != "Ngày" else 1
+        best = max(totals, key=lambda x: x[1]) if totals else ("-", 0)
+        k = st.columns(4)
+        for col, (l, v, red) in zip(k, (("Tổng cộng", total, False),
+                                        ("Trung bình / ngày" if view != "Ngày" else "Số giờ có việc",
+                                         round(total / n_days, 1) if view != "Ngày" else sum(1 for _l, t in totals if t), False),
+                                        ("Ngày trống" if view != "Ngày" else "Cao nhất", len(gaps) if view != "Ngày" else best[1], bool(gaps)),
+                                        ("Nhiều nhất" if view != "Ngày" else "Vào lúc", (("ngày " + best[0]) if view == "Tháng" else best[0]) if best[1] else "-", False))):
+            col.markdown(f'<div class="hv-kpi"><div class="l">{l}</div><div class="v" style="color:{"#ef4444" if red else "inherit"}">'
+                         f'{v}</div></div>', unsafe_allow_html=True)
+        if gaps:
+            st.markdown("<div style=\"margin-top:12px\"></div>**Ngày trống cần lên lịch:** " + "".join(f'<span class="hv-gap">{d:%d/%m}</span>' for _l, d in gaps),
+                        unsafe_allow_html=True)
+
+
+def render(S, alive, goto, start, avatar, render_log=None):
     now = datetime.now()
     items, live, today = _gather(S, alive)
     todo = [i for i in items if not i[0]]
@@ -137,14 +260,13 @@ def render(S, alive, goto, start, avatar):
     n_err = today["loi"]["total"]
     fb_item = next((i for i in items if i[1].startswith("Facebook")), None)
     img = f'<img class="hv-av" src="{avatar}" alt="">' if avatar else '<div class="hv-av"></div>'
-    stats_html = "".join(f'<div class="hv-stat"><div class="l">{l}</div><div class="v">{v}</div></div>' for l, v in (
-        ("Chờ duyệt", live["draft"]), ("Chờ đăng", live["pending"]),
-        ("Hẹn giờ hôm nay", today["hen_gio"]["total"]), ("Lỗi hôm nay", n_err)))
+    cards = tong_quan.today_cards(S)
+    pf_html = "".join(_pf_card(c, S) for c in cards) + _shopee_card()
     st.markdown(CSS + f"""<div class="hv-hero"><div class="hv-top">{img}
 <div class="hv-hi"><div class="hv-date">{wd}, {now:%d/%m/%Y}</div>
 <div class="hv-h1">Chào {name}, buổi {part} nhé!</div><div class="hv-sub">{sub}</div></div>
 <div class="hv-ring" style="--p:{pct}%"><div><span>{done_n}/{len(items)}<small>việc xong</small></span></div></div></div>
-<div class="hv-stats">{stats_html}</div></div>""", unsafe_allow_html=True)
+<div class="hv-stats">{pf_html}</div></div>""", unsafe_allow_html=True)
 
     zones = ""
     for key, title, desc, c1, c2, ico in ROOMS:
@@ -154,28 +276,21 @@ def render(S, alive, goto, start, avatar):
                   f'<div class="d">{desc}</div><div class="st"><i></i>{txt}</div></a>')
     st.markdown(f'<div class="hv-zones">{zones}</div>', unsafe_allow_html=True)
 
-    left, right = st.columns([1.15, 1], gap="large")
-    with left:
-        with st.container(border=True):
-            st.markdown('<div class="hv-card-t">Việc trong ngày</div>'
-                        f'<div class="hv-bar"><b style="width:{pct}%"></b></div>', unsafe_allow_html=True)
-            for ok, text, to in items:
-                st.markdown(f'<div class="sx-todo"><span class="ck {"ok" if ok else "no"}">'
-                            f'{"✓" if ok else "!"}</span><span>{text}</span></div>', unsafe_allow_html=True)
-                if not ok:
-                    if to is None:
-                        st.button("Bật bộ đăng tự động", icon=":material/play_arrow:", key="home_start",
-                                  type="primary", on_click=start)
-                    else:
-                        st.button("Vào xử lý", key=f"home_go_{text}", on_click=goto, args=(to,),
-                                  icon=":material/arrow_forward:")
-    with right:
-        with st.container(border=True):
-            st.markdown('<div class="hv-card-t">Hôm nay đã đăng / hẹn giờ</div>', unsafe_allow_html=True)
-            ch = sorted(today["hen_gio"]["channels"].items(), key=lambda x: -x[1])
-            if ch:
-                mx = max(n for _k, n in ch) or 1
-                st.markdown("".join(f'<div class="hv-row"><span>{k}</span><div class="t"><b style="width:{100 * n / mx}%"></b>'
-                                    f'</div><span class="c">{n}</span></div>' for k, n in ch), unsafe_allow_html=True)
-            else:
-                st.caption("Chưa có video nào được đăng hoặc hẹn giờ hôm nay.")
+    _chart(S)
+
+    with st.container(border=True):
+        st.markdown('<div class="hv-card-t">Việc trong ngày</div>'
+                    f'<div class="hv-bar"><b style="width:{pct}%"></b></div>', unsafe_allow_html=True)
+        for ok, text, to in items:
+            st.markdown(f'<div class="sx-todo"><span class="ck {"ok" if ok else "no"}">'
+                        f'{"✓" if ok else "!"}</span><span>{text}</span></div>', unsafe_allow_html=True)
+            if not ok:
+                if to is None:
+                    st.button("Bật bộ đăng tự động", icon=":material/play_arrow:", key="home_start",
+                              type="primary", on_click=start)
+                else:
+                    st.button("Vào xử lý", key=f"home_go_{text}", on_click=goto, args=(to,),
+                              icon=":material/arrow_forward:")
+    if render_log:
+        with st.expander("Nhật ký chạy của app", icon=":material/receipt_long:"):
+            render_log()

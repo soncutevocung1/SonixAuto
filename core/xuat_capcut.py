@@ -575,6 +575,11 @@ def xuat_va_dua(ten_du_an: list, S: dict, kenh: str, log=print) -> list:
                 f = xuat_mot(ten, log=log, anh_dir=anh_dir)
                 dst = dua_vao_kenh(f, root, kenh)
                 log(f"   -> {dst}")
+                try:
+                    from . import stats
+                    stats.record("edit_xong", {"channel": kenh})  # để Trang chủ đếm số video đã dựng mỗi ngày
+                except Exception:
+                    pass
                 out.append(dst)
                 return True
             except Exception as e:

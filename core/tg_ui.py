@@ -280,6 +280,17 @@ def _find_app_window():
     return found[0][1] if found else None
 
 
+def _bat_dan_anh():
+    """Nhấn Ctrl+V ở bất kỳ đâu trong trang (không phải ô gõ chữ) thì ảnh trong clipboard được dán vào ô tải ảnh."""
+    import streamlit.components.v1 as components
+    components.html("""<script>(function(){var P=window.parent,D=P.document;if(P.__sxPaste)return;P.__sxPaste=true;
+D.addEventListener('paste',function(e){var cd=e.clipboardData;if(!cd||!cd.files||!cd.files.length)return;
+var z=D.querySelector('[data-testid="stFileUploaderDropzone"]');if(!z||z.contains(e.target))return;
+var dt=new P.DataTransfer();for(var i=0;i<cd.files.length;i++){if(/^image\\//.test(cd.files[i].type))dt.items.add(cd.files[i]);}
+if(!dt.files.length)return;e.preventDefault();
+z.dispatchEvent(new P.ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));});})();</script>""", height=0)
+
+
 def _shoot_later(delay):
     def run():
         time.sleep(delay)
@@ -424,26 +435,16 @@ def render_bao_loi(S, app="up"):
                         placeholder="Vd: Sáng nay bấm Xác nhận đăng 5 video kênh Phân Bón Cà Phê, tới bước gắn sản phẩm "
                                     "thì báo lỗi đỏ ..., video chuyển vào VIDEO LỖI.")
     st.markdown("**Ảnh chụp màn hình lỗi**")
-    c = st.columns([1.2, 2])
-    with c[0]:
-        if st.button("Chụp cửa sổ app sau 8 giây", key=f"{k}_shot",
-                     help="Bấm xong, trong 8 giây bác chuyển sang chỗ đang lỗi trong app. Tool chỉ chụp cửa sổ app "
-                          "Sonix, không chụp màn hình khác."):
-            _shoot_later(8)
-            st.toast("8 giây nữa tool chụp cửa sổ app. Bác chuyển sang chỗ đang lỗi ngay.")
-        st.caption("Hoặc tự chụp (phím Windows + Shift + S, rồi lưu ảnh) và tải lên bên phải.")
-    ups = c[1].file_uploader("Tải ảnh chụp lỗi lên", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True,
-                             key=f"{k}_up")
-    shots = sorted(SHOT_DIR.glob("*.png")) if SHOT_DIR.is_dir() else []
-    if shots:
-        cols = st.columns(min(4, len(shots)))
-        for i, p in enumerate(shots[-8:]):
-            with cols[i % len(cols)]:
-                st.image(str(p), width="stretch")
-                if st.button("Bỏ ảnh", key=f"{k}_rm_{p.name}"):
-                    p.unlink(missing_ok=True)
-                    st.rerun()
-    st.button("Tải lại để xem ảnh vừa chụp", key=f"{k}_reload")
+    st.caption("Tự chụp màn hình (phím **Windows + Shift + S**), rồi nhấn **Ctrl + V** ngay trong trang này để dán ảnh. "
+               "Hoặc bấm Browse files để tải ảnh có sẵn lên.")
+    ups = st.file_uploader("Dán ảnh (Ctrl + V) hoặc tải ảnh chụp lỗi lên", type=["png", "jpg", "jpeg", "webp"],
+                           accept_multiple_files=True, key=f"{k}_up")
+    if ups:
+        cols = st.columns(min(4, len(ups)))
+        for i, f in enumerate(ups[:8]):
+            cols[i % len(cols)].image(f.getvalue(), caption=f.name, width=240)
+    _bat_dan_anh()
+    shots = []
     lines = _log_lines(app)
     with st.expander("Nhật ký trên app sẽ gửi kèm (đoạn gần nhất)"):
         st.code("\n".join(lines[-40:]) or "(trống)", language=None)
