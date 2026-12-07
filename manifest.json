@@ -1,6 +1,6 @@
 {
  "version": "2.13.0",
- "built_at": "2026-12-07T14:38:27Z",
+ "built_at": "2026-12-07T14:38:39Z",
  "notes": "- Giao diện mới: Trang chủ \"Vườn Vui Vẻ\" (tổng quan hôm nay, biểu đồ ngày/tuần/tháng, ngày trống khoanh đỏ), bỏ cột trái, bỏ thanh tab ngang; bấm thẻ khu để vào, nút Trang chủ hoặc phím Esc để quay lại.\n- Nhật ký về Trang chủ. Báo lỗi: dán ảnh bằng Ctrl+V hoặc tải ảnh lên (bỏ chụp sau 8 giây).\n- Thẻ TikTok/Facebook/Edit trượt từng kênh.",
  "files": [
   {
@@ -41,7 +41,7 @@
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
    "sha256": "7ef22687cfbba65a03535fbc33ec5729813ae7b3ce078b9aefcd1ac8e3174d28",
-   "size": 54745
+   "size": 55161
   },
   {
    "path": "HUONG_DAN.md",
