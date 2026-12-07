@@ -58,6 +58,38 @@ def _blobs(spots):
 # Màu riêng của từng tab (theo thứ tự tab): tab đang mở tô màu đó, tab khác có gạch màu nhỏ
 TAB_COLORS = ["#2563eb,#06b6d4", "#7c3aed,#db2777", "#0d9488,#22c55e", "#f59e0b,#ef4444", "#16a34a,#84cc16",
               "#db2777,#f97316", "#475569,#6366f1", "#1877f2,#38bdf8", "#64748b,#94a3b8", "#dc2626,#f97316"]
+# Màu + mô tả riêng của từng mục chính (thanh điều hướng đầu trang)
+NAV_COLORS = {"tiktok": ("#ec4899", "#06b6d4", "Đăng video TikTok tự động, hàng chờ, kênh và sản phẩm"),
+              "facebook": ("#1877f2", "#38bdf8", "Đăng bài, Reels, nhóm; theo dõi tương tác và trả lời khách"),
+              "shopee": ("#f97316", "#facc15", "Dành cho Shopee (làm sau)"),
+              "edit": ("#7c3aed", "#6366f1", "Dựng video bằng CapCut, lồng tiếng, xuất hàng loạt"),
+              "caidat": ("#475569", "#6366f1", "Tài khoản, AI, giờ vàng, cập nhật"),
+              "nhatky": ("#64748b", "#94a3b8", "Nhật ký chạy và gói báo cáo lỗi"),
+              "baoloi": ("#dc2626", "#f97316", "Gửi lỗi cho Admin")}
+
+
+def nav_css(sec) -> str:
+    """Tô màu cả app theo mục đang mở (nút nhấn, tab, lựa chọn) + mỗi nút điều hướng 1 màu riêng."""
+    a, b, _d = NAV_COLORS.get(sec, NAV_COLORS["tiktok"])
+    keys = list(NAV_COLORS)
+    nav = "".join(
+        f'.st-key-sx_nav [data-testid="stButtonGroup"] button:nth-child({i + 1}){{box-shadow:inset 0 -3px 0 {c[0]}66}}'
+        for i, c in enumerate(NAV_COLORS[k] for k in keys))
+    return (f"<style>:root{{--sx-grad:linear-gradient(135deg,{a},{b})}}"
+            f'.st-key-sx_nav button[aria-checked="true"],.st-key-sx_nav [data-testid="stBaseButton-segmented_controlActive"]'
+            f'{{background:linear-gradient(135deg,{a},{b})!important;box-shadow:0 6px 18px {a}55!important}}'
+            f"{nav}"
+            f".sx-hero{{display:flex;align-items:center;gap:12px;margin:.9rem 0 .4rem}}"
+            f".sx-hero .bar{{width:6px;height:34px;border-radius:6px;background:linear-gradient(180deg,{a},{b})}}"
+            f".sx-hero .t{{font-family:Montserrat,sans-serif;font-weight:800;font-size:1.35rem;line-height:1.1}}"
+            f".sx-hero .s{{font-size:13px;color:var(--sx-muted)}}</style>")
+
+
+def hero_html(sec, title) -> str:
+    return (f'<div class="sx-hero"><div class="bar"></div><div><div class="t">{title}</div>'
+            f'<div class="s">{NAV_COLORS.get(sec, NAV_COLORS["tiktok"])[2]}</div></div></div>')
+
+
 # nền: vài vệt màu nhẹ cố định (xanh, tím, ngọc, cam) cho app có màu mà vẫn dễ đọc
 AURORA = {"light": [(0, 0, "59,130,246,.22"), (100, 10, "168,85,247,.20"), (85, 100, "20,184,166,.16"),
                     (10, 95, "251,146,60,.14")],

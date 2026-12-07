@@ -721,6 +721,8 @@ st.markdown("<style>.st-key-sx_nav button{font-size:1rem;font-weight:700;padding
             ".st-key-sx_nav button p{font-size:1rem;font-weight:700}</style>", unsafe_allow_html=True)
 _sec = st.segmented_control("Mục", [k for k, _l in NAV], default=SEC_TIKTOK, key="sx_nav",
                             format_func=dict(NAV).get, label_visibility="collapsed") or SEC_TIKTOK
+st.markdown(ui.nav_css(_sec) + ui.hero_html(_sec, dict(NAV)[_sec].split("  ")[0].split(": ", 1)[-1]),
+            unsafe_allow_html=True)
 if _sec == SEC_EDIT:
     from core import edit_ui, tg_ui
     edit_ui.render(S)
@@ -729,7 +731,6 @@ if _sec == SEC_EDIT:
     st.stop()
 if _sec == SEC_SHOPEE:
     with st.container(border=True):
-        st.subheader("Shopee")
         st.info("Mục này để dành cho Shopee (đăng sản phẩm, video Shopee Video, theo dõi đơn). "
                 "Làm sau khi Facebook xong.")
     st.stop()
