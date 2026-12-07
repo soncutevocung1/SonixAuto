@@ -596,46 +596,13 @@ with st.sidebar:
         st.success(_rm)
     _live = bool(worker.pending_counts())
     st.fragment(run_every=3 if _live else None)(_ana_status)()
-    _live = {"draft": [], "pending": []}
-    for _j in db.list_jobs(["draft", "pending"]):
-        _live[_j["status"]].append(_j)
-    _today = stats.day_detail(date.today().isoformat())
-    _wd = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"][date.today().weekday()]
-    st.markdown(f'<div class="sx-day"><div><b>Hôm nay</b><div class="sx-note">{_wd}, {date.today():%d/%m} · '
-                f'hẹn giờ và lỗi tính từ 0:00</div></div></div>', unsafe_allow_html=True)
-    st.markdown(ui.tiles_html([("Chờ duyệt", len(_live["draft"]), "var(--sx-blue)"),
-                               ("Chờ đăng", len(_live["pending"]), "var(--sx-purple)"),
-                               ("Đã hẹn giờ", _today["hen_gio"]["total"], "var(--sx-cyan)"),
-                               ("Lỗi", _today["loi"]["total"], "var(--sx-danger)")]), unsafe_allow_html=True)
-    _nocover = [j for j in db.list_jobs(["check"], "tiktok") if int(j.get("cover_checked") or 0) == 2]
-    if _nocover:
-        st.error(f"**{len(_nocover)} bài thiếu ảnh bìa trên TikTok.** Bác vào app TikTok (điện thoại) xoá các bài hẹn "
-                 "giờ này, tool tự đăng lại kèm ảnh bìa:\n" + "\n".join(
-                     f"- {j['channel']} · {datetime.strptime(j['scheduled_at'], FMT):%H:%M %d/%m}"
-                     for j in sorted(_nocover, key=lambda x: x["scheduled_at"])[:12]))
-    _pick = st.pills("Xem chi tiết", ["Chờ duyệt", "Chờ đăng", "Đã hẹn giờ", "Lỗi"], key="sx_pick",
-                     help="Bấm 1 mục để xem số video theo từng kênh hoặc từng sản phẩm")
-    if _pick:
-        _by = st.radio("Xem theo", ["Kênh", "Sản phẩm"], horizontal=True, key="sx_by", label_visibility="collapsed")
-        if _pick in ("Chờ duyệt", "Chờ đăng"):
-            _cnt = Counter(_j["channel"] if _by == "Kênh" else item_name(_j.get("item_key"))
-                           for _j in _live["draft" if _pick == "Chờ duyệt" else "pending"])
-        else:
-            _d = _today["hen_gio" if _pick == "Đã hẹn giờ" else "loi"]
-            _cnt = Counter(_d["channels"]) if _by == "Kênh" else Counter()
-            if _by != "Kênh":
-                for _kk, _v in _d["items"].items():
-                    _cnt[item_name(_kk)] += _v
-        st.markdown(ui.table_html(_by, sorted(_cnt.items(), key=lambda x: -x[1])), unsafe_allow_html=True)
-    st.caption("Các ngày trước: xem ở tab Tổng hợp.")
     _newv = new_version_cached(S.get("update_repo") or upd.DEFAULT_REPO, S.get("update_channel") or "main",
                                (S.get("github_token") or "").strip())
     if _newv:
         st.info(f"Có bản mới **{_newv}** · vào Cài đặt → Cập nhật để cài.")
-    st.markdown("**Giờ vàng:** " + " · ".join(f"<span class='gold'>{g}</span>" for g in S["golden_hours"]),
-                unsafe_allow_html=True)
-    st.caption("Lưu ý: tool đang đăng kênh nào thì **đừng mở trình duyệt của kênh đó** (biểu tượng ngoài màn hình), "
-               "mở trùng là kênh bị dừng.")
+    with st.popover("Lưu ý khi tool đang đăng", icon=":material/help:", width="stretch"):
+        st.markdown("Tool đang đăng kênh nào thì **đừng mở trình duyệt của kênh đó** (biểu tượng ngoài màn hình), "
+                    "mở trùng là kênh bị dừng.")
     if S.get("lan_access"):
         st.info(f"Mở trên điện thoại (cùng Wi-Fi):\n\nhttp://{desktop.local_ip()}:{desktop.PORT}")
     with st.popover("Tắt hẳn tool", width="stretch"):
@@ -708,6 +675,47 @@ def manage_channels():
                 chs.ensure_structure(ROOT, chans)
             st.success("Đã thêm. Vào tab Kênh & sản phẩm để đăng nhập TikTok cho kênh này.")
             st.rerun()
+
+
+def today_panel():
+    """Số liệu hôm nay + giờ vàng (trước nằm cột trái, giờ nằm trong tab Tổng hợp)."""
+    _live = {"draft": [], "pending": []}
+    for _j in db.list_jobs(["draft", "pending"]):
+        _live[_j["status"]].append(_j)
+    _today = stats.day_detail(date.today().isoformat())
+    _wd = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"][date.today().weekday()]
+    st.markdown(f'<div class="sx-day"><div><b>Hôm nay</b> · <span class="sx-note">{_wd}, {date.today():%d/%m}'
+                f'</span></div></div>', unsafe_allow_html=True)
+    st.markdown(ui.tiles_html([("Chờ duyệt", len(_live["draft"]), "var(--sx-blue)"),
+                               ("Chờ đăng", len(_live["pending"]), "var(--sx-purple)"),
+                               ("Đã hẹn giờ", _today["hen_gio"]["total"], "var(--sx-cyan)"),
+                               ("Lỗi", _today["loi"]["total"], "var(--sx-danger)")], cols=4), unsafe_allow_html=True)
+    _pick = st.pills("Xem chi tiết", ["Chờ duyệt", "Chờ đăng", "Đã hẹn giờ", "Lỗi"], key="sx_pick",
+                     help="Bấm 1 mục để xem số video theo từng kênh hoặc từng sản phẩm")
+    if _pick:
+        _by = st.radio("Xem theo", ["Kênh", "Sản phẩm"], horizontal=True, key="sx_by", label_visibility="collapsed")
+        if _pick in ("Chờ duyệt", "Chờ đăng"):
+            _cnt = Counter(_j["channel"] if _by == "Kênh" else item_name(_j.get("item_key"))
+                           for _j in _live["draft" if _pick == "Chờ duyệt" else "pending"])
+        else:
+            _d = _today["hen_gio" if _pick == "Đã hẹn giờ" else "loi"]
+            _cnt = Counter(_d["channels"]) if _by == "Kênh" else Counter()
+            if _by != "Kênh":
+                for _kk, _v in _d["items"].items():
+                    _cnt[item_name(_kk)] += _v
+        st.markdown(ui.table_html(_by, sorted(_cnt.items(), key=lambda x: -x[1])), unsafe_allow_html=True)
+    st.markdown("**Giờ vàng:** " + " · ".join(f"<span class='gold'>{g}</span>" for g in S["golden_hours"]),
+                unsafe_allow_html=True)
+
+
+
+def warn_nocover():
+    _nocover = [j for j in db.list_jobs(["check"], "tiktok") if int(j.get("cover_checked") or 0) == 2]
+    if _nocover:
+        st.error(f"**{len(_nocover)} bài thiếu ảnh bìa trên TikTok.** Bác vào app TikTok (điện thoại) xoá các bài hẹn "
+                 "giờ này, tool tự đăng lại kèm ảnh bìa:\n" + "\n".join(
+                     f"- {j['channel']} · {datetime.strptime(j['scheduled_at'], FMT):%H:%M %d/%m}"
+                     for j in sorted(_nocover, key=lambda x: x["scheduled_at"])[:12]))
 
 
 # ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn tab lồng) ----------
@@ -783,6 +791,7 @@ if _sec == SEC_TIKTOK:
     if _lmsg:
         st.success(_lmsg)
 if _sec == SEC_TIKTOK:  # 6 tab con của TikTok (chỉ dựng tab đang mở -> nhẹ máy)
+    warn_nocover()
     _t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tổng hợp", "Kênh & sản phẩm", "Nhạc nền"],
                  key="tab_tiktok", on_change="rerun")
 else:
@@ -810,8 +819,10 @@ READY = bool(ROOT and Path(ROOT).is_dir() and CHANNELS)
 # =============================== ĐĂNG VIDEO ===============================
 for _ in _show(tabs[0]):
     if not READY:
-        st.header("Chào bác! Cài đặt ban đầu (làm 1 lần)")
-        st.markdown("""
+        _h = st.columns([14, 1])
+        _h[0].header("Chào bác! Cài đặt ban đầu (làm 1 lần)")
+        with _h[1]:
+            ui.help_pop("""
 1. **Chọn thư mục gốc** chứa video (bấm **Chọn** để chọn bằng chuột), ví dụ `D:\\SONIX_UP_VIDEO`.
 2. **Nhập các kênh TikTok** sẽ đăng. Tên kênh = tên thư mục con. Tool tự tạo:
 ```
@@ -822,7 +833,7 @@ D:\\SONIX_UP_VIDEO\\
                └─ VIDEO LỖI\\ ← đăng lỗi tool chuyển vào (kèm file .LOI.txt ghi lý do)
 ```
 3. Qua tab **Kênh & sản phẩm**: đăng nhập TikTok cho từng kênh, đồng bộ Trưng bày sản phẩm.
-4. (Nên có) Dán **Gemini API key** (miễn phí) ở tab Cài đặt để AI viết caption hay, mỗi video một kiểu.""")
+4. (Nên có) Dán **Gemini API key** (miễn phí) ở tab Cài đặt để AI viết caption hay, mỗi video một kiểu.""", "Hướng dẫn cài đặt ban đầu")
         c1, c2 = st.columns([4, 1])
         root_in = c1.text_input("Thư mục gốc", ROOT or chs.default_root())
         c2.write("")
@@ -2265,11 +2276,14 @@ for _ in _show(tabs[7]):
 
 # =============================== TỔNG HỢP ===============================
 for _ in _show(TAB_TONGHOP):
-    st.header("Tổng hợp theo ngày")
-    st.caption("Mỗi ngày tự tính lại từ 0 lúc 0:00, ngày cũ được lưu để bác xem lại. Số liệu những ngày trước khi có "
-               "mục này được dựng lại gần đúng từ hàng chờ.")
+    _h = st.columns([14, 1])
+    _h[0].header("Tổng hợp theo ngày")
+    with _h[1]:
+        ui.help_pop("Mỗi ngày tự tính lại từ 0 lúc 0:00, ngày cũ được lưu để bác xem lại. Số liệu những ngày trước "
+                    "khi có mục này được dựng lại gần đúng từ hàng chờ.")
     _td = date.today()
     _first = stats.first_day() or _td
+    today_panel()
     h1, h2 = st.columns([1, 3])
     _day = h1.date_input("Chọn ngày", _td, min_value=min(_first, _td), max_value=_td, format="DD/MM/YYYY", key="th_day")
     _dd = stats.day_detail(_day.isoformat())

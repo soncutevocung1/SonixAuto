@@ -11,6 +11,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from . import ui as _ui
+
 from . import db
 from . import telegram as tg
 from .config import DATA_DIR, DEBUG_DIR, LOG_DIR, RUNNER_LOG, save_settings
@@ -25,10 +27,12 @@ SECRET = re.compile(r"token|api_?key|_key$|^key_|pass|secret|cookie|tg_bot|tg_ba
 
 # =============================== CÀI ĐẶT TELEGRAM ===============================
 def render_settings(S):
-    st.subheader("Nhận thông báo về Telegram (tuỳ chọn)")
-    st.caption("Ai muốn thì nối Telegram để nhận tin: có **sự cố** (kèm ảnh chụp lỗi + video quay màn hình), **làm xong** "
-               "việc, **có bản cập nhật**. Tin có nhãn [Sonix Up Video] / [Sonix Edit Video]. Không nối cũng được: "
-               "**Báo lỗi Admin không cần Telegram.**")
+    _h = st.columns([12, 1])
+    _h[0].subheader("Nhận thông báo về Telegram (tuỳ chọn)")
+    with _h[1]:
+        _ui.help_pop("Ai muốn thì nối Telegram để nhận tin: có **sự cố** (kèm ảnh chụp lỗi + video quay màn hình), "
+                     "**làm xong** việc, **có bản cập nhật**. Tin có nhãn [Sonix Up Video] / [Sonix Edit Video]. "
+                     "Không nối cũng được: **Báo lỗi Admin không cần Telegram.**")
     if not tg.ready(S):
         _setup_bot(S)
         return

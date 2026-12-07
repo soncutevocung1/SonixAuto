@@ -264,3 +264,10 @@ def matrix_html(first, heads, rows) -> str:
     body = "".join("<tr><td>" + a + "</td>" + "".join(f'<td class="n">{v or "–"}</td>' for v in vals) + "</tr>"
                    for a, vals in rows) or f'<tr><td colspan="{len(heads) + 1}"><i>Chưa có việc nào</i></td></tr>'
     return f'<table class="sx-tbl"><tr><th>{first}</th>{th}</tr>{body}</table>'
+
+
+def help_pop(text, label="Hướng dẫn", wide=False):
+    """Nút dấu chấm hỏi: mô tả / hướng dẫn ẩn đi, bấm vào mới hiện (đỡ chiếm chỗ làm việc)."""
+    import streamlit as st
+    with st.popover("", icon=":material/help:", help=label, width="content"):
+        st.markdown(text)

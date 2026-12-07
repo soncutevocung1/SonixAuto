@@ -7,6 +7,7 @@ from pathlib import Path
 
 import streamlit as st
 
+
 from . import db, facebook, fbq, ui, worker
 from .config import FOLDER_DONE, FOLDER_ERR, FOLDER_TODO, MODELS, NO_AI, ai_key, save_settings  # noqa: F401
 
@@ -46,7 +47,10 @@ def _save_page(S, pg):
 
 # ------------------------------- kết nối -------------------------------
 def _connect(S):
-    st.markdown(TOKEN_GUIDE)
+    _h = st.columns([12, 1])
+    _h[0].markdown("**Lấy mã kết nối** (làm 1 lần, khoảng 15 phút)")
+    with _h[1]:
+        ui.help_pop(TOKEN_GUIDE, "Hướng dẫn lấy mã kết nối")
     tok = st.text_input("Mã người dùng (đã gia hạn)", type="password", key="fb_user_tok")
     if st.button("Lấy mã trang", type="primary", disabled=not tok.strip()):
         try:
