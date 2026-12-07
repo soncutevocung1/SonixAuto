@@ -714,17 +714,22 @@ def warn_nocover():
 
 
 # ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn cột trái) ----------
-SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_EDIT, SEC_SET, SEC_LOG, SEC_REPORT = (
-    "home", "tiktok", "facebook", "shopee", "edit", "caidat", "nhatky", "baoloi")
-NAV = [(SEC_HOME, ":material/home: Trang chủ"), (SEC_TIKTOK, ":material/music_video: TikTok"),
-       (SEC_FB, ":material/thumb_up: Facebook"), (SEC_SHOPEE, ":material/shopping_bag: Shopee"),
-       (SEC_EDIT, ":material/movie_edit: Edit video"), (SEC_SET, ":material/settings: Cài đặt"),
-       (SEC_LOG, ":material/receipt_long: Nhật ký"), (SEC_REPORT, ":material/support_agent: Báo lỗi Admin")]
+SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_EDIT, SEC_QL = (
+    "home", "tiktok", "facebook", "shopee", "edit", "quanly")
+NAV = [(SEC_HOME, ":material/yard: Trang chủ - Vườn Vui Vẻ"), (SEC_TIKTOK, ":material/music_video: Vườn TikTok"),
+       (SEC_FB, ":material/thumb_up: Vườn Facebook"), (SEC_SHOPEE, ":material/shopping_bag: Vườn Shopee"),
+       (SEC_EDIT, ":material/movie_edit: Xưởng Dựng Phim"),
+       (SEC_QL, ":material/admin_panel_settings: Ban quản lý vườn")]
 st.markdown("<style>.st-key-sx_nav button{font-size:.92rem;font-weight:700;padding:.45rem .85rem;min-height:2.6rem}"
             ".st-key-sx_nav button p{font-size:.92rem;font-weight:700}"
             '[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],[data-testid="stExpandSidebarButton"]'
             "{display:none!important}</style>", unsafe_allow_html=True)
 st.session_state.setdefault("sx_nav", SEC_HOME)
+_qg = st.query_params.get("go")  # bấm vào khu trong tranh vườn ở Trang chủ
+if _qg:
+    if _qg in dict(NAV):
+        st.session_state["sx_nav"] = _qg
+    st.query_params.clear()
 
 
 def _goto(key):
@@ -833,8 +838,11 @@ def _sec_box(key):
     return st.container() if _sec == key else None
 
 
-tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _sec_box(SEC_SET), _sec_box(SEC_FB), _sec_box(SEC_LOG),
-        _sec_box(SEC_REPORT)]
+if _sec == SEC_QL:  # Ban quản lý vườn: 3 tab con
+    _ql = st.tabs(["Cài đặt", "Nhật ký", "Báo lỗi Admin"], key="tab_quanly", on_change="rerun")
+else:
+    _ql = [None] * 3
+tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _ql[0], _sec_box(SEC_FB), _ql[1], _ql[2]]
 TAB_TONGHOP = _t[3]
 CHANNELS = [c for c in S.get("channels", []) if c.get("enabled", True)]
 ROOT = S.get("root_folder", "")
