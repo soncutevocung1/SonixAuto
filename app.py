@@ -710,75 +710,97 @@ def manage_channels():
             st.rerun()
 
 
-# ---------- Sonix Auto: 2 mục lớn ----------
-MUC_UP, MUC_EDIT = "Sonix Up Video", "Sonix Edit Video"
-st.markdown("<style>.st-key-sx_muc button{font-size:1.1rem;font-weight:700;padding:.55rem 1.4rem;min-height:2.8rem}"
-            ".st-key-sx_muc button p{font-size:1.1rem;font-weight:700}</style>", unsafe_allow_html=True)
-_muc = st.segmented_control("Mục", [MUC_UP, MUC_EDIT], default=MUC_UP, key="sx_muc",
-                            label_visibility="collapsed") or MUC_UP
-if _muc == MUC_EDIT:
+# ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn tab lồng) ----------
+SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_EDIT, SEC_SET, SEC_LOG, SEC_REPORT = (
+    "tiktok", "facebook", "shopee", "edit", "caidat", "nhatky", "baoloi")
+NAV = [(SEC_TIKTOK, ":material/music_video: TikTok"), (SEC_FB, ":material/thumb_up: Facebook"),
+       (SEC_SHOPEE, ":material/shopping_bag: Shopee"), (SEC_EDIT, ":material/movie_edit: Edit video"),
+       (SEC_SET, ":material/settings: Cài đặt"), (SEC_LOG, ":material/receipt_long: Nhật ký"),
+       (SEC_REPORT, ":material/support_agent: Báo lỗi Admin")]
+st.markdown("<style>.st-key-sx_nav button{font-size:1rem;font-weight:700;padding:.5rem 1.1rem;min-height:2.7rem}"
+            ".st-key-sx_nav button p{font-size:1rem;font-weight:700}</style>", unsafe_allow_html=True)
+_sec = st.segmented_control("Mục", [k for k, _l in NAV], default=SEC_TIKTOK, key="sx_nav",
+                            format_func=dict(NAV).get, label_visibility="collapsed") or SEC_TIKTOK
+if _sec == SEC_EDIT:
     from core import edit_ui, tg_ui
     edit_ui.render(S)
     with st.expander("Báo lỗi với Admin (Sonix Edit Video)"):
         tg_ui.render_bao_loi(S, "edit")
     st.stop()
+if _sec == SEC_SHOPEE:
+    with st.container(border=True):
+        st.subheader("Shopee")
+        st.info("Mục này để dành cho Shopee (đăng sản phẩm, video Shopee Video, theo dõi đơn). "
+                "Làm sau khi Facebook xong.")
+    st.stop()
 
-# ---------- video lỡ giờ đăng: hỏi bác cách đăng ----------
-_late = db.list_jobs(["lo_gio"], "tiktok")
-if _late:
-    with st.container(border=True):
-        st.warning(f"**{len(_late)} video lỡ giờ đăng** (máy tắt hoặc bộ đăng dừng nên chưa đăng kịp). "
-                   "Tool đang giữ lại, chờ bác chọn cách đăng:")
-        _lc = Counter(_j["channel"] for _j in _late)
-        st.caption(" · ".join(f"{c}: {n} video" for c, n in _lc.items()) + " · sớm nhất "
-                   + min(_j["scheduled_at"] for _j in _late))
-        _lm = st.radio("Cách đăng", ["doi", "bu"], horizontal=True, key="late_mode",
-                       format_func={"doi": "Dời sang khung giờ trống tiếp theo (giữ đúng số video/ngày)",
-                                    "bu": "Đăng bù ngay, dồn nhiều video 1 lần"}.get)
-        if _lm == "bu":
-            _lb = st.columns(2)
-            _per = _lb[0].select_slider("Mỗi lần đăng", [1, 2, 3, 4], value=3, key="late_per",
-                                        format_func=lambda x: f"{x} video")
-            _gap = _lb[1].select_slider("Các lần cách nhau", [10, 20, 30, 45, 60], value=30, key="late_gap",
-                                        format_func=lambda x: f"{x} phút")
-        if st.button("Xác nhận", key="late_ok_btn", type="primary"):
-            _ids = [_j["id"] for _j in _late]
-            if _lm == "doi":
-                _n = lich.doi_khung_sau(S, _ids)
-                st.session_state["_late_msg"] = f"Đã dời {_n} video sang các khung giờ trống tiếp theo."
-            else:
-                _n = lich.dang_bu(_ids, st.session_state.get("late_per", 3), st.session_state.get("late_gap", 30))
-                st.session_state["_late_msg"] = (f"Đã xếp đăng bù {_n} video, đợt đầu đăng ngay. Bộ đăng sẽ đăng "
-                                                 "lần lượt, xem tiến độ ở tab Hàng chờ.")
-            st.rerun()
-_tre = [_j for _j in lich.tre_lich() if _j["status"] != "lo_gio"]
-if _tre:
-    with st.container(border=True):
-        _tc = Counter(db.STATUS_LABELS.get(_j["status"], _j["status"]) for _j in _tre)
-        st.warning(f"**{len(_tre)} video TikTok đã trễ lịch** (giờ hẹn đã qua mà chưa đăng: "
-                   + ", ".join(f"{n} {k.lower()}" for k, n in _tc.items()) + "). Sớm nhất "
-                   + min(_j["scheduled_at"] for _j in _tre) + ".")
-        _t1, _t2 = st.columns([1.4, 3])
-        if _t1.button("Dời về lịch từ hôm nay", key="tre_today", type="primary",
-                      help="Xếp lại vào các khung giờ trống từ bây giờ, giữ đúng số video/ngày. Video đang tạm dừng "
-                           "vẫn tạm dừng (bấm Chạy lại ở tab Hàng chờ khi muốn đăng), video chờ duyệt vẫn ở tab Duyệt."):
-            _n = lich.doi_khung_sau(S, [_j["id"] for _j in _tre], giu_tam_dung=True)
-            st.session_state["_late_msg"] = f"Đã dời {_n} video về lịch từ hôm nay. Xem giờ mới ở tab Hàng chờ."
-            st.rerun()
-        _t2.caption("Hoặc vào tab Hàng chờ, tick chọn video rồi bấm «Dời về lịch từ hôm nay».")
-_lmsg = st.session_state.pop("_late_msg", None)
-if _lmsg:
-    st.success(_lmsg)
-_t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tổng hợp", "Kênh & sản phẩm", "Nhạc nền", "Cài đặt",
-              "Facebook", "Nhật ký", "Báo lỗi Admin"], key="tab_chinh", on_change="rerun")  # chỉ dựng tab đang mở -> nhẹ máy
+if _sec == SEC_TIKTOK:
+    # ---------- video lỡ giờ đăng: hỏi bác cách đăng ----------
+    _late = db.list_jobs(["lo_gio"], "tiktok")
+    if _late:
+        with st.container(border=True):
+            st.warning(f"**{len(_late)} video lỡ giờ đăng** (máy tắt hoặc bộ đăng dừng nên chưa đăng kịp). "
+                       "Tool đang giữ lại, chờ bác chọn cách đăng:")
+            _lc = Counter(_j["channel"] for _j in _late)
+            st.caption(" · ".join(f"{c}: {n} video" for c, n in _lc.items()) + " · sớm nhất "
+                       + min(_j["scheduled_at"] for _j in _late))
+            _lm = st.radio("Cách đăng", ["doi", "bu"], horizontal=True, key="late_mode",
+                           format_func={"doi": "Dời sang khung giờ trống tiếp theo (giữ đúng số video/ngày)",
+                                        "bu": "Đăng bù ngay, dồn nhiều video 1 lần"}.get)
+            if _lm == "bu":
+                _lb = st.columns(2)
+                _per = _lb[0].select_slider("Mỗi lần đăng", [1, 2, 3, 4], value=3, key="late_per",
+                                            format_func=lambda x: f"{x} video")
+                _gap = _lb[1].select_slider("Các lần cách nhau", [10, 20, 30, 45, 60], value=30, key="late_gap",
+                                            format_func=lambda x: f"{x} phút")
+            if st.button("Xác nhận", key="late_ok_btn", type="primary"):
+                _ids = [_j["id"] for _j in _late]
+                if _lm == "doi":
+                    _n = lich.doi_khung_sau(S, _ids)
+                    st.session_state["_late_msg"] = f"Đã dời {_n} video sang các khung giờ trống tiếp theo."
+                else:
+                    _n = lich.dang_bu(_ids, st.session_state.get("late_per", 3), st.session_state.get("late_gap", 30))
+                    st.session_state["_late_msg"] = (f"Đã xếp đăng bù {_n} video, đợt đầu đăng ngay. Bộ đăng sẽ đăng "
+                                                     "lần lượt, xem tiến độ ở tab Hàng chờ.")
+                st.rerun()
+    _tre = [_j for _j in lich.tre_lich() if _j["status"] != "lo_gio"]
+    if _tre:
+        with st.container(border=True):
+            _tc = Counter(db.STATUS_LABELS.get(_j["status"], _j["status"]) for _j in _tre)
+            st.warning(f"**{len(_tre)} video TikTok đã trễ lịch** (giờ hẹn đã qua mà chưa đăng: "
+                       + ", ".join(f"{n} {k.lower()}" for k, n in _tc.items()) + "). Sớm nhất "
+                       + min(_j["scheduled_at"] for _j in _tre) + ".")
+            _t1, _t2 = st.columns([1.4, 3])
+            if _t1.button("Dời về lịch từ hôm nay", key="tre_today", type="primary",
+                          help="Xếp lại vào các khung giờ trống từ bây giờ, giữ đúng số video/ngày. Video đang tạm dừng "
+                               "vẫn tạm dừng (bấm Chạy lại ở tab Hàng chờ khi muốn đăng), video chờ duyệt vẫn ở tab Duyệt."):
+                _n = lich.doi_khung_sau(S, [_j["id"] for _j in _tre], giu_tam_dung=True)
+                st.session_state["_late_msg"] = f"Đã dời {_n} video về lịch từ hôm nay. Xem giờ mới ở tab Hàng chờ."
+                st.rerun()
+            _t2.caption("Hoặc vào tab Hàng chờ, tick chọn video rồi bấm «Dời về lịch từ hôm nay».")
+    _lmsg = st.session_state.pop("_late_msg", None)
+    if _lmsg:
+        st.success(_lmsg)
+if _sec == SEC_TIKTOK:  # 6 tab con của TikTok (chỉ dựng tab đang mở -> nhẹ máy)
+    _t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tổng hợp", "Kênh & sản phẩm", "Nhạc nền"],
+                 key="tab_tiktok", on_change="rerun")
+else:
+    _t = [None] * 6
 
 
 def _show(tab):
-    """Chỉ chạy nội dung tab bác đang mở (tab khác không dựng lại mỗi lần bấm nút)."""
-    if getattr(tab, "open", True) is not False:
+    """Chỉ chạy nội dung mục/tab bác đang mở (mục khác không dựng lại mỗi lần bấm nút)."""
+    if tab is not None and getattr(tab, "open", True) is not False:
         with tab:
             yield
-tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _t[6], _t[7], _t[8], _t[9]]
+
+
+def _sec_box(key):
+    return st.container() if _sec == key else None
+
+
+tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _sec_box(SEC_SET), _sec_box(SEC_FB), _sec_box(SEC_LOG),
+        _sec_box(SEC_REPORT)]
 TAB_TONGHOP = _t[3]
 CHANNELS = [c for c in S.get("channels", []) if c.get("enabled", True)]
 ROOT = S.get("root_folder", "")
