@@ -39,7 +39,7 @@ from core import updater as upd  # noqa: E402
 from collections import Counter  # noqa: E402
 from datetime import date  # noqa: E402
 
-st.set_page_config(page_title=ui.APP_TITLE, layout="wide",
+st.set_page_config(page_title=ui.APP_TITLE, layout="wide", initial_sidebar_state="collapsed",
                    page_icon=str(ui.AVATAR) if ui.AVATAR.exists() else None)
 db.init_db()
 stats.init()
@@ -536,31 +536,13 @@ def save_ui(field, wkey):
     save_settings(S)
 
 
-with st.sidebar:
-    st.markdown(ui.brand_html(ui.avatar_uri()), unsafe_allow_html=True)
-    st.caption(f"Phiên bản {upd.local_version()}")
-    _alive = runner_alive()
-    st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
-    if not _alive:
-        if st.button("Bật bộ đăng tự động", icon=":material/play_arrow:", width="stretch", type="primary"):
-            spawn()
-            time.sleep(3)
-            st.rerun()
-    _dark = ui.mode(S) == "dark"
-    _sb = st.columns(2)
-    if _sb[0].button("Sáng" if _dark else "Tối", width="stretch", key="ui_toggle",
-                     icon=":material/light_mode:" if _dark else ":material/dark_mode:",
-                     help="Chuyển giao diện sáng / tối"):
-        S["ui_theme"] = "light" if _dark else "dark"
-        save_settings(S)
-        st.rerun()
-    with _sb[1].popover("Mở", icon=":material/web:", width="stretch", help="Mở tool bằng cửa sổ app riêng hay Chrome"):
-        st.radio("Mở tool bằng", ["app", "chrome"], index=1 if S.get("ui_window") == "chrome" else 0,
-                 format_func={"app": "Cửa sổ app riêng (mặc định)",
-                              "chrome": "Chrome (khi gõ tiếng Việt có dấu bị lỗi)"}.get,
-                 key="ui_window_set", on_change=save_ui, args=("ui_window", "ui_window_set"))
-        st.caption("Bộ gõ Unikey/EVKey có thể gõ sai dấu trong cửa sổ app riêng. Chọn Chrome rồi tắt tool, mở lại bằng "
-                   "biểu tượng ngoài màn hình.")
+def _start_runner():
+    spawn()
+    time.sleep(3)
+
+
+def sys_alerts():
+    """Cảnh báo hệ thống (kênh bị dừng, đang phân tích ngầm, có bản mới): hiện đầu mọi mục."""
     for ch, (msg, f) in blocked().items():
         st.error(f"Kênh **{ch}** đang dừng:\n\n{msg}")
         if st.button(f"Đã xử lý xong, chạy tiếp «{ch}»", key=f"unb_{slug(ch)}"):
@@ -600,11 +582,23 @@ with st.sidebar:
                                (S.get("github_token") or "").strip())
     if _newv:
         st.info(f"Có bản mới **{_newv}** · vào Cài đặt → Cập nhật để cài.")
+    if S.get("lan_access"):
+        st.info(f"Mở trên điện thoại (cùng Wi-Fi):\n\nhttp://{desktop.local_ip()}:{desktop.PORT}")
+
+
+def sys_controls():
+    """Nút hệ thống: sáng/tối, cách mở tool, lưu ý, tắt hẳn (nằm ở Trang chủ, không còn cột trái)."""
+    _sb = st.columns(1)
+    with _sb[0].popover("Mở", icon=":material/web:", width="stretch", help="Mở tool bằng cửa sổ app riêng hay Chrome"):
+        st.radio("Mở tool bằng", ["app", "chrome"], index=1 if S.get("ui_window") == "chrome" else 0,
+                 format_func={"app": "Cửa sổ app riêng (mặc định)",
+                              "chrome": "Chrome (khi gõ tiếng Việt có dấu bị lỗi)"}.get,
+                 key="ui_window_set", on_change=save_ui, args=("ui_window", "ui_window_set"))
+        st.caption("Bộ gõ Unikey/EVKey có thể gõ sai dấu trong cửa sổ app riêng. Chọn Chrome rồi tắt tool, mở lại bằng "
+                   "biểu tượng ngoài màn hình.")
     with st.popover("Lưu ý khi tool đang đăng", icon=":material/help:", width="stretch"):
         st.markdown("Tool đang đăng kênh nào thì **đừng mở trình duyệt của kênh đó** (biểu tượng ngoài màn hình), "
                     "mở trùng là kênh bị dừng.")
-    if S.get("lan_access"):
-        st.info(f"Mở trên điện thoại (cùng Wi-Fi):\n\nhttp://{desktop.local_ip()}:{desktop.PORT}")
     with st.popover("Tắt hẳn tool", width="stretch"):
         st.write("Tắt bộ đăng tự động và giao diện. Video đã **hẹn giờ trên TikTok** vẫn tự đăng. "
                  "Video **chưa tải lên** sẽ không đăng cho tới khi mở lại tool.")
@@ -613,7 +607,8 @@ with st.sidebar:
             st.success("Đã tắt. Đóng cửa sổ này. Muốn mở lại: bấm biểu tượng Sonix Auto ngoài màn hình.")
             st.stop()
 
-    components.html(ui.theme_script(S), height=0)
+
+components.html(ui.theme_script(S), height=0)
 
 def handle_mismatch(channel):
     """Lần gần nhất tool báo 'đang đăng nhập @A, KHÔNG PHẢI @B' cho kênh này (mà ô @ vẫn ghi B) -> (A, B)."""
@@ -718,19 +713,48 @@ def warn_nocover():
                      for j in sorted(_nocover, key=lambda x: x["scheduled_at"])[:12]))
 
 
-# ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn tab lồng) ----------
-SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_EDIT, SEC_SET, SEC_LOG, SEC_REPORT = (
-    "tiktok", "facebook", "shopee", "edit", "caidat", "nhatky", "baoloi")
-NAV = [(SEC_TIKTOK, ":material/music_video: TikTok"), (SEC_FB, ":material/thumb_up: Facebook"),
-       (SEC_SHOPEE, ":material/shopping_bag: Shopee"), (SEC_EDIT, ":material/movie_edit: Edit video"),
-       (SEC_SET, ":material/settings: Cài đặt"), (SEC_LOG, ":material/receipt_long: Nhật ký"),
-       (SEC_REPORT, ":material/support_agent: Báo lỗi Admin")]
-st.markdown("<style>.st-key-sx_nav button{font-size:1rem;font-weight:700;padding:.5rem 1.1rem;min-height:2.7rem}"
-            ".st-key-sx_nav button p{font-size:1rem;font-weight:700}</style>", unsafe_allow_html=True)
-_sec = st.segmented_control("Mục", [k for k, _l in NAV], default=SEC_TIKTOK, key="sx_nav",
-                            format_func=dict(NAV).get, label_visibility="collapsed") or SEC_TIKTOK
-st.markdown(ui.nav_css(_sec) + ui.hero_html(_sec, dict(NAV)[_sec].split("  ")[0].split(": ", 1)[-1]),
-            unsafe_allow_html=True)
+# ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn cột trái) ----------
+SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_EDIT, SEC_SET, SEC_LOG, SEC_REPORT = (
+    "home", "tiktok", "facebook", "shopee", "edit", "caidat", "nhatky", "baoloi")
+NAV = [(SEC_HOME, ":material/home: Trang chủ"), (SEC_TIKTOK, ":material/music_video: TikTok"),
+       (SEC_FB, ":material/thumb_up: Facebook"), (SEC_SHOPEE, ":material/shopping_bag: Shopee"),
+       (SEC_EDIT, ":material/movie_edit: Edit video"), (SEC_SET, ":material/settings: Cài đặt"),
+       (SEC_LOG, ":material/receipt_long: Nhật ký"), (SEC_REPORT, ":material/support_agent: Báo lỗi Admin")]
+st.markdown("<style>.st-key-sx_nav button{font-size:.92rem;font-weight:700;padding:.45rem .85rem;min-height:2.6rem}"
+            ".st-key-sx_nav button p{font-size:.92rem;font-weight:700}"
+            '[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],[data-testid="stExpandSidebarButton"]'
+            "{display:none!important}</style>", unsafe_allow_html=True)
+st.session_state.setdefault("sx_nav", SEC_HOME)
+
+
+def _goto(key):
+    st.session_state["sx_nav"] = key
+
+
+_sec = st.segmented_control("Mục", [k for k, _l in NAV], key="sx_nav",
+                            format_func=dict(NAV).get, label_visibility="collapsed") or SEC_HOME
+_alive = runner_alive()
+_hh = st.columns([6, 2.6, 1.1], vertical_alignment="center")
+_hh[0].markdown(ui.nav_css(_sec) + ui.hero_html(_sec, dict(NAV)[_sec].split(": ", 1)[-1]), unsafe_allow_html=True)
+with _hh[1]:
+    st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
+    if not _alive and _sec != SEC_HOME:
+        st.button("Bật bộ đăng", icon=":material/play_arrow:", key="top_start", type="primary",
+                  on_click=_start_runner, width="stretch")
+_dk = ui.mode(S) == "dark"
+if _hh[2].button("Sáng" if _dk else "Tối", key="top_theme", width="stretch",
+                 icon=":material/light_mode:" if _dk else ":material/dark_mode:", help="Chuyển giao diện sáng / tối"):
+    S["ui_theme"] = "light" if _dk else "dark"
+    save_settings(S)
+    st.rerun()
+sys_alerts()
+if _sec == SEC_HOME:
+    from core import home_ui
+    home_ui.render(S, _alive, _goto, _start_runner, ui.avatar_uri())
+    with st.expander("Hệ thống (giao diện, cách mở, tắt tool)", icon=":material/tune:"):
+        sys_controls()
+        st.caption(f"Sonix Auto · phiên bản {upd.local_version()}")
+    st.stop()
 if _sec == SEC_EDIT:
     from core import edit_ui, tg_ui
     edit_ui.render(S)

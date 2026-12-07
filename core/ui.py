@@ -59,7 +59,8 @@ def _blobs(spots):
 TAB_COLORS = ["#2563eb,#06b6d4", "#7c3aed,#db2777", "#0d9488,#22c55e", "#f59e0b,#ef4444", "#16a34a,#84cc16",
               "#db2777,#f97316", "#475569,#6366f1", "#1877f2,#38bdf8", "#64748b,#94a3b8", "#dc2626,#f97316"]
 # Màu + mô tả riêng của từng mục chính (thanh điều hướng đầu trang)
-NAV_COLORS = {"tiktok": ("#ec4899", "#06b6d4", "Đăng video TikTok tự động, hàng chờ, kênh và sản phẩm"),
+NAV_COLORS = {"home": ("#8b5cf6", "#ec4899", "Công ty Sonix: việc trong ngày và các phòng ban"),
+              "tiktok": ("#ec4899", "#06b6d4", "Đăng video TikTok tự động, hàng chờ, kênh và sản phẩm"),
               "facebook": ("#1877f2", "#38bdf8", "Đăng bài, Reels, nhóm; theo dõi tương tác và trả lời khách"),
               "shopee": ("#f97316", "#facc15", "Dành cho Shopee (làm sau)"),
               "edit": ("#7c3aed", "#6366f1", "Dựng video bằng CapCut, lồng tiếng, xuất hàng loạt"),
