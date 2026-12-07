@@ -92,39 +92,54 @@ def is_gap(d: date, total: int, today: date) -> bool:
     return total == 0 and d <= today + timedelta(days=HORIZON)
 
 
+def _by_channel(platform, day: str) -> dict:
+    """{kênh: (số đã đăng/hẹn, số có lịch)} của 1 ngày, từ bảng jobs."""
+    done_st = ("scheduled", "done") if platform == "tiktok" else ("scheduled_fb", "done")
+    out = {}
+    try:
+        with db.conn() as c:
+            for r in c.execute("SELECT channel, status, COUNT(*) n FROM jobs WHERE platform=? AND substr(scheduled_at,1,10)=? "
+                               "GROUP BY channel, status", (platform, day)):
+                if r["status"] not in ACTIVE[platform]:
+                    continue
+                d, p = out.get(r["channel"], (0, 0))
+                out[r["channel"]] = (d + (r["n"] if r["status"] in done_st else 0), p + r["n"])
+    except Exception:
+        pass
+    return out
+
+
 def today_cards(S) -> list:
-    """Hôm nay đã làm gì, theo từng nền tảng: [dict(key, name, color, done, plan, target, extra, state)]."""
+    """Hôm nay đã làm gì theo nền tảng; mỗi nền tảng có 'rows' = từng kênh/trang (để thẻ trượt từng kênh).
+    row: dict(name, done, plan, target). 'connected' False = chưa dùng được."""
+    from .config import channel_plan
     today = date.today().isoformat()
-    n_ch = max(1, len([c for c in S.get("channels", []) if c.get("enabled", True)]))
-    per_day = int((S.get("plan") or {}).get("per_day", 4))
-    out = []
-    tt_done = tt_plan = 0
+    chans = [c["name"] for c in S.get("channels", []) if c.get("enabled", True)]
+    tt = _by_channel("tiktok", today)
+    rows = []
+    for ch in chans:
+        d, p = tt.get(ch, (0, 0))
+        rows.append(dict(name=ch, done=d, plan=p, target=int(channel_plan(S, ch).get("per_day", 4))))
+    out = [dict(key="tiktok", rows=rows, unit="video", hint="đã đăng / hẹn giờ cho hôm nay", connected=True)]
+
+    pages = [p for p in S.get("facebook_pages", []) if p.get("name")]
+    fb = _by_channel("facebook", today)
+    frows = []
+    for pg in pages:
+        d, p = fb.get(pg["name"], (0, 0))
+        reels = int(({**{"reels": 8}, **(pg.get("targets") or {})}).get("reels", 8) or 8)
+        frows.append(dict(name=pg["name"], done=d, plan=p, target=max(1, round(reels / 7))))
+    out.append(dict(key="facebook", rows=frows, unit="bài", hint="Reels/bài đã đăng hoặc hẹn hôm nay",
+                    connected=bool(pages)))
+
+    erows = []
     try:
         with db.conn() as c:
-            for r in c.execute("SELECT status, COUNT(*) n FROM jobs WHERE platform='tiktok' AND substr(scheduled_at,1,10)=? "
-                               "GROUP BY status", (today,)):
-                if r["status"] in ("scheduled", "done"):
-                    tt_done += r["n"]
-                if r["status"] in ACTIVE["tiktok"]:
-                    tt_plan += r["n"]
+            got = {r["channel"]: r["n"] for r in c.execute(
+                "SELECT channel, COUNT(*) n FROM events WHERE kind='edit_xong' AND day=? GROUP BY channel", (today,))}
     except Exception:
-        pass
-    out.append(dict(key="tiktok", done=tt_done, plan=tt_plan, target=per_day * n_ch, unit="video",
-                    hint="đã đăng / hẹn giờ cho hôm nay"))
-    fb_done = fb_plan = 0
-    try:
-        with db.conn() as c:
-            for r in c.execute("SELECT status, COUNT(*) n FROM jobs WHERE platform='facebook' AND substr(scheduled_at,1,10)=? "
-                               "GROUP BY status", (today,)):
-                if r["status"] in ("scheduled_fb", "done"):
-                    fb_done += r["n"]
-                if r["status"] in ACTIVE["facebook"]:
-                    fb_plan += r["n"]
-    except Exception:
-        pass
-    out.append(dict(key="facebook", done=fb_done, plan=fb_plan, target=max(1, round(int(
-        (S.get("facebook_pages") or [{}])[0].get("targets", {}).get("reels", 8) or 8) / 7)) if S.get("facebook_pages") else 0,
-        unit="bài", hint="Reels/bài đã đăng hoặc hẹn hôm nay"))
-    ed = _edit_days(date.today(), date.today()).get(today, 0)
-    out.append(dict(key="edit", done=ed, plan=ed, target=0, unit="video", hint="video đã dựng và xuất hôm nay"))
+        got = {}
+    for ch in sorted(set(chans) | set(got)):
+        erows.append(dict(name=ch or "(chưa rõ kênh)", done=got.get(ch, 0), plan=got.get(ch, 0), target=0))
+    out.append(dict(key="edit", rows=erows, unit="video", hint="video đã dựng và xuất hôm nay", connected=True))
     return out

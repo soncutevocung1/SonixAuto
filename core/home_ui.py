@@ -42,9 +42,12 @@ CSS = """<style>
 .hv-pf{border-radius:18px;padding:14px 16px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.38);backdrop-filter:blur(8px)}
 .hv-pf .h{display:flex;align-items:center;gap:8px;font:800 14px Montserrat,sans-serif}
 .hv-pf .h i{font-style:normal;width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.28);display:grid;place-items:center;font-size:16px}
-.hv-pf .big{font:800 34px/1.05 Montserrat,sans-serif;margin:8px 0 2px}.hv-pf .big small{font-size:15px;opacity:.85;font-weight:700}
+.hv-pf .big{font:800 34px/1.05 Montserrat,sans-serif;margin:4px 0 2px}.hv-pf .big small{font-size:15px;opacity:.85;font-weight:700}
 .hv-pf .u{font-size:11.5px;opacity:.92;min-height:30px}
 .hv-pf .pb{height:8px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden;margin:6px 0 8px}.hv-pf .pb b{display:block;height:100%;border-radius:99px;background:#fde047}
+.hv-pf .car{overflow:hidden;margin-top:6px}.hv-pf .trk{display:flex}.hv-pf .trk1{display:block}.hv-pf .sl{flex:none;box-sizing:border-box;padding-right:2px}
+.hv-pf .stt{font-size:12.5px;font-weight:700;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hv-pf .dots{display:flex;gap:5px;justify-content:center;margin-top:8px}.hv-pf .dots i{display:block;height:7px;width:7px;border-radius:99px}
 .hv-badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800}
 .hv-badge.ok{background:#bbf7d0;color:#14532d}.hv-badge.mid{background:#fde68a;color:#78350f}.hv-badge.bad{background:#fecaca;color:#7f1d1d}.hv-badge.off{background:rgba(255,255,255,.3);color:#fff}
 .hv-kpi{border-radius:14px;padding:10px 14px;background:var(--sx-card);border:1px solid var(--sx-line)}.hv-kpi .l{font-size:12px;color:var(--sx-muted);font-weight:600}.hv-kpi .v{font:800 24px Montserrat,sans-serif}
@@ -136,29 +139,59 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
 PF_META = {"tiktok": ("TikTok", "🎬"), "facebook": ("Facebook", "👍"), "edit": ("Edit video", "✂️"), "shopee": ("Shopee", "🛍️")}
 
 
-def _pf_card(c, S):
-    name, ico = PF_META[c["key"]]
-    done, target = c["done"], c["target"]
-    if c["key"] == "facebook" and not S.get("facebook_pages"):
-        big, bar, badge, u = "–", 0, '<span class="hv-badge off">Chưa nối trang</span>', "Vào Vườn Facebook để kết nối trang"
-    elif target:
+def _slide(c, title, done, plan, target, hint):
+    """1 trang trượt: tên (tổng/kênh), số lớn, thanh tiến độ, nhãn trạng thái."""
+    if target:
         bar = min(100, int(100 * done / target))
         big = f'{done}<small> / {target}</small>'
         if done >= target:
             badge = '<span class="hv-badge ok">Đạt chỉ tiêu</span>'
-        elif done == 0 and c["plan"] == 0:
+        elif done == 0 and plan == 0:
             badge = '<span class="hv-badge bad">Chưa làm gì hôm nay</span>'
         else:
             badge = f'<span class="hv-badge mid">Còn thiếu {target - done}</span>'
-        u = c["hint"]
     else:
         bar = 100 if done else 0
         big = f'{done}<small> {c["unit"]}</small>'
         badge = ('<span class="hv-badge ok">Đã làm hôm nay</span>' if done else
                  '<span class="hv-badge bad">Chưa làm gì hôm nay</span>')
-        u = c["hint"]
-    return (f'<div class="hv-pf"><div class="h"><i>{ico}</i>{name}</div><div class="big">{big}</div>'
-            f'<div class="u">{u}</div><div class="pb"><b style="width:{bar}%"></b></div>{badge}</div>')
+    return (f'<div class="sl"><div class="stt">{title}</div><div class="big">{big}</div><div class="u">{hint}</div>'
+            f'<div class="pb"><b style="width:{bar}%"></b></div>{badge}</div>')
+
+
+def _pf_card(c, S):
+    name, ico = PF_META[c["key"]]
+    head = f'<div class="h"><i>{ico}</i>{name}</div>'
+    rows = c["rows"]
+    if not c.get("connected", True):
+        return (f'<div class="hv-pf">{head}<div class="big">–</div><div class="u">Vào Vườn Facebook để kết nối trang</div>'
+                f'<div class="pb"><b style="width:0"></b></div><span class="hv-badge off">Chưa nối trang</span></div>')
+    tot_done = sum(r["done"] for r in rows)
+    tot_plan = sum(r["plan"] for r in rows)
+    tot_target = sum(r["target"] for r in rows)
+    slides = [_slide(c, "Tổng cộng tất cả kênh" if len(rows) > 1 else (rows[0]["name"] if rows else "Tổng cộng"),
+                     tot_done, tot_plan, tot_target, c["hint"])]
+    if len(rows) > 1:
+        slides += [_slide(c, r["name"], r["done"], r["plan"], r["target"], c["hint"]) for r in rows]
+    n = len(slides)
+    if n == 1:
+        return f'<div class="hv-pf">{head}<div class="car"><div class="trk1">{slides[0]}</div></div></div>'
+    dur = n * 3.8
+    kf = []
+    for i in range(n):
+        a, b = i * 100 / n, (i + 1) * 100 / n - 4
+        kf.append(f"{a:.2f}%,{b:.2f}%{{transform:translateX(-{i * 100 / n:.3f}%)}}")
+    kf.append("100%{transform:translateX(0)}")  # slide cuối -> quay về slide đầu
+    nm = f"hvs_{c['key']}"
+    dots = "".join(f'<i style="animation-delay:{i * 3.8:.1f}s"></i>' for i in range(n))
+    css = (f"<style>@keyframes {nm}{{{''.join(kf)}}}"
+           f"@keyframes {nm}d{{0%,{100 / n - 1:.2f}%{{background:#fde047;width:18px}}{100 / n:.2f}%,100%{{background:rgba(255,255,255,.4);width:7px}}}}"
+           f".hv-pf.{nm} .trk{{width:{n * 100}%;animation:{nm} {dur:.1f}s ease-in-out infinite}}"
+           f".hv-pf.{nm} .trk .sl{{width:{100 / n:.4f}%}}"
+           f".hv-pf.{nm}:hover .trk,.hv-pf.{nm}:hover .dots i{{animation-play-state:paused}}"
+           f".hv-pf.{nm} .dots i{{animation:{nm}d {dur:.1f}s linear infinite;background:rgba(255,255,255,.4)}}</style>")
+    return (f'{css}<div class="hv-pf {nm}">{head}<div class="car"><div class="trk">{"".join(slides)}</div></div>'
+            f'<div class="dots">{dots}</div></div>')
 
 
 def _shopee_card():

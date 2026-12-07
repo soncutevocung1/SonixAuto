@@ -1,5 +1,10 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.0 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng, chưa phát hành)
+- Giao diện mới: Trang chủ "Vườn Vui Vẻ" (tổng quan hôm nay, biểu đồ ngày/tuần/tháng, ngày trống khoanh đỏ), bỏ cột trái, bỏ thanh tab ngang; bấm thẻ khu để vào, nút Trang chủ hoặc phím Esc để quay lại.
+- Nhật ký về Trang chủ. Báo lỗi: dán ảnh bằng Ctrl+V hoặc tải ảnh lên (bỏ chụp sau 8 giây).
+- Thẻ TikTok/Facebook/Edit trượt từng kênh.
+
 
 ## 2.12.16
 - Tự xuất CapCut **không còn bỏ sót video**: xuất xong chờ CapCut tắt hẳn (có lúc chạy ngầm cả phút) rồi mới mở video sau, thử 3 lần, video lỗi được xuất lại 1 lượt ở cuối. Còn sót thì báo rõ tên dự án.
