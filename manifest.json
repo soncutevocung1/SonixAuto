@@ -1,7 +1,7 @@
 {
- "version": "2.13.4",
- "built_at": "2026-12-08T01:14:58Z",
- "notes": "- Trang chủ dùng biểu tượng thật của TikTok, Facebook, Shopee, YouTube, CapCut (thẻ hôm nay và thẻ khu).",
+ "version": "2.13.5",
+ "built_at": "2026-12-08T01:23:57Z",
+ "notes": "- Bên trong từng khu (TikTok, Facebook, Shopee, YouTube, Edit, Quản lý) có tông màu riêng giống Trang chủ: biển tiêu đề màu kèm logo, thanh tab, tiêu đề bước, khung và hộp mở rộng cùng màu khu.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "4250b9302b8e7e57acf011f2159e564685ddde34ce2b2eec7db24b1d3572b891",
-   "size": 56230
+   "sha256": "ac2f6b06f368d184362c3eeeacc38706fda8ff50f94bd87b627ab44ccf5fb40c",
+   "size": 56529
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "a921837d0107e3b90e151ef6fcf9936212e640416cc56b108e0b9f36c3cda312",
+   "sha256": "bb926f3769039d9630f0bff92dd8cbf3e905e21187025b4a4c403c5aa0a89c53",
    "size": 7
   },
   {
@@ -340,8 +340,8 @@
   },
   {
    "path": "core/ui.py",
-   "sha256": "6729f335223330add8a14b18ed8839816ff9c9c75eed3ace64ec7465d0e8d202",
-   "size": 24604
+   "sha256": "ace9957b01168cf5772d4eece1321044475e9586c8384a7c80172f4c567ee17e",
+   "size": 26640
   },
   {
    "path": "core/updater.py",

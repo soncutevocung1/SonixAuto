@@ -79,14 +79,35 @@ def nav_css(sec) -> str:
             f'.st-key-sx_nav button[aria-checked="true"],.st-key-sx_nav [data-testid="stBaseButton-segmented_controlActive"]'
             f'{{background:linear-gradient(135deg,{a},{b})!important;box-shadow:0 6px 18px {a}55!important}}'
             f"{nav}"
-            f".sx-hero{{display:flex;align-items:center;gap:12px;margin:.9rem 0 .4rem}}"
-            f".sx-hero .bar{{width:6px;height:34px;border-radius:6px;background:linear-gradient(180deg,{a},{b})}}"
-            f".sx-hero .t{{font-family:Montserrat,sans-serif;font-weight:800;font-size:1.35rem;line-height:1.1}}"
-            f".sx-hero .s{{font-size:13px;color:var(--sx-muted)}}</style>")
+            f".sx-hero{{display:flex;align-items:center;gap:12px;margin:0;padding:8px 18px 8px 10px;border-radius:18px;"
+            f"background:linear-gradient(135deg,{a},{b});box-shadow:0 10px 26px {a}40;color:#fff}}"
+            f".sx-hero .ic{{width:42px;height:42px;flex:0 0 42px;border-radius:12px;display:grid;place-items:center;font-size:24px;"
+            f"background:rgba(255,255,255,.25)}}.sx-hero .ic:has(.ico){{background:none;box-shadow:0 3px 10px rgba(0,0,0,.2)}}"
+            f".sx-hero .t{{font-family:Montserrat,sans-serif;font-weight:800;font-size:1.2rem;line-height:1.1;color:#fff}}"
+            f".sx-hero .s{{font-size:12.5px;color:rgba(255,255,255,.9)}}"
+            # --- cả trang trong khu mang tông màu của khu: thanh mục, tiêu đề, khung, hộp mở rộng, vệt sáng nền ---
+            f'[data-testid="stTabs"] [role="tablist"] [data-testid="stTab"]{{box-shadow:inset 0 -3px 0 {a}55!important}}'
+            f'[data-testid="stTabs"] [role="tablist"] [data-testid="stTab"][aria-selected="true"]'
+            f'{{background:linear-gradient(135deg,{a},{b})!important;box-shadow:0 6px 16px {a}40!important}}'
+            f'[data-testid="stTabs"] [role="tablist"]{{border-top:3px solid {a}}}'
+            f'[data-testid="stMainBlockContainer"] h2{{position:relative;padding-left:16px;font-size:1.55rem!important}}'
+            f'[data-testid="stMainBlockContainer"] h2::before{{content:"";position:absolute;left:0;top:.18em;bottom:.18em;width:6px;'
+            f'border-radius:6px;background:linear-gradient(180deg,{a},{b})}}'
+            f'[data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]),'
+            f'[data-testid="stExpander"] details{{border-radius:18px!important;border-color:{a}38!important}}'
+            f'[data-testid="stExpander"] details{{border-left:4px solid {a}!important}}'
+            f'.stApp::after{{content:"";position:fixed;top:-18%;left:18%;width:64%;height:46%;pointer-events:none;z-index:0;'
+            f'background:radial-gradient(ellipse at center,{a}26,transparent 70%)}}</style>')
+
+
+_HERO_ICON = {"tiktok": "tiktok", "facebook": "facebook", "shopee": "shopee", "youtube": "youtube", "edit": "capcut"}
 
 
 def hero_html(sec, title) -> str:
-    return (f'<div class="sx-hero"><div class="bar"></div><div><div class="t">{title}</div>'
+    """Biển tiêu đề của khu: nền màu của khu + biểu tượng thương hiệu."""
+    from . import home_ui
+    ico = home_ui._ic(_HERO_ICON[sec]) if sec in _HERO_ICON else "🧰"
+    return (home_ui._icon_css() + f'<div class="sx-hero"><i class="ic">{ico}</i><div><div class="t">{title}</div>'
             f'<div class="s">{NAV_COLORS.get(sec, NAV_COLORS["tiktok"])[2]}</div></div></div>')
 
 

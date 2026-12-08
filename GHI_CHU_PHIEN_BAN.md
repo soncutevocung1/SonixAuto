@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.5 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
+- Bên trong từng khu (TikTok, Facebook, Shopee, YouTube, Edit, Quản lý) có tông màu riêng giống Trang chủ: biển tiêu đề màu kèm logo, thanh tab, tiêu đề bước, khung và hộp mở rộng cùng màu khu.
+
 ## 2.13.4 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
 - Trang chủ dùng biểu tượng thật của TikTok, Facebook, Shopee, YouTube, CapCut (thẻ hôm nay và thẻ khu).
 
