@@ -492,13 +492,20 @@ def _tim_tai_nguyen(p: str, m: dict) -> str:
         q = CAPCUT_DATA / rel
         if q.exists():
             return _fwd(q)
+    cho = []  # (loại thư mục, mã) để tìm bản cùng hiệu ứng trên máy này
     for k in ("effect_id", "resource_id"):
         i = str(m.get(k) or "")
-        if not i:
-            continue
-        thu = CAPCUT_DATA / "Cache" / "effect" / i
+        if i:
+            cho.append(("effect", i))
+    # Mã lấy từ chính đường dẫn: .../Cache/effect/<mã>/<bản>. Có lớp (vd HSL) để trống effect_id/resource_id, và
+    # CapCut tự cập nhật hiệu ứng lên bản mới (thư mục <bản> đổi tên) -> vẫn tìm được bản mới trong <mã>.
+    mm = re.search(r"/Cache/(effect|artistEffect)/([^/]+)/", rel if rel.startswith("/") else "/" + rel)
+    if mm:
+        cho.append((mm.group(1), mm.group(2)))
+    for loai, i in cho:
+        thu = CAPCUT_DATA / "Cache" / loai / i
         if thu.is_dir():
-            con = sorted(x for x in thu.iterdir() if x.is_dir())
+            con = sorted((x for x in thu.iterdir() if x.is_dir()), key=lambda x: -x.stat().st_mtime)
             return _fwd(con[0] if con else thu)
     return ""
 
