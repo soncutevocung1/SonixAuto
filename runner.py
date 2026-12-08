@@ -684,6 +684,11 @@ def main():
             fb_nhom.tu_dong_xin_vao(load_settings(), log)
         except Exception as e:
             log(f"! Lỗi tự xin vào nhóm: {e}")
+        try:  # Làm tự động (tab TikTok > Tự động): tới giờ tự dựng video của ngày, phân tích + gắn giỏ + xếp lịch
+            from core import tu_dong
+            tu_dong.chu_ky(load_settings(), log)
+        except Exception as e:
+            log(f"! Lỗi làm tự động: {e}")
         try:  # bài Facebook hẹn giờ (nếu có)
             from core import fb_post
             fb_post.xu_ly_lich(load_settings(), log)

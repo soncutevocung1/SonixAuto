@@ -28,7 +28,95 @@ def cai(S: dict) -> dict:
     c.setdefault("sp", {"dam_ca": 10, "tc01": 10, "top_one": 10})  # mục tiêu anh Sơn: 3 sản phẩm x 10 video
     c.setdefault("so_ngay", 30)        # số video đăng mỗi ngày của kênh
     c.setdefault("nhac", "none")       # nhạc nền trong video CapCut: none = không nhạc
+    c.setdefault("bat", False)         # bật = mỗi ngày tự dựng + đăng theo cài đặt này (bộ đăng chạy nền lo)
+    c.setdefault("gio_dung", "21:00")  # giờ bắt đầu dựng mỗi ngày (dựng tối, đăng từ sáng hôm sau)
     return c
+
+
+def _ngay_file():
+    from .config import DATA_DIR
+    return DATA_DIR / "edit" / "tu_dong_ngay.json"
+
+
+def lan_cuoi() -> dict:
+    """{'ngay': 'YYYY-MM-DD', 'luc': 'HH:MM', 'ghi_chu': ...} của lần tự dựng gần nhất."""
+    import json
+    try:
+        return json.loads(_ngay_file().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _ghi_lan(ghi_chu: str):
+    import json
+    f = _ngay_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"ngay": datetime.now().strftime("%Y-%m-%d"), "luc": datetime.now().strftime("%H:%M"),
+                             "ghi_chu": ghi_chu}, ensure_ascii=False), encoding="utf-8")
+
+
+def con_trong_hang(kenh: str) -> int:
+    """Số video tự động đã hẹn từ ngày mai trở đi (chưa đăng) của kênh."""
+    mai = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    return sum(1 for j in db.list_jobs(["pending", "running", "scheduled", "analyzing", "draft"], "tiktok", kenh)
+               if j.get("tu_dong") and (j["status"] in ("analyzing", "draft") or (j.get("scheduled_at") or "") >= mai))
+
+
+def bat_dau_dung(S: dict, log=print, ly_do="") -> bool:
+    """Chạy việc dựng tự động (nền) theo cài đặt đã lưu."""
+    import json
+    from . import desktop, edit_job
+    c = cai(S)
+    if edit_job.dang_chay("tu_dong_x"):
+        return False
+    cfg = edit_job.JOB_DIR / "tu_dong_x.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps({"kenh": c["kenh"], "sp": {k: v for k, v in c["sp"].items() if int(v) > 0},
+                               "nhac": c.get("nhac", "none"), "luoi": True}, ensure_ascii=False), encoding="utf-8")
+    try:
+        env, flags = desktop.env(), desktop.no_window_flags()
+    except Exception:
+        env, flags = None, 0
+    edit_job.chay_ngam("tu_dong_x", "tu_dong", "x", str(cfg), env=env, flags=flags)
+    _ghi_lan(ly_do or "bắt đầu dựng")
+    log(f"Tự động: bắt đầu dựng {sum(int(v) for v in c['sp'].values())} video cho {c['kenh']} {ly_do}".strip())
+    return True
+
+
+def chu_ky(S: dict, log=print):
+    """Bộ đăng (chạy nền) gọi mỗi vòng: tới giờ thì tự dựng video của ngày, có video tự động chờ phân tích thì bật
+    luồng phân tích (app không mở cửa sổ vẫn chạy)."""
+    c = cai(S)
+    if db.list_jobs(["analyzing"], "tiktok"):
+        from . import worker
+        worker.start()
+    if not c.get("bat") or not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()):
+        return
+    now = datetime.now()
+    hom_nay = now.strftime("%Y-%m-%d")
+    if lan_cuoi().get("ngay") == hom_nay:
+        return
+    try:
+        h, m = map(int, str(c.get("gio_dung") or "21:00").split(":"))
+    except ValueError:
+        h, m = 21, 0
+    if (now.hour, now.minute) < (h, m):
+        return
+    from . import edit_job
+    from .config import edit_co_ai
+    if any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")
+           if f.stem.startswith(("hang_loat", "lam_video", "xuat", "xoay", "cai_khuon"))):
+        return  # đang có việc dùng CapCut khác (bác bấm tay) -> đợi xong
+    if not edit_co_ai(S):
+        _ghi_lan("bỏ qua: chưa có AI viết lời")
+        log("Tự động: bỏ qua hôm nay vì chưa có AI viết lời (Gemini key / Claude)")
+        return
+    con = con_trong_hang(c["kenh"])
+    if con >= int(c.get("so_ngay") or 30):
+        _ghi_lan(f"bỏ qua: hàng chờ còn {con} video từ ngày mai")
+        log(f"Tự động: hàng chờ {c['kenh']} còn {con} video từ ngày mai, hôm nay không dựng thêm")
+        return
+    bat_dau_dung(S, log, f"(lịch hằng ngày {c.get('gio_dung')})")
 
 
 def shops(S: dict, kenh: str) -> list:

@@ -786,15 +786,15 @@ def _goto(key):
 _sec = st.session_state["sx_nav"] if st.session_state["sx_nav"] in SEC_TITLES else SEC_HOME
 _alive = runner_alive()
 if _sec == SEC_HOME:
-    _hh = st.columns([8.5, 2.6, 1.1], vertical_alignment="center")
+    _hh = st.columns([7.2, 2.6, 1.5, 1.1], vertical_alignment="center")
     _hh[0].markdown(ui.nav_css(_sec), unsafe_allow_html=True)
-    _pc, _tc = _hh[1], _hh[2]
+    _pc, _ac, _tc = _hh[1], _hh[2], _hh[3]
 else:  # trong khu làm việc: nút quay lại (hoặc nhấn Esc) + tiêu đề
-    _hh = st.columns([1.5, 6, 3.4, 1.1], vertical_alignment="center")
+    _hh = st.columns([1.5, 4.8, 3.4, 1.5, 1.1], vertical_alignment="center")
     _hh[0].button("Trang chủ", icon=":material/arrow_back:", key="back_home", on_click=_goto, args=(SEC_HOME,),
                   width="stretch", help="Về Trang chủ (phím Esc)")
     _hh[1].markdown(ui.nav_css(_sec) + ui.hero_html(_sec, SEC_TITLES[_sec]), unsafe_allow_html=True)
-    _pc, _tc = _hh[2], _hh[3]
+    _pc, _ac, _tc = _hh[2], _hh[3], _hh[4]
 with _pc:
     if not _alive and _sec != SEC_HOME:
         _p1, _p2 = st.columns([3, 2], vertical_alignment="center")
@@ -803,6 +803,14 @@ with _pc:
                    on_click=_start_runner, width="stretch")
     else:
         st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
+_auto_on = desktop.is_autostart()
+_auto = _ac.toggle("Tự bật khi mở máy", _auto_on, key="top_autostart",
+                   help="Bật: mở máy là Sonix Auto tự chạy nền (không mở cửa sổ): bộ đăng đăng theo lịch, "
+                        "tới giờ tự dựng video theo cài đặt ở TikTok → Tự động.")
+if _auto != _auto_on:
+    _ok_a, _err_a = desktop.set_autostart(_auto)
+    if not _ok_a:
+        st.toast(f"Không cài được tự bật: {_err_a}")
 _dk = ui.mode(S) == "dark"
 _tc.markdown(ui.theme_switch_html(_dk), unsafe_allow_html=True)
 if _tc.button("Sáng" if _dk else "Tối", key="top_theme", width="stretch",
@@ -891,10 +899,10 @@ if _sec == SEC_TIKTOK:
         st.success(_lmsg)
 if _sec == SEC_TIKTOK:  # 6 tab con của TikTok (chỉ dựng tab đang mở -> nhẹ máy)
     warn_nocover()
-    _t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tổng hợp", "Kênh & sản phẩm", "Nhạc nền"],
+    _t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tổng hợp", "Kênh & sản phẩm", "Nhạc nền", "Tự động"],
                  key="tab_tiktok", on_change="rerun")
 else:
-    _t = [None] * 6
+    _t = [None] * 7
 
 
 def _show(tab):
@@ -917,6 +925,11 @@ TAB_TONGHOP = _t[3]
 CHANNELS = [c for c in S.get("channels", []) if c.get("enabled", True)]
 ROOT = S.get("root_folder", "")
 READY = bool(ROOT and Path(ROOT).is_dir() and CHANNELS)
+
+# =============================== TỰ ĐỘNG (dựng + gắn giỏ + lên lịch + đăng mỗi ngày) ===============================
+for _ in _show(_t[6]):
+    from core import edit_ui as _eu
+    _eu.tu_dong_tab(S)
 
 # =============================== ĐĂNG VIDEO ===============================
 for _ in _show(tabs[0]):
