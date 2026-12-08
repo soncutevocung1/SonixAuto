@@ -1063,6 +1063,12 @@ def _picker(S):
     for i, n in enumerate(items):
         tb, ms = _counts(n["name"])
         sub = ("✅ Đã đăng nhập" if n.get("logged_in") else "⚪ Chưa đăng nhập") + (f" · mã {n['uid']}" if n.get("uid") else "")
+        try:
+            from . import fb_nhom as _fg
+            cho = len(_fg.tom_tat(n["name"])["cho"])
+            sub += f" · {cho} nhóm chờ duyệt" if cho else ""
+        except Exception:
+            pass
         cards += _card(f"?go=facebook&fb={quote('n:' + n['name'])}", i, n["name"], sub, [(tb, "Thông báo chưa đọc"), (ms, "Tin nhắn chưa đọc")])
     if cards:
         st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
@@ -1087,8 +1093,6 @@ def _picker(S):
         st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
     else:
         st.info("Chưa thấy Fanpage nào. Vào 1 tài khoản có quản lý Trang, bấm **Đọc thử** là Trang hiện ở đây.")
-    if items:
-        _nhom_tong_quan(S)
     tail = _last_log()
     if tail:
         with st.expander("Nhật ký việc nền gần nhất"):

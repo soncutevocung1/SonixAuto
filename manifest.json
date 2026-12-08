@@ -1,7 +1,7 @@
 {
  "version": "2.13.22",
- "built_at": "2026-12-08T07:45:29Z",
- "notes": "- Facebook làm lại kiểu Trang chủ: màn chọn hiện thẻ cho từng tài khoản cá nhân và từng Fanpage (có hình tròn đỏ báo số chưa đọc), bấm thẻ nào vào đúng tài khoản đó. Trong tài khoản có tab riêng: Tổng quan, Đăng bài, Messenger, Thông báo, Quản lý nhóm, Marketplace (chỗ giữ chỗ). Fanpage có tab Tổng quan, Bài viết, Bình luận, Biểu đồ.\n- Quản lý nhóm: tick nhóm để tự thoát (tối đa 5 nhóm/ngày); mô tả nhóm cần tham gia (ví dụ trồng cà phê, rau màu) thì tool tự tìm và xin vào mỗi ngày vài nhóm; nhóm chờ duyệt báo ở màn chọn và ở thẻ Facebook trên Trang chủ; bỏ nhóm trùng tên.",
+ "built_at": "2026-12-08T07:47:15Z",
+ "notes": "- Facebook làm lại kiểu Trang chủ: màn chọn hiện thẻ cho từng tài khoản cá nhân và từng Fanpage (có hình tròn đỏ báo số chưa đọc), bấm thẻ nào vào đúng tài khoản đó. Trong tài khoản có tab riêng: Tổng quan, Đăng bài, Messenger, Thông báo, Quản lý nhóm, Marketplace (chỗ giữ chỗ). Fanpage có tab Tổng quan, Bài viết, Bình luận, Biểu đồ.\n- Quản lý nhóm: tick nhóm để tự thoát (tối đa 5 nhóm/ngày); mô tả nhóm cần tham gia (ví dụ trồng cà phê, rau màu) thì tool tự tìm và xin vào mỗi ngày vài nhóm; nhóm chờ duyệt báo ở màn chọn và ở thẻ Facebook trên Trang chủ; bỏ nhóm trùng tên. Khối Nhóm nằm riêng ở màn chọn đã gộp vào từng tài khoản (tab Tổng quan và Quản lý nhóm); thẻ tài khoản hiện số nhóm chờ duyệt.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "69a22cdfc96644ebf093645e33767c6a164e76fb3f1ff7e3d33fa60deda0a9da",
-   "size": 63732
+   "sha256": "120f6a3586fd60a5d2c92a1c0612dab2a0d8b3b02fd7e985164b7fc8dbf9eabe",
+   "size": 63902
   },
   {
    "path": "HUONG_DAN.md",
@@ -240,8 +240,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "f977d4a735f4c219abbe0094294af21d9b313323ecbf9d5d02c3737858038587",
-   "size": 76300
+   "sha256": "371f18a9aeba9900ce199054796a1da1a98ff30af0d270487e7ee6f88e169c6e",
+   "size": 76476
   },
   {
    "path": "core/fbq.py",
