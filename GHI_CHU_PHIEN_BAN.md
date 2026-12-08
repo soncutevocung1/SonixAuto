@@ -1,5 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.9 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook: bảng số liệu từng bài của Trang (lượt xem, tương tác, thích, bình luận, chia sẻ) và biểu đồ 28 ngày.
+- Tab «Hộp thư»: danh sách đoạn chat, nút «Gợi ý trả lời» (AI chỉ hỏi nhu cầu, không báo giá/liều/công dụng; bác sửa rồi tự gửi) và «Mở trò chuyện». Chưa tự gửi tin.
+
 ## 2.13.8 (BẢN THỬ, chỉ nhánh thử riêng)
 - Vá: cập nhật xong tự nạp lại cả file nick Facebook, hết lỗi «không có thuộc tính».
 

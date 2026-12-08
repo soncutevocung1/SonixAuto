@@ -1,7 +1,7 @@
 {
  "version": "2.13.9",
- "built_at": "2026-12-08T02:26:05Z",
- "notes": "- Vá: cập nhật xong tự nạp lại cả file nick Facebook, hết lỗi «không có thuộc tính».",
+ "built_at": "2026-12-08T02:26:11Z",
+ "notes": "- Facebook: bảng số liệu từng bài của Trang (lượt xem, tương tác, thích, bình luận, chia sẻ) và biểu đồ 28 ngày.\n- Tab «Hộp thư»: danh sách đoạn chat, nút «Gợi ý trả lời» (AI chỉ hỏi nhu cầu, không báo giá/liều/công dụng; bác sửa rồi tự gửi) và «Mở trò chuyện». Chưa tự gửi tin.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "3434fdd49fcf854139a3250258a93e017486c5911758a1cec5cf616b59abdd81",
-   "size": 57326
+   "sha256": "ee431ee02a4e25e072549df5a3aedcd0c9d424c77a4166c52b2c949a92964e68",
+   "size": 57746
   },
   {
    "path": "HUONG_DAN.md",
