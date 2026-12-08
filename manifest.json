@@ -1,7 +1,7 @@
 {
- "version": "2.13.6",
- "built_at": "2026-12-08T01:47:24Z",
- "notes": "- Vườn Facebook: thêm tab «Nick Facebook» (thêm/xóa nick cá nhân, mỗi nick 1 cửa sổ Chrome riêng, đăng nhập do bác tự gõ, nút «Đọc thử» chỉ đọc không đăng gì).",
+ "version": "2.13.7",
+ "built_at": "2026-12-08T02:10:00Z",
+ "notes": "- Nick Facebook: mở đúng 1 tab (hết 2 tab giống nhau), xong việc tự đóng Chrome của nick. Hiện số liệu tách được: thông báo chưa đọc, tin nhắn chưa đọc, người theo dõi, bạn bè, Trang. «Đọc thử» đọc thêm 3 trang Business Suite để em xem số liệu từng bài.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "22acb65f38fe806a4cfe176e0a5d918732a92595311aa09ec395e0795f61b75b",
-   "size": 56786
+   "sha256": "119c66f95a12e76418c4b9dfed4efffabf35eea638b7a2fd5f6767f2e2724704",
+   "size": 57162
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "d6a3acb20f86662e001a140067dec6d0b364bbe60068d3503812d023f9fb5380",
+   "sha256": "76b2d1467c0a5fbb796a49d1e774f45cc87eef3b32568b2299f57adb6d843c59",
    "size": 7
   },
   {
@@ -215,13 +215,18 @@
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "3fd059065d433af47b7c96b40aec5483ec805420e0a4dd62588785ec1f19d960",
-   "size": 7247
+   "sha256": "882f5d5409d06f87567a518ff81f2196c2b409f8b698292463a4b0c32974f5e7",
+   "size": 9143
+  },
+  {
+   "path": "core/fb_parse.py",
+   "sha256": "c1115e2cd280f1d8e2eac451521e95737989e9b7d45b1eed49ae51e9c976f4ed",
+   "size": 3827
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "3b15f3f3ca272e240b092dd5524b5c1769d9e59b0dc80fa72eff2f2be4c4c308",
-   "size": 37329
+   "sha256": "5226d138ebf3cd6ee8f5f5faefdf8fd3628c4e77e2081915422216990dc8207e",
+   "size": 38580
   },
   {
    "path": "core/fbq.py",

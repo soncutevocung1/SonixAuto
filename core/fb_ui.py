@@ -565,6 +565,24 @@ def _last_log(n=6):
         return ""
 
 
+def _overview(ov):
+    """Hàng số liệu của 1 nick + danh sách thông báo / tin nhắn."""
+    pc, pf = ov.get("trang_ca_nhan", {}), ov.get("trang_fanpage", {})
+    m = st.columns(5)
+    m[0].metric("Thông báo chưa đọc", ov.get("thongbao_chua_doc", 0), help=f"trên {ov.get('thongbao_tong', 0)} thông báo đang hiện")
+    m[1].metric("Tin nhắn chưa đọc", ov.get("tin_nhan_chua_doc", 0))
+    m[2].metric("Người theo dõi (cá nhân)", pc.get("followers", "–"))
+    m[3].metric("Bạn bè", pc.get("friends", "–"))
+    m[4].metric("Người theo dõi Trang" + (f" «{pf['page']}»" if pf.get("page") else ""), pf.get("followers", "–"))
+    a, b = st.columns(2)
+    with a.expander(f"Thông báo ({len(ov.get('thongbao', []))} mới nhất)"):
+        for n in ov.get("thongbao", []):
+            st.markdown(("🔴 " if n["unread"] else "⚪ ") + f"{n['text']}  \n<small>{n['when']}</small>", unsafe_allow_html=True)
+    with b.expander(f"Tin nhắn ({len(ov.get('doan_chat', []))} đoạn chat gần nhất)"):
+        for c in ov.get("doan_chat", []):
+            st.markdown(f"**{c['name']}** · {c['when']}  \n{c['snippet']}")
+
+
 def _nicks(S):
     from . import fb_nick
     if st.session_state.pop("_fbn_clear", False):
@@ -596,6 +614,9 @@ def _nicks(S):
                 if st.button("Xóa nick", key=f"fbn_rm_{nm}", type="primary"):
                     fb_nick.remove(S, nm, delete_profile=dele)
                     st.rerun()
+            ov = fb_nick.overview(nm)
+            if ov:
+                _overview(ov)
             lr = fb_nick.last_read(nm)
             if lr:
                 doc = lr.get("doc", {})

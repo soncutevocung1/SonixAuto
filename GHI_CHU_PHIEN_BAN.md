@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.7 (BẢN THỬ, chỉ nhánh thử riêng)
+- Nick Facebook: mở đúng 1 tab (hết 2 tab giống nhau), xong việc tự đóng Chrome của nick. Hiện số liệu tách được: thông báo chưa đọc, tin nhắn chưa đọc, người theo dõi, bạn bè, Trang. «Đọc thử» đọc thêm 3 trang Business Suite để em xem số liệu từng bài.
+
 ## 2.13.6 (BẢN THỬ, chỉ nhánh thử riêng)
 - Vườn Facebook: thêm tab «Nick Facebook» (thêm/xóa nick cá nhân, mỗi nick 1 cửa sổ Chrome riêng, đăng nhập do bác tự gõ, nút «Đọc thử» chỉ đọc không đăng gì).
 

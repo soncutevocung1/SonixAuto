@@ -70,8 +70,30 @@ def _launch(p, settings, name, hidden=False):
     chrome = tiktok.chrome_exe()
     if not chrome:
         raise FbError("Máy chưa có Google Chrome.")
-    chrome_kenh.open_chrome(settings, k, chrome, url=FB_HOME, hidden=hidden)
+    # mở bằng trang trắng: tool tự mở đúng 1 tab Facebook, không bị 2 tab giống nhau
+    chrome_kenh.open_chrome(settings, k, chrome, url="about:blank", hidden=hidden)
     return tiktok.launch(p, settings, k, headless=hidden)
+
+
+def _page(ctx):
+    """Dùng lại tab trắng Chrome mở sẵn; chưa có thì mở tab mới."""
+    try:
+        for pg in ctx._c.pages:
+            if not pg.is_closed() and pg.url in ("about:blank", "chrome://newtab/", "chrome://new-tab-page/"):
+                ctx._own.append(pg)
+                return pg
+    except Exception:
+        pass
+    return ctx.new_page()
+
+
+def _close_chrome(name):
+    """Xong việc thì đóng hẳn Chrome của nick (không để cửa sổ thừa trên màn hình)."""
+    try:
+        from . import chrome_kenh
+        chrome_kenh.close_chrome(key(name))
+    except Exception:
+        pass
 
 
 def _uid(ctx) -> str:
@@ -99,7 +121,7 @@ def login(settings, name):
     from . import tiktok
     with tiktok.ProfileLock(key(name)) as lock, sync_playwright() as p:
         ctx = _launch(p, settings, name)
-        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page = _page(ctx)
         try:
             page.goto(FB_HOME)
             tiktok.ask_user(page, f"Đăng nhập Facebook cho nick «{name}». Bác tự gõ tài khoản và mật khẩu trong cửa sổ này "
@@ -110,6 +132,7 @@ def login(settings, name):
             return bool(uid), uid
         finally:
             ctx.close()
+            _close_chrome(name)
 
 
 # Các trang chỉ ĐỌC. (mã trang, địa chỉ, ghi chú)
@@ -119,6 +142,10 @@ READ_PAGES = [
     ("canhan", FB_HOME + "me", "trang cá nhân"),
     ("hopthu", FB_HOME + "messages/", "tin nhắn Messenger"),
     ("bizsuite", "https://business.facebook.com/latest/home", "Meta Business Suite (số liệu Fanpage)"),
+    # 3 trang dưới để em xem Facebook hiện số liệu từng bài như thế nào (chưa tách số liệu)
+    ("bs_noidung", "https://business.facebook.com/latest/posts/published_posts", "Business Suite: bài viết đã đăng"),
+    ("bs_thongke", "https://business.facebook.com/latest/insights/results", "Business Suite: thông tin chi tiết"),
+    ("bs_hopthu", "https://business.facebook.com/latest/inbox/all", "Business Suite: hộp thư Trang"),
 ]
 
 
@@ -131,7 +158,8 @@ def read_pages(settings, name, log=print, only=None) -> dict:
     got = {}
     with tiktok.ProfileLock(key(name)), sync_playwright() as p:
         ctx = _launch(p, settings, name)
-        page = ctx.new_page()
+        page = _page(ctx)
+        texts = {}
         try:
             for code, url, note in READ_PAGES:
                 if only and code not in only:
@@ -155,6 +183,7 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                     text = page.evaluate("() => document.body ? document.body.innerText : ''") or ""
                 except Exception:
                     text = ""
+                texts[code] = text
                 (out / f"{code}.txt").write_text(text[:80000], encoding="utf-8")
                 try:
                     page.screenshot(path=str(out / f"{code}.png"))
@@ -166,8 +195,15 @@ def read_pages(settings, name, log=print, only=None) -> dict:
             uid = _uid(ctx)
             state = {"luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "uid": uid, "doc": got}
             (out / "ket_qua.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+            try:
+                from . import fb_parse
+                (out / "tong_quan.json").write_text(json.dumps(fb_parse.summary(texts), ensure_ascii=False, indent=1),
+                                                    encoding="utf-8")
+            except Exception as e:
+                log(f"  ! Tách số liệu lỗi: {e}")
         finally:
             ctx.close()
+            _close_chrome(name)
     return got
 
 
@@ -180,6 +216,14 @@ def mark_login(name, ok, uid=""):
             n["uid"] = uid
         n["login_at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
         save_settings(S)
+
+
+def overview(name) -> dict:
+    """Số liệu tổng hợp của lần đọc gần nhất (rỗng nếu chưa đọc)."""
+    try:
+        return json.loads((OUT_DIR / slug(name) / "tong_quan.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
 
 
 def last_read(name) -> dict:
