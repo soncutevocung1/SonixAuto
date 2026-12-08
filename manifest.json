@@ -1,7 +1,7 @@
 {
- "version": "2.12.16",
- "built_at": "2026-12-06T08:33:10Z",
- "notes": "- Tự xuất CapCut **không còn bỏ sót video**: xuất xong chờ CapCut tắt hẳn (có lúc chạy ngầm cả phút) rồi mới mở video sau, thử 3 lần, video lỗi được xuất lại 1 lượt ở cuối. Còn sót thì báo rõ tên dự án.\n- Máy bận (đang quét cảnh...) mà hộp Xuất hiện chữ chậm: tool đọc lại ô Tên vài lần thay vì báo *Không thấy ô Tên* rồi mở lại cả dự án (đỡ ~3 phút mỗi lần).\n- Làm hàng loạt: **Vbee / ElevenLabs hết lượt lồng tiếng thì dừng ngay** và báo rõ (trước đây AI vẫn viết lời các video còn lại rồi lỗi hết, tốn tiền AI mà không ra video).",
+ "version": "2.12.17",
+ "built_at": "2026-12-08T09:17:11Z",
+ "notes": "- Edit Video, **viết kịch bản**: mỗi bản AI rút 1 từ giật trong ô **Tiêu đề mẫu** của bác (xoay vòng, không lặp các từ vừa dùng), dòng 1 tiêu đề và câu mở bắt buộc dùng **đúng nguyên văn** từ đó. App tự sửa khi AI viết sai (vd CHIA BUỒN bị thành CHIỀU BUỒN / CHƯA BUỒN) hoặc tự bịa từ giật khác. Dòng 2-3 và thân bài viết mới, dùng thêm từ khoá khác trong danh sách, bớt lặp câu cũ.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "9d913e6657fb9610caa31d00dbeb57f22776a8b22d23ddc231f105e39582e892",
-   "size": 54644
+   "sha256": "e5f919aea2ae47de079ee7614408c8ce6bb3b8fa30540b26e7730f51410e5148",
+   "size": 55146
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,8 +65,8 @@
   },
   {
    "path": "VERSION",
-   "sha256": "f07ceb39ba94cad1f8a2c49147c3eae81d5d16151357e6e273af853ec542efb0",
-   "size": 9
+   "sha256": "9fd5caa5f30a7028e420aeb1b233630e38f8b13bb49666aae5cf9e84099a8640",
+   "size": 8
   },
   {
    "path": "app.py",
@@ -210,8 +210,8 @@
   },
   {
    "path": "core/kich_ban.py",
-   "sha256": "eebb8d645b4572c039ea3e68966fd3a450c532eb8a708d3b361d8a343dc57e26",
-   "size": 8513
+   "sha256": "8caedfdd554c199befa53e38a425059024b1c409b8f261f60e6f506fbce99a85",
+   "size": 12680
   },
   {
    "path": "core/lich.py",

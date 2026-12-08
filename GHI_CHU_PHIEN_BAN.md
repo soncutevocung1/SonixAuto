@@ -1,6 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
 
+## 2.12.17
+- Edit Video, **viết kịch bản**: mỗi bản AI rút 1 từ giật trong ô **Tiêu đề mẫu** của bác (xoay vòng, không lặp các từ vừa dùng), dòng 1 tiêu đề và câu mở bắt buộc dùng **đúng nguyên văn** từ đó. App tự sửa khi AI viết sai (vd CHIA BUỒN bị thành CHIỀU BUỒN / CHƯA BUỒN) hoặc tự bịa từ giật khác. Dòng 2-3 và thân bài viết mới, dùng thêm từ khoá khác trong danh sách, bớt lặp câu cũ.
+
 ## 2.12.16
 - Tự xuất CapCut **không còn bỏ sót video**: xuất xong chờ CapCut tắt hẳn (có lúc chạy ngầm cả phút) rồi mới mở video sau, thử 3 lần, video lỗi được xuất lại 1 lượt ở cuối. Còn sót thì báo rõ tên dự án.
 - Máy bận (đang quét cảnh...) mà hộp Xuất hiện chữ chậm: tool đọc lại ô Tên vài lần thay vì báo *Không thấy ô Tên* rồi mở lại cả dự án (đỡ ~3 phút mỗi lần).

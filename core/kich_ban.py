@@ -55,6 +55,76 @@ AN_TOAN = ("Công dụng, thành phần, con số: CHỈ lấy từ THÔNG TIN s
            "mỗi dòng tối đa 32 ký tự, dòng 1 = câu giật + tên sản phẩm.")
 
 
+def tu_khoa(settings: dict) -> list:
+    """Các từ giật bác gõ ở ô 'Tiêu đề mẫu' (cách nhau dấu phẩy / xuống dòng) -> ['CHẤN ĐỘNG THÓT TIM', ...]."""
+    import re
+    import unicodedata
+    raw = unicodedata.normalize("NFC", settings.get("edit_tieu_de_mau") or "")
+    out = []
+    for t in re.split(r"[,;\n]+", raw):
+        t = re.sub(r"\s+", " ", t).strip(" .!?-–\t").upper()
+        if t and len(t.split()) <= 6 and t not in out:
+            out.append(t)
+    return out
+
+
+def _bo_dau(s: str) -> str:
+    """Bỏ dấu, chữ thường, GIỮ NGUYÊN độ dài (để tìm vị trí trong chuỗi gốc)."""
+    import unicodedata
+    out = []
+    for ch in unicodedata.normalize("NFC", s):
+        b = unicodedata.normalize("NFD", ch)[0]
+        out.append("d" if b in "đĐ" else b.lower())
+    return "".join(out)
+
+
+_TU_MO_GAN = None
+
+
+def _chon_tu_mo(ds: list) -> str:
+    """Chọn 1 từ giật, tránh các từ vừa dùng gần đây (nhớ trong data/edit/tu_mo_gan.json) để video không lặp."""
+    import json
+    from core.config import DATA_DIR
+    f = DATA_DIR / "edit" / "tu_mo_gan.json"
+    try:
+        gan = json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        gan = []
+    con = [t for t in ds if t not in gan[-max(1, len(ds) * 2 // 3):]] or ds
+    kw = random.choice(con)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps((gan + [kw])[-40:], ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    return kw
+
+
+def _ep_tu_mo(tieu_de: list, loi: str, kw: str, ten_sp: str) -> tuple:
+    """AI hay viết sai / đổi từ giật (CHIA BUỒN -> CHIỀU BUỒN, CHƯA BUỒN). Ép dòng 1 tiêu đề và câu mở dùng đúng kw."""
+    k = _bo_dau(kw)
+    if tieu_de:
+        l1 = tieu_de[0]
+        if not _bo_dau(l1).startswith(k):
+            i = _bo_dau(l1).find(_bo_dau(ten_sp)[:8])
+            tieu_de[0] = f"{kw} {l1[i:].strip()}" if i > 0 else f"{kw} {ten_sp.upper()}"
+    else:
+        tieu_de = [f"{kw} {ten_sp.upper()}"]
+    s = loi.lstrip()
+    cau = kw[:1] + kw[1:].lower()
+    if _bo_dau(s).startswith(k):  # lời viết IN HOA cả cụm / thiếu dấu phẩy -> 'Thủ đoạn tinh vi, đạm cá...'
+        sau = s[len(kw):]
+        s = cau + (sau if sau[:1] in ",.!?:" else "," + (sau if sau[:1] == " " else " " + sau))
+    else:
+        j = min([x for x in (s.find(","), s.find(".")) if x > 0] or [0])
+        dau = s[:j]
+        if j and len(dau.split()) <= 4 and _bo_dau(ten_sp)[:6] not in _bo_dau(dau):
+            s = cau + s[j:]  # câu giật AI tự đặt / viết sai -> thay bằng từ của bác
+        else:
+            s = f"{cau}, {s[:1].lower()}{s[1:]}"
+    return tieu_de, s
+
+
 def viet(sp_key: str, tham_khao: list, settings: dict, model: str = "", y_tuong: str = "",
          phong_cach: dict = None, them: str = "") -> dict:
     """Trả về {'tieu_de': '3 dòng\\n', 'loi': '...'}.
@@ -75,6 +145,18 @@ def viet(sp_key: str, tham_khao: list, settings: dict, model: str = "", y_tuong:
                      f"{phong_cach.get('cach_viet', '')}\n{AN_TOAN}")
     else:
         cong_thuc = CONG_THUC
+    ds_kw = tu_khoa(settings)
+    kw = _chon_tu_mo(ds_kw) if ds_kw else ""
+    if kw:
+        khac = [t for t in ds_kw if t != kw]
+        random.shuffle(khac)
+        them = (them or "") + (
+            f"\n\nTỪ GIẬT BẮT BUỘC CHO BẢN NÀY: '{kw}'. Dòng 1 tiêu đề và câu đầu tiên của lời đọc phải BẮT ĐẦU ĐÚNG "
+            f"NGUYÊN VĂN cụm '{kw}' (đúng từng chữ, đúng dấu, không đổi thành từ gần giống), rồi tới tên sản phẩm. "
+            f"Chỉ dùng từ giật lấy từ danh sách của chủ kênh, KHÔNG tự nghĩ từ giật khác. Dòng 2-3 tiêu đề và thân bài "
+            f"viết MỚI, có thể dùng thêm 1-2 cụm khác trong danh sách cho hợp ý: {', '.join(khac[:10])}. "
+            "Không lặp lại y nguyên các câu quen thuộc của các bản trước (vd 'quá rẻ còn chưa bằng bữa sáng', "
+            "'ai săn trước được trước'): đổi cách nói, đổi góc dẫn.")
     prompt = (f"{cong_thuc}\n\nSẢN PHẨM: {sp['ten']} ({sp['quy_cach']})\nTHÔNG TIN: {sp['thong_tin']}\n"
               + (f"\nÝ TƯỞNG / ƯU ĐÃI ĐỢT NÀY: {y_tuong}\n" if y_tuong else "")
               + ("\nCác kịch bản dưới đây của kênh khác (khác ngành, chép tự động nên có thể sai chính tả). "
@@ -93,12 +175,17 @@ def viet(sp_key: str, tham_khao: list, settings: dict, model: str = "", y_tuong:
                     "quốc, nhận hàng ưng thì thanh toán. Chỉ sửa những câu sai, còn lại giữ NGUYÊN chữ (câu mở, giọng văn, "
                     "câu chốt, độ dài). Sửa lỗi chính tả, dấu tiếng Việt (vd KÍNH HOÀNG -> KINH HOÀNG, CHẤN ĐÔNG -> "
                     "CHẤN ĐỘNG). Số đọc viết bằng chữ. Tiêu đề 3 dòng, mỗi dòng tối đa 32 ký tự. "
-                    "Trả lại tiêu đề và lời đã sửa.",
+                    + (f"GIỮ NGUYÊN cụm từ giật '{kw}' ở đầu tiêu đề và đầu lời (đó là từ chủ kênh chọn, không phải lỗi "
+                       "chính tả). " if kw else "")
+                    + "Trả lại tiêu đề và lời đã sửa.",
                     settings, model)
     except Exception:
         pass
     tieu_de = [ln.strip().upper() for ln in r.get("tieu_de", []) if ln.strip()][:3]
-    return {"tieu_de": "\n".join(tieu_de), "loi": r["loi"].strip()}
+    loi = r["loi"].strip()
+    if kw:
+        tieu_de, loi = _ep_tu_mo(tieu_de, loi, kw, sp["ten"])
+    return {"tieu_de": "\n".join(tieu_de), "loi": loi}
 
 
 def mau_khong_ai(sp_key: str) -> dict:
