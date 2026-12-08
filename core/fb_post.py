@@ -1,0 +1,173 @@
+"""Đăng bài lên tường Facebook cá nhân của 1 nick. AI viết nháp, BÁC đọc và bấm đăng (không tự đăng khi bác chưa bấm).
+
+- Chế độ «soạn sẵn»: tool mở Chrome của nick, gõ sẵn nội dung vào khung đăng bài, bác tự bấm nút Đăng.
+- Chế độ «đăng»: tool gõ như người thật rồi bấm Đăng. Chỉ chạy khi bác bấm nút và tick xác nhận.
+- Mỗi nick đăng tối đa MAX_NGAY bài/ngày. Gặp trang xác minh là dừng.
+"""
+import json
+import random
+import re
+import time
+from datetime import datetime
+
+from . import caption
+from .config import DATA_DIR, LOG_DIR, slug
+
+MAX_NGAY = 3
+VIEC_DIR = DATA_DIR / "fb_viec"
+LICH_SU = DATA_DIR / "fb_bai.json"
+
+KIEU = {"Chia sẻ kinh nghiệm": "kể kinh nghiệm thực tế, mẹo nhỏ nông dân dùng được ngay",
+        "Hỏi đáp với bà con": "đặt 1 câu hỏi gần gũi để bà con vào bình luận chia sẻ",
+        "Mẹo theo mùa vụ": "nhắc việc nên làm trong giai đoạn này của vụ (chăm cây, bón phân, phòng sâu bệnh)",
+        "Giới thiệu sản phẩm nhẹ nhàng": "nói về sản phẩm như người dùng chia sẻ, không ép mua, không hứa hiệu quả"}
+
+SCHEMA = {"type": "object", "properties": {"bai": {"type": "string"}}, "required": ["bai"], "additionalProperties": False}
+SYSTEM = ("Bạn viết bài đăng Facebook cá nhân cho một người làm nông nghiệp ở Việt Nam, giọng miền Nam thân thiện, xưng «em/mình», "
+          "gọi người đọc là «bà con» hoặc «bác». Viết tự nhiên như người thật chia sẻ, 60-120 từ, xuống dòng cho dễ đọc, "
+          "tối đa 1-2 emoji, tối đa 2 hashtag. TUYỆT ĐỐI KHÔNG: hứa hiệu quả chắc chắn («100%», «cam kết», «khỏi bệnh»), "
+          "nói thuốc chữa bệnh, so sánh bôi nhọ, kêu gọi nhắn tin mua gấp, đưa số điện thoại, viết hoa toàn câu, nội dung giật gân. "
+          "Không bịa số liệu hay tên người.")
+
+MAU = ["Bà con ơi, mấy hôm nay trời thay đổi liên tục, vườn mình nhớ để ý nước tưới và độ ẩm gốc nha.\\n"
+       "Em hay kiểm tra gốc buổi sáng, thấy đất khô mặt thì tưới nhẹ, đừng tưới dồn một lần.\\nBác nào có cách chăm khác thì chia sẻ giúp em với."]
+
+
+def viet_bai(settings, chu_de, kieu, model="", gop_y=""):
+    """(bài viết, ghi chú). Từ ngữ dễ vi phạm thì tự yêu cầu AI viết lại 1 lần, vẫn dính thì dùng câu mẫu."""
+    from .config import NO_AI
+    if not model or model == NO_AI:
+        return MAU[0].replace("\\n", "\n"), "Bài mẫu (chưa chọn AI ở Cài đặt)"
+    from . import analyze
+    prompt = (f"Chủ đề: {chu_de or 'chăm sóc vườn theo mùa'}. Kiểu bài: {kieu} ({KIEU.get(kieu, '')}). "
+              + (f"Góp ý thêm: {gop_y}. " if gop_y else "") + "Viết 1 bài đăng.")
+    bad = []
+    for lan in range(2):
+        content = [{"type": "text", "text": prompt + (f" Bài trước dính từ dễ vi phạm: {', '.join(bad)}. Viết lại, tránh các từ đó." if bad else "")}]
+        try:
+            if model.startswith("gemini"):
+                r = analyze._gemini(content, SCHEMA, settings, model, system=SYSTEM)
+            else:
+                r = analyze._claude(content, SCHEMA, settings, model, system=SYSTEM)
+            txt = (r.get("bai") or "").strip()
+        except Exception as e:
+            return MAU[0].replace("\\n", "\n"), f"AI lỗi ({str(e)[:80]}), dùng bài mẫu"
+        bad = caption.check_policy(txt)
+        if not bad:
+            return txt, "AI viết nháp. Bác đọc và sửa lại cho giống giọng mình trước khi đăng."
+    return MAU[0].replace("\\n", "\n"), "AI viết dính từ dễ vi phạm (" + ", ".join(bad) + "), đã thay bằng bài mẫu"
+
+
+def lich_su() -> list:
+    try:
+        return json.loads(LICH_SU.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def _ghi(entry):
+    h = lich_su()
+    h.append(entry)
+    LICH_SU.write_text(json.dumps(h[-300:], ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def da_dang_hom_nay(nick) -> int:
+    hom = datetime.now().strftime("%Y-%m-%d")
+    return sum(1 for h in lich_su() if h.get("nick") == nick and h.get("ngay") == hom and h.get("trang_thai") == "đã đăng")
+
+
+def tao_viec(nick, text, anh, che_do) -> str:
+    """Ghi file việc cho runner. Trả về mã việc."""
+    VIEC_DIR.mkdir(parents=True, exist_ok=True)
+    vid = datetime.now().strftime("%Y%m%d%H%M%S") + f"{random.randint(0, 99):02d}"
+    (VIEC_DIR / f"{vid}.json").write_text(json.dumps({"nick": nick, "text": text, "anh": anh, "che_do": che_do}, ensure_ascii=False), encoding="utf-8")
+    return vid
+
+
+def ket_qua_file(vid):
+    return VIEC_DIR / f"{vid}.kq.json"
+
+
+def _go(page, text):
+    """Gõ như người: từng ký tự, dừng ngẫu nhiên; xuống dòng bằng Shift+Enter."""
+    for i, ln in enumerate(text.split("\n")):
+        if i:
+            page.keyboard.press("Shift+Enter")
+        j = 0
+        while j < len(ln):
+            n = random.randint(3, 9)
+            page.keyboard.type(ln[j:j + n], delay=random.randint(35, 95))
+            j += n
+            if random.random() < 0.12:
+                time.sleep(random.uniform(0.4, 1.4))
+
+
+def chay_viec(settings, vid, log=print) -> dict:
+    """Chạy 1 việc đăng bài. Luôn ghi file kết quả."""
+    from playwright.sync_api import sync_playwright
+    from . import fb_nick, tiktok
+    job = json.loads((VIEC_DIR / f"{vid}.json").read_text(encoding="utf-8"))
+    nick, text, anh, che_do = job["nick"], job["text"].strip(), job.get("anh") or [], job.get("che_do", "soan")
+    res = {"ok": False, "loi": "", "che_do": che_do, "luc": datetime.now().strftime("%Y-%m-%d %H:%M")}
+    try:
+        if not text:
+            raise fb_nick.FbError("Bài trống.")
+        bad = caption.check_policy(text)
+        if bad and che_do == "dang":
+            raise fb_nick.FbError("Bài có từ dễ vi phạm: " + ", ".join(bad) + ". Bác sửa lại rồi thử.")
+        if che_do == "dang" and da_dang_hom_nay(nick) >= MAX_NGAY:
+            raise fb_nick.FbError(f"Nick «{nick}» đã đăng {MAX_NGAY} bài hôm nay, nghỉ để an toàn.")
+        hidden = che_do == "dang"
+        with tiktok.ProfileLock(fb_nick.key(nick)), sync_playwright() as p:
+            ctx = fb_nick._launch(p, settings, nick, hidden=hidden)
+            page = fb_nick._page(ctx)
+            try:
+                page.goto(fb_nick.FB_HOME, wait_until="domcontentloaded", timeout=45000)
+                time.sleep(random.uniform(4, 7))
+                if fb_nick._blocked(page):
+                    raise fb_nick.FbError("Facebook đưa ra trang đăng nhập/xác minh, dừng để an toàn.")
+                btn = page.get_by_role("button", name=re.compile(r"đang nghĩ gì|bạn viết gì|on your mind", re.I)).first
+                btn.click(timeout=15000)
+                time.sleep(random.uniform(2, 4))
+                dlg = page.locator('[role="dialog"]').last
+                box = dlg.locator('[role="textbox"][contenteditable="true"]').first
+                box.click(timeout=10000)
+                time.sleep(random.uniform(0.8, 1.8))
+                _go(page, text)
+                time.sleep(random.uniform(1.5, 3))
+                if anh:
+                    try:
+                        with page.expect_file_chooser(timeout=8000) as fc:
+                            dlg.get_by_role("button", name=re.compile(r"Ảnh/video|Photo/video", re.I)).first.click(timeout=8000)
+                        fc.value.set_files(anh)
+                        time.sleep(random.uniform(4, 8))
+                    except Exception as e:
+                        res["canh_bao"] = f"Chưa chèn được ảnh ({str(e)[:60]}), bác thêm ảnh bằng tay."
+                if che_do == "dang":
+                    dlg.get_by_role("button", name=re.compile(r"^(Đăng|Post)$")).last.click(timeout=15000)
+                    time.sleep(random.uniform(6, 10))
+                    try:
+                        still = page.locator('[role="dialog"] [role="textbox"][contenteditable="true"]').count()
+                    except Exception:
+                        still = 0
+                    res["ok"] = still == 0
+                    if still:
+                        res["loi"] = "Khung đăng bài vẫn còn mở, có thể chưa đăng được. Bác kiểm tra tường của nick."
+                else:
+                    res["ok"] = True  # đã gõ sẵn, chờ bác tự bấm Đăng
+                try:
+                    d = fb_nick.OUT_DIR / slug(nick)
+                    d.mkdir(parents=True, exist_ok=True)
+                    page.screenshot(path=str(d / f"dang_{vid}.png"))
+                except Exception:
+                    pass
+            finally:
+                ctx.close()
+                if hidden:
+                    fb_nick._close_chrome(nick)  # chế độ soạn sẵn: để Chrome mở cho bác bấm Đăng
+    except Exception as e:
+        res["loi"] = str(e)[:200]
+    _ghi({"nick": nick, "ngay": datetime.now().strftime("%Y-%m-%d"), "luc": res["luc"], "text": text[:300], "che_do": che_do,
+          "trang_thai": ("đã đăng" if che_do == "dang" else "đã soạn sẵn") if res["ok"] else "lỗi", "loi": res["loi"]})
+    ket_qua_file(vid).write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+    return res

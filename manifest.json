@@ -1,7 +1,7 @@
 {
- "version": "2.13.14",
- "built_at": "2026-12-08T06:49:31Z",
- "notes": "- Fanpage: giao diện cùng kiểu Facebook cá nhân (ô số liệu màu, bảng bài viết, bình luận mới của Trang, biểu đồ 28 ngày).\n- «Đọc thử» chạy ẩn, có thanh tiến độ ngay trong app (đọc tới đâu hiện tới đó), xong tự cập nhật số liệu.",
+ "version": "2.13.15",
+ "built_at": "2026-12-08T06:51:43Z",
+ "notes": "- Facebook cá nhân: mục «Đăng bài lên tường». AI viết nháp giọng miền Nam (tránh từ dễ vi phạm), bác đọc và sửa, rồi chọn «Soạn sẵn trong Chrome» (bác tự bấm Đăng) hoặc «Đăng tự động» (gõ chậm như người, phải tick xác nhận, tối đa 3 bài/ngày/nick). Có thể kèm ảnh. Chưa có hẹn giờ.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "ff1afacf260933f2417ab0f24851bf8ab63f440def9122b6bb4e7cddfa39f0ca",
-   "size": 60066
+   "sha256": "173c8ae514ad7e67cdd4600af15f61218b6e15f246dd841e24f541944d4f6dee",
+   "size": 60495
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "24a307d1b40767aeaf133905733e48b7330e378cc46d79ccb400b683c1d756ae",
+   "sha256": "a33f3ecf2c45a65306e094d7a0abaf97c12bbed327852d411d2a512a21990bee",
    "size": 8
   },
   {
    "path": "app.py",
-   "sha256": "e5429418d4453b21e0a15cc6403988db8d59478be11049bfba3076805ef2b2dd",
-   "size": 151839
+   "sha256": "4171c5e48445466a22a1ddf5c3463985783f3a67526fc4d5322d1004a9dca9fc",
+   "size": 151850
   },
   {
    "path": "assets/icons/capcut.png",
@@ -229,9 +229,14 @@
    "size": 9672
   },
   {
+   "path": "core/fb_post.py",
+   "sha256": "dfc22f62b8cad0089022d618a40a6b3c804b4b844cc5d08c05643c6e25515861",
+   "size": 9573
+  },
+  {
    "path": "core/fb_ui.py",
-   "sha256": "5fbcfb6b597d961871537b5f60f86dad9f1caba02007299da276f0c855b852bf",
-   "size": 49101
+   "sha256": "4c73a644bc0fa909ba56da7ceb1769d25333aa3513117a063fa848b691e15e61",
+   "size": 53651
   },
   {
    "path": "core/fbq.py",
@@ -420,8 +425,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "109ababa47a32f66355749eca32c94f31829714564cdc81bd18a685fc0152241",
-   "size": 32736
+   "sha256": "ac2892e905ce314e49678d4b64fa9e0886306254677ba756dffea8e3f9aaf334",
+   "size": 33292
   },
   {
    "path": "tao_manifest.py",

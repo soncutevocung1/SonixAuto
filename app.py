@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Máy chủ giao diện chạy lâu nên giữ bản cũ của các file giao diện trong bộ nhớ: file nào vừa đổi trên đĩa thì nạp lại
 # (để cập nhật xong không phải tắt hẳn tool mới thấy giao diện mới).
 import importlib  # noqa: E402
-_UI_MODS = ("ui", "home_ui", "tong_quan", "tg_ui", "fb_parse", "fb_nick", "fb_inbox_ai", "fb_ui", "edit_ui", "lich")  # file nào dùng file nào thì đứng sau
+_UI_MODS = ("ui", "home_ui", "tong_quan", "tg_ui", "fb_parse", "fb_nick", "fb_inbox_ai", "fb_post", "fb_ui", "edit_ui", "lich")  # file nào dùng file nào thì đứng sau
 _mt = sys.modules.setdefault("_sx_mtimes", type(sys)("_sx_mtimes"))
 for _m in _UI_MODS:
     _name = "core." + _m

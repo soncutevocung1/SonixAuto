@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.15 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook cá nhân: mục «Đăng bài lên tường». AI viết nháp giọng miền Nam (tránh từ dễ vi phạm), bác đọc và sửa, rồi chọn «Soạn sẵn trong Chrome» (bác tự bấm Đăng) hoặc «Đăng tự động» (gõ chậm như người, phải tick xác nhận, tối đa 3 bài/ngày/nick). Có thể kèm ảnh. Chưa có hẹn giờ.
+
 ## 2.13.14 (BẢN THỬ, chỉ nhánh thử riêng)
 - Fanpage: giao diện cùng kiểu Facebook cá nhân (ô số liệu màu, bảng bài viết, bình luận mới của Trang, biểu đồ 28 ngày).
 - «Đọc thử» chạy ẩn, có thanh tiến độ ngay trong app (đọc tới đâu hiện tới đó), xong tự cập nhật số liệu.

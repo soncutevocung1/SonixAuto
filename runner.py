@@ -531,7 +531,15 @@ def run_fb_task(args):
     """Việc phụ cho nick Facebook cá nhân (chạy ngoài bộ đăng, mở Chrome riêng của nick)."""
     from core import fb_nick
     settings = load_settings()
-    name = args.fb_login or args.fb_doc or args.fb_open or args.fb_thread
+    name = args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post
+    if args.fb_post:  # việc đăng bài: tên nick nằm trong file việc, --fb-post là mã việc
+        from core import fb_post
+        try:
+            r = fb_post.chay_viec(settings, args.fb_post, log)
+            log("Đăng bài: " + ("xong ✔" if r.get("ok") else "✖ " + r.get("loi", "")))
+        except Exception as e:
+            log(f"✖ Lỗi đăng bài: {type(e).__name__}: {e}")
+        return
     if not fb_nick.find(settings, name):
         log(f"✖ Không có nick Facebook «{name}» trong tool")
         return
@@ -569,6 +577,7 @@ def main():
     ap.add_argument("--fb-doc")        # đọc số liệu nick Facebook (chỉ đọc, không đăng)
     ap.add_argument("--fb-open")       # mở 1 địa chỉ Facebook trong Chrome của nick (kèm --fb-url)
     ap.add_argument("--fb-url")
+    ap.add_argument("--fb-post")       # mã việc đăng bài (file data/fb_viec/<mã>.json)
     ap.add_argument("--fb-thread")     # đọc nội dung 1 cuộc trò chuyện (kèm --fb-url), chỉ đọc
     ap.add_argument("--sync-showcase")
     ap.add_argument("--sync-sounds")
@@ -577,7 +586,7 @@ def main():
     args = ap.parse_args()
     db.init_db()
     stats.init()
-    if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread:
+    if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post:
         run_fb_task(args)
         return
     if args.login or args.sync_showcase or args.sync_sounds or args.label_sounds or args.inspect:

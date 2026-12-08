@@ -625,7 +625,7 @@ def _tiles_raw(data):
 
 def _head(title, n, a, b):
     badge = f'<span class="fbx-b">{n}</span>' if n else ""
-    st.markdown(f'<div class="fbx-h" style="--a:{a};--b:{b}">{title}{badge}</div>', unsafe_allow_html=True)
+    st.markdown(_FBX_CSS + f'<div class="fbx-h" style="--a:{a};--b:{b}">{title}{badge}</div>', unsafe_allow_html=True)
 
 
 def _notif_box(nm, ov):
@@ -663,6 +663,81 @@ def _progress(nm):
     st.session_state[f"_fbp_{nm}"] = True
     tot = max(pr.get("total", 1), 1)
     st.progress(min(pr.get("i", 0) / tot, 0.98), text=f"Đang đọc thử ({pr.get('i', 0)}/{tot}): {pr.get('text', '')}")
+
+
+def _post_box(S, nm):
+    """Đăng bài lên tường nick: AI viết nháp -> bác đọc, sửa -> soạn sẵn trong Chrome hoặc đăng tự động (có xác nhận)."""
+    import time
+    from . import fb_post
+    k = fb_nick_key(nm)
+    _head("Đăng bài lên tường", 0, "#10b981", "#06b6d4")
+    ui.help_pop(f"""1. Nhập chủ đề, chọn kiểu bài, bấm **AI viết bài**. AI viết nháp giọng miền Nam, tránh từ dễ vi phạm.
+2. **Bác đọc và sửa** trong ô. Tool không tự đăng bài bác chưa bấm.
+3. **Soạn sẵn trong Chrome**: mở Chrome của nick, gõ sẵn bài vào khung đăng, bác tự xem và bấm **Đăng** (an toàn nhất, nên dùng lúc đầu).
+4. **Đăng tự động**: tool gõ chậm như người thật rồi bấm Đăng. Phải tick ô xác nhận. Mỗi nick tối đa {fb_post.MAX_NGAY} bài/ngày.
+
+Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick phụ trước.""", "Hướng dẫn đăng bài")
+    a, b = st.columns([3, 2])
+    de = a.text_input("Chủ đề bài", key=f"fbp_de_{k}", placeholder="ví dụ: chăm cà phê mùa mưa, kích rễ sầu riêng")
+    kieu = b.selectbox("Kiểu bài", list(fb_post.KIEU), key=f"fbp_kieu_{k}")
+    c1, c2 = st.columns([1, 3])
+    if c1.button("AI viết bài", key=f"fbp_ai_{k}", type="primary", width="stretch"):
+        with st.spinner("AI đang viết..."):
+            txt, note = fb_post.viet_bai(S, de, kieu, S.get("ai_model", ""))
+        st.session_state[f"fbp_txt_{k}"] = txt
+        st.session_state[f"fbp_note_{k}"] = note
+        st.rerun()
+    c2.caption(st.session_state.get(f"fbp_note_{k}", "Hoặc bác tự viết trong ô bên dưới."))
+    txt = st.text_area("Nội dung bài (bác sửa thoải mái)", key=f"fbp_txt_{k}", height=170)
+    bad = fb_post.caption.check_policy(txt)
+    if bad:
+        st.warning("Bài có từ dễ bị Facebook đánh vi phạm: " + ", ".join(bad) + ". Nên sửa lại.")
+    imgs = st.file_uploader("Ảnh kèm theo (không bắt buộc)", type=["jpg", "jpeg", "png"], accept_multiple_files=True, key=f"fbp_img_{k}")
+    nay = fb_post.da_dang_hom_nay(nm)
+    st.caption(f"Hôm nay nick này đã đăng {nay}/{fb_post.MAX_NGAY} bài.")
+    ok = st.checkbox("Em đã đọc lại bài, cho phép tool đăng tự động", key=f"fbp_ok_{k}")
+    x, y = st.columns(2)
+    go = None
+    if x.button("Soạn sẵn trong Chrome (bác tự bấm Đăng)", key=f"fbp_soan_{k}", width="stretch", disabled=not txt.strip()):
+        go = "soan"
+    if y.button("Đăng tự động", key=f"fbp_dang_{k}", width="stretch", disabled=not (txt.strip() and ok and nay < fb_post.MAX_NGAY)):
+        go = "dang"
+    if go:
+        paths = []
+        if imgs:
+            fb_post.VIEC_DIR.mkdir(parents=True, exist_ok=True)
+            for i, f in enumerate(imgs):
+                pth = fb_post.VIEC_DIR / f"{int(time.time())}_{i}_{f.name}"
+                pth.write_bytes(f.getvalue())
+                paths.append(str(pth))
+        vid = fb_post.tao_viec(nm, txt, paths, go)
+        _spawn(["--fb-post", vid])
+        with st.spinner("Đang " + ("soạn bài trong Chrome..." if go == "soan" else "đăng bài (gõ chậm như người thật, khoảng 1-2 phút)...")):
+            done = _wait_file(fb_post.ket_qua_file(vid), 0, secs=240)
+        if done:
+            r = json.loads(fb_post.ket_qua_file(vid).read_text(encoding="utf-8"))
+            st.session_state[f"fbp_res_{k}"] = r
+        else:
+            st.session_state[f"fbp_res_{k}"] = {"ok": False, "loi": "Quá lâu chưa có kết quả. Xem Nhật ký việc nền."}
+        st.rerun()
+    r = st.session_state.get(f"fbp_res_{k}")
+    if r:
+        if r.get("ok"):
+            st.success("Đã gõ sẵn bài trong Chrome của nick. Bác xem và bấm Đăng." if r.get("che_do") == "soan" else "Đã đăng bài. Bác kiểm tra trên tường nick.")
+        else:
+            st.error(r.get("loi") or "Chưa làm được.")
+        if r.get("canh_bao"):
+            st.warning(r["canh_bao"])
+    hs = [h for h in fb_post.lich_su() if h.get("nick") == nm][-8:][::-1]
+    if hs:
+        with st.expander(f"Bài đã làm ({len(hs)} gần nhất)"):
+            for h in hs:
+                st.markdown(f"**{h['luc']}** · {h['trang_thai']}" + (f" · ⚠ {h['loi']}" if h.get("loi") else "") + f"  \n{h['text'][:140]}")
+
+
+def fb_nick_key(nm):
+    from . import fb_nick
+    return fb_nick.key(nm)
 
 
 def _nick_head(S, n):
@@ -721,6 +796,7 @@ def _personal(S):
             ov = fb_nick.overview(n["name"])
             if not ov:
                 st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+                _post_box(S, n["name"])
                 continue
             from . import fb_nick as _fn, fb_parse as _fp
             nm = n["name"]
@@ -733,6 +809,7 @@ def _personal(S):
                 _notif_box(nm, ov)
             with R:
                 _inbox(S, nm, ov, ms_n)
+            _post_box(S, nm)
     tail = _last_log()
     if tail:
         with st.expander("Nhật ký việc nền gần nhất"):
