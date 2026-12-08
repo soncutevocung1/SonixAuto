@@ -76,11 +76,12 @@ def da_dang_hom_nay(nick) -> int:
     return sum(1 for h in lich_su() if h.get("nick") == nick and h.get("ngay") == hom and h.get("trang_thai") == "đã đăng")
 
 
-def tao_viec(nick, text, anh, che_do) -> str:
-    """Ghi file việc cho runner. Trả về mã việc."""
+def tao_viec(nick, text, anh, che_do, nhom_url="", nhom_ten="") -> str:
+    """Ghi file việc cho runner. Trả về mã việc. nhom_url: đăng vào nhóm thay vì tường."""
     VIEC_DIR.mkdir(parents=True, exist_ok=True)
     vid = datetime.now().strftime("%Y%m%d%H%M%S") + f"{random.randint(0, 99):02d}"
-    (VIEC_DIR / f"{vid}.json").write_text(json.dumps({"nick": nick, "text": text, "anh": anh, "che_do": che_do}, ensure_ascii=False), encoding="utf-8")
+    (VIEC_DIR / f"{vid}.json").write_text(json.dumps({"nick": nick, "text": text, "anh": anh, "che_do": che_do,
+                                                      "nhom_url": nhom_url, "nhom_ten": nhom_ten}, ensure_ascii=False), encoding="utf-8")
     return vid
 
 
@@ -108,6 +109,7 @@ def chay_viec(settings, vid, log=print) -> dict:
     from . import fb_nick, tiktok
     job = json.loads((VIEC_DIR / f"{vid}.json").read_text(encoding="utf-8"))
     nick, text, anh, che_do = job["nick"], job["text"].strip(), job.get("anh") or [], job.get("che_do", "soan")
+    nhom_url, nhom_ten = job.get("nhom_url", ""), job.get("nhom_ten", "")
     res = {"ok": False, "loi": "", "che_do": che_do, "luc": datetime.now().strftime("%Y-%m-%d %H:%M")}
     try:
         if not text:
@@ -117,16 +119,23 @@ def chay_viec(settings, vid, log=print) -> dict:
             raise fb_nick.FbError("Bài có từ dễ vi phạm: " + ", ".join(bad) + ". Bác sửa lại rồi thử.")
         if che_do == "dang" and da_dang_hom_nay(nick) >= MAX_NGAY:
             raise fb_nick.FbError(f"Nick «{nick}» đã đăng {MAX_NGAY} bài hôm nay, nghỉ để an toàn.")
+        if nhom_url and che_do == "dang":
+            from . import fb_nhom
+            tong, per = fb_nhom.hom_nay_nhom(nick)
+            if tong >= fb_nhom.NHOM_NGAY:
+                raise fb_nick.FbError(f"Nick «{nick}» đã đăng {fb_nhom.NHOM_NGAY} bài nhóm hôm nay, nghỉ để an toàn.")
+            if per.get(nhom_ten or nhom_url, 0) >= 1:
+                raise fb_nick.FbError("Hôm nay đã đăng 1 bài vào nhóm này rồi, mai đăng tiếp.")
         hidden = che_do == "dang"
         with tiktok.ProfileLock(fb_nick.key(nick)), sync_playwright() as p:
             ctx = fb_nick._launch(p, settings, nick, hidden=hidden)
             page = fb_nick._page(ctx)
             try:
-                page.goto(fb_nick.FB_HOME, wait_until="domcontentloaded", timeout=45000)
+                page.goto(nhom_url or fb_nick.FB_HOME, wait_until="domcontentloaded", timeout=45000)
                 time.sleep(random.uniform(4, 7))
                 if fb_nick._blocked(page):
                     raise fb_nick.FbError("Facebook đưa ra trang đăng nhập/xác minh, dừng để an toàn.")
-                btn = page.get_by_role("button", name=re.compile(r"đang nghĩ gì|bạn viết gì|on your mind", re.I)).first
+                btn = page.get_by_role("button", name=re.compile(r"đang nghĩ gì|bạn viết gì|on your mind|viết gì đó|write something|tạo bài viết công khai", re.I)).first
                 btn.click(timeout=15000)
                 time.sleep(random.uniform(2, 4))
                 dlg = page.locator('[role="dialog"]').last
@@ -167,7 +176,14 @@ def chay_viec(settings, vid, log=print) -> dict:
                     fb_nick._close_chrome(nick)  # chế độ soạn sẵn: để Chrome mở cho bác bấm Đăng
     except Exception as e:
         res["loi"] = str(e)[:200]
+    if nhom_url and che_do == "dang" and res["ok"]:
+        try:
+            from . import fb_nhom
+            fb_nhom.ghi_bai(nick, nhom_url)
+        except Exception:
+            pass
     _ghi({"nick": nick, "ngay": datetime.now().strftime("%Y-%m-%d"), "luc": res["luc"], "text": text[:300], "che_do": che_do,
+          "nhom": (nhom_ten or nhom_url) if nhom_url else "",
           "trang_thai": ("đã đăng" if che_do == "dang" else "đã soạn sẵn") if res["ok"] else "lỗi", "loi": res["loi"]})
     ket_qua_file(vid).write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
     return res

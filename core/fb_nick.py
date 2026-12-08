@@ -350,6 +350,11 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                         n["url"] = next((l["href"] for l in tl if head and head in l["text"]), "")
                 except Exception:
                     pass
+                try:  # thông báo duyệt/từ chối bài trong nhóm -> cập nhật điểm nhóm
+                    from . import fb_nhom
+                    fb_nhom.tu_thong_bao(name, sm.get("thongbao", []))
+                except Exception:
+                    pass
                 sm["trang_khac"] = []
                 for e_ in extra:
                     try:

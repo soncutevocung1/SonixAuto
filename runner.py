@@ -531,7 +531,21 @@ def run_fb_task(args):
     """Việc phụ cho nick Facebook cá nhân (chạy ngoài bộ đăng, mở Chrome riêng của nick)."""
     from core import fb_nick
     settings = load_settings()
-    name = args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post
+    name = args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post or args.fb_nhom_doc or args.fb_nhom_vao
+    if args.fb_nhom_doc:
+        from core import fb_nhom
+        try:
+            fb_nhom.doc_danh_sach(settings, args.fb_nhom_doc, log)
+        except Exception as e:
+            log(f"✖ Lỗi đọc danh sách nhóm: {type(e).__name__}: {e}")
+        return
+    if args.fb_nhom_vao:  # mã việc xin vào nhóm
+        from core import fb_nhom
+        try:
+            fb_nhom.xin_vao(settings, args.fb_nhom_vao, log)
+        except Exception as e:
+            log(f"✖ Lỗi xin vào nhóm: {type(e).__name__}: {e}")
+        return
     if args.fb_post:  # việc đăng bài: tên nick nằm trong file việc, --fb-post là mã việc
         from core import fb_post
         try:
@@ -577,6 +591,8 @@ def main():
     ap.add_argument("--fb-doc")        # đọc số liệu nick Facebook (chỉ đọc, không đăng)
     ap.add_argument("--fb-open")       # mở 1 địa chỉ Facebook trong Chrome của nick (kèm --fb-url)
     ap.add_argument("--fb-url")
+    ap.add_argument("--fb-nhom-doc")   # đọc danh sách nhóm đã tham gia của nick
+    ap.add_argument("--fb-nhom-vao")   # mã việc xin vào nhóm (file data/fb_viec/<mã>.json)
     ap.add_argument("--fb-nhanh", action="store_true")  # kèm --fb-doc: chỉ cập nhật nhanh thông báo + tin nhắn
     ap.add_argument("--fb-post")       # mã việc đăng bài (file data/fb_viec/<mã>.json)
     ap.add_argument("--fb-thread")     # đọc nội dung 1 cuộc trò chuyện (kèm --fb-url), chỉ đọc
@@ -587,7 +603,7 @@ def main():
     args = ap.parse_args()
     db.init_db()
     stats.init()
-    if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post:
+    if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post or args.fb_nhom_doc or args.fb_nhom_vao:
         run_fb_task(args)
         return
     if args.login or args.sync_showcase or args.sync_sounds or args.label_sounds or args.inspect:

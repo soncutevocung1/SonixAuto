@@ -1,7 +1,7 @@
 {
- "version": "2.13.17",
- "built_at": "2026-12-08T07:20:35Z",
- "notes": "- Sửa: bấm công tắc sáng/tối không còn nhảy về Trang chủ, ở lại đúng mục đang làm.\n- Facebook: tự cập nhật nhanh thông báo + tin nhắn mỗi ~10 phút (ẩn, khi bộ đăng tự động đang bật; ban đêm thưa hơn; gặp xác minh thì nghỉ 6 tiếng). Màn hình tự làm tươi mỗi 40 giây, có tin mới thì báo góc màn hình. Nút «Làm mới ngay».",
+ "version": "2.13.18",
+ "built_at": "2026-12-08T07:22:58Z",
+ "notes": "- Facebook cá nhân: mục «Nhóm Facebook». Đọc danh sách nhóm đã tham gia, chấm điểm từng nhóm (tự cập nhật từ thông báo duyệt / từ chối bài), cảnh báo đỏ khi 3 bài liên tiếp chưa được duyệt và nút tạm dừng nhóm, đăng bài vào nhóm (soạn sẵn hoặc tự động), xin vào nhóm mới có giới hạn (5 nhóm/ngày, nghỉ giữa các nhóm, nhóm có câu hỏi thì dừng). Mỗi nhóm 1 bài/ngày, tối đa 4 bài nhóm/ngày/nick.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "5609b2d9683a2cb1ecd94d30e6219a16fa2de1eaa880c0b72b156731e6971adf",
-   "size": 61332
+   "sha256": "e687e7ed98e97f7f4a7d119242b3984bee24790dc9a7c363a5a5fc8d915270ea",
+   "size": 61897
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "6376738695e214a06c5cbe6a141782623c7313c94919bbc98571db64348d891d",
+   "sha256": "465faee54ee8fc32b2ebcf4e9382f89b8cec23bee2735fb5b3b179cb8d672d41",
    "size": 8
   },
   {
    "path": "app.py",
-   "sha256": "e0368454945e7a72170b57a9481392489499500677c26cf586aaff19db20cdac",
-   "size": 152222
+   "sha256": "75c98195a687c483b04db663c0d526ed6304a045a92219db102ecc5918a9c834",
+   "size": 152233
   },
   {
    "path": "assets/icons/capcut.png",
@@ -219,9 +219,14 @@
    "size": 2437
   },
   {
+   "path": "core/fb_nhom.py",
+   "sha256": "141f84c308b21ec688b5661f9195e049346420b46eb6fefd121a59828eb4d850",
+   "size": 9754
+  },
+  {
    "path": "core/fb_nick.py",
-   "sha256": "9c705e84050796acd611861d1188f2adcd22bef47d57247aea3b693f80dd30f5",
-   "size": 25457
+   "sha256": "a963112bee7fd86b3e34c979ef86dd382213b285b404d7a743141ccbebde46ce",
+   "size": 25732
   },
   {
    "path": "core/fb_parse.py",
@@ -230,13 +235,13 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "586d83d87aa2ee1ae2798e342fb61b0d2868a50861d831eda083a07cb6e5a39c",
-   "size": 12544
+   "sha256": "e180425fdda732d0c38a71a512e42d1b0e80ce716985ef283a2f822c35ef0992",
+   "size": 13578
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "aff8d466256cc5fa00cd7bbe3e365eb3350cd9f4838c671a44386ed9cf3aef67",
-   "size": 56808
+   "sha256": "41e286815c9ed3136208bcc82cbd3cf34f446818c244cec9f6d2a0916abe7dd8",
+   "size": 63286
   },
   {
    "path": "core/fbq.py",
@@ -425,8 +430,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "735a8fbb21be13c6ce100ade3cc8e6b269b246e5d89e529bc2f2fbc09fb24c3b",
-   "size": 34020
+   "sha256": "0dc57fe3efd30dbf900ebe2e52af2ec648db83ef5ba755d542963750facf4090",
+   "size": 34844
   },
   {
    "path": "tao_manifest.py",

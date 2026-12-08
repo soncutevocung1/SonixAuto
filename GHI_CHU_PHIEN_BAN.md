@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.18 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook cá nhân: mục «Nhóm Facebook». Đọc danh sách nhóm đã tham gia, chấm điểm từng nhóm (tự cập nhật từ thông báo duyệt / từ chối bài), cảnh báo đỏ khi 3 bài liên tiếp chưa được duyệt và nút tạm dừng nhóm, đăng bài vào nhóm (soạn sẵn hoặc tự động), xin vào nhóm mới có giới hạn (5 nhóm/ngày, nghỉ giữa các nhóm, nhóm có câu hỏi thì dừng). Mỗi nhóm 1 bài/ngày, tối đa 4 bài nhóm/ngày/nick.
+
 ## 2.13.17 (BẢN THỬ, chỉ nhánh thử riêng)
 - Sửa: bấm công tắc sáng/tối không còn nhảy về Trang chủ, ở lại đúng mục đang làm.
 - Facebook: tự cập nhật nhanh thông báo + tin nhắn mỗi ~10 phút (ẩn, khi bộ đăng tự động đang bật; ban đêm thưa hơn; gặp xác minh thì nghỉ 6 tiếng). Màn hình tự làm tươi mỗi 40 giây, có tin mới thì báo góc màn hình. Nút «Làm mới ngay».
