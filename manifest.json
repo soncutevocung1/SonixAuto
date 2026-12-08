@@ -1,7 +1,7 @@
 {
- "version": "2.13.7",
- "built_at": "2026-12-08T02:10:00Z",
- "notes": "- Nick Facebook: mở đúng 1 tab (hết 2 tab giống nhau), xong việc tự đóng Chrome của nick. Hiện số liệu tách được: thông báo chưa đọc, tin nhắn chưa đọc, người theo dõi, bạn bè, Trang. «Đọc thử» đọc thêm 3 trang Business Suite để em xem số liệu từng bài.",
+ "version": "2.13.8",
+ "built_at": "2026-12-08T02:12:25Z",
+ "notes": "- Vá: cập nhật xong tự nạp lại cả file nick Facebook, hết lỗi «không có thuộc tính».",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "119c66f95a12e76418c4b9dfed4efffabf35eea638b7a2fd5f6767f2e2724704",
-   "size": 57162
+   "sha256": "3434fdd49fcf854139a3250258a93e017486c5911758a1cec5cf616b59abdd81",
+   "size": 57326
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "76b2d1467c0a5fbb796a49d1e774f45cc87eef3b32568b2299f57adb6d843c59",
+   "sha256": "5b0f267404121577b6e55e42b7368d73d915b390307f3f54db35e2274b22fdd0",
    "size": 7
   },
   {
    "path": "app.py",
-   "sha256": "db988a4c92cddfaaf415f8f6b86d7c229e7ab35638aed853a4e97a813632c302",
-   "size": 151755
+   "sha256": "fa8b58ce59a22e2f3d90d89df378396cadb2274116c5cd5f56a3db44e4c95ae0",
+   "size": 151824
   },
   {
    "path": "assets/icons/capcut.png",
