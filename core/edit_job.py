@@ -43,9 +43,76 @@ def dang_chay(name: str) -> bool:
         return False
 
 
+# ---- Tạm dừng / Hủy: giao diện tạo file cờ, việc chạy ngầm kiểm tra mỗi lần ghi nhật ký ----
+class DaHuy(BaseException):
+    """Bác bấm Hủy. Kế thừa BaseException để các chỗ `except Exception` trong việc không nuốt mất."""
+
+
+def _co(name: str, loai: str) -> Path:
+    return JOB_DIR / f"{name}.{loai}"
+
+
+def tam_dung(name: str):
+    _co(name, "tam_dung").write_text("1", encoding="utf-8")
+
+
+def chay_tiep(name: str):
+    _co(name, "tam_dung").unlink(missing_ok=True)
+
+
+def dang_tam_dung(name: str) -> bool:
+    return _co(name, "tam_dung").exists()
+
+
+def huy(name: str):
+    _co(name, "huy").write_text("1", encoding="utf-8")
+    chay_tiep(name)
+
+
+def dang_huy(name: str) -> bool:
+    return _co(name, "huy").exists()
+
+
+def buoc_dung(name: str):
+    """Việc treo không ghi nhật ký nữa (Hủy không ăn): tắt hẳn tiến trình và các tiến trình con."""
+    try:
+        pid = int(pid_file(name).read_text())
+    except (OSError, ValueError):
+        return
+    import subprocess
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=0x08000000)
+    else:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+    with open(log_file(name), "a", encoding="utf-8") as f:
+        f.write(time.strftime("%H:%M:%S ") + "ĐÃ BUỘC DỪNG theo yêu cầu\n")
+    for p in (pid_file(name), _co(name, "huy"), _co(name, "tam_dung")):
+        p.unlink(missing_ok=True)
+
+
+def kiem_tra_dung(name: str, log=None):
+    """Gọi thường xuyên trong việc: đang tạm dừng thì chờ; bấm Hủy thì dừng ngay (raise DaHuy)."""
+    if dang_huy(name):
+        raise DaHuy()
+    if dang_tam_dung(name):
+        if log:
+            log("TẠM DỪNG: bấm Chạy tiếp để làm tiếp, hoặc Hủy để dừng hẳn")
+        while dang_tam_dung(name):
+            if dang_huy(name):
+                raise DaHuy()
+            time.sleep(1)
+        if log:
+            log("Chạy tiếp...")
+
+
 def chay_ngam(name: str, *args, env=None, flags=0):
     import subprocess
     JOB_DIR.mkdir(parents=True, exist_ok=True)
+    for loai in ("huy", "tam_dung"):
+        _co(name, loai).unlink(missing_ok=True)
     log_file(name).write_text("", encoding="utf-8")
     base = Path(__file__).resolve().parent.parent
     p = subprocess.Popen([sys.executable, "-m", "core.edit_job", *args], cwd=str(base), env=env,
@@ -83,9 +150,13 @@ def main(argv):
     JOB_DIR.mkdir(parents=True, exist_ok=True)
     fh = open(log_file(name), "a", encoding="utf-8")
 
-    def log(m):
+    def ghi(m):
         fh.write(time.strftime("%H:%M:%S ") + str(m) + "\n")
         fh.flush()
+
+    def log(m):
+        ghi(m)
+        kiem_tra_dung(name, ghi)  # mỗi bước ghi nhật ký là 1 điểm có thể Tạm dừng / Hủy
 
     try:
         from core.config import load_settings
@@ -146,19 +217,22 @@ def main(argv):
                 log(f"Chưa phân tích được dạng content: {e}")
         else:
             raise ValueError(f"Không biết việc {kind}")
-        log("XONG")
+        ghi("XONG")
         _tg(kind, name, "xong", "")
+    except DaHuy:
+        ghi("ĐÃ HỦY theo yêu cầu (sửa xong thì bấm chạy lại)")
     except Exception as e:
-        log(f"LỖI: {e}")
+        ghi(f"LỖI: {e}")
         fh.write(traceback.format_exc())
         fh.flush()
         _tg(kind, name, "su_co", str(e))
     finally:
         fh.close()
-        try:
-            pid_file(name).unlink()
-        except OSError:
-            pass
+        for p in (pid_file(name), _co(name, "huy"), _co(name, "tam_dung")):
+            try:
+                p.unlink()
+            except OSError:
+                pass
 
 
 if __name__ == "__main__":
