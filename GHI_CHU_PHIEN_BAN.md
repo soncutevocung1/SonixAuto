@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.10 (BẢN THỬ, chỉ nhánh thử riêng)
+- Hộp thư: nút «Đọc nội dung» mở đoạn chat trong Chrome ẩn của nick và CHỈ ĐỌC chữ (không gõ, không gửi). «Gợi ý trả lời» dựa vào cả cuộc trò chuyện để không hỏi lặp. Đoạn chat mã hóa đầu cuối đòi PIN thì báo rõ.
+
 ## 2.13.9 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook: bảng số liệu từng bài của Trang (lượt xem, tương tác, thích, bình luận, chia sẻ) và biểu đồ 28 ngày.
 - Tab «Hộp thư»: danh sách đoạn chat, nút «Gợi ý trả lời» (AI chỉ hỏi nhu cầu, không báo giá/liều/công dụng; bác sửa rồi tự gửi) và «Mở trò chuyện». Chưa tự gửi tin.

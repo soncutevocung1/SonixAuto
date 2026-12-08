@@ -531,12 +531,15 @@ def run_fb_task(args):
     """Việc phụ cho nick Facebook cá nhân (chạy ngoài bộ đăng, mở Chrome riêng của nick)."""
     from core import fb_nick
     settings = load_settings()
-    name = args.fb_login or args.fb_doc or args.fb_open
+    name = args.fb_login or args.fb_doc or args.fb_open or args.fb_thread
     if not fb_nick.find(settings, name):
         log(f"✖ Không có nick Facebook «{name}» trong tool")
         return
     try:
-        if args.fb_open:
+        if args.fb_thread:
+            r = fb_nick.read_thread(settings, name, args.fb_url or "")
+            log("Đã đọc cuộc trò chuyện" if r.get("ok") else "✖ " + r.get("loi", "không đọc được"))
+        elif args.fb_open:
             fb_nick.open_url(settings, name, args.fb_url or "https://www.facebook.com/")
             log(f"Đã mở Chrome nick «{name}»")
         elif args.fb_login:
@@ -562,6 +565,7 @@ def main():
     ap.add_argument("--fb-doc")        # đọc số liệu nick Facebook (chỉ đọc, không đăng)
     ap.add_argument("--fb-open")       # mở 1 địa chỉ Facebook trong Chrome của nick (kèm --fb-url)
     ap.add_argument("--fb-url")
+    ap.add_argument("--fb-thread")     # đọc nội dung 1 cuộc trò chuyện (kèm --fb-url), chỉ đọc
     ap.add_argument("--sync-showcase")
     ap.add_argument("--sync-sounds")
     ap.add_argument("--label-sounds")
@@ -569,7 +573,7 @@ def main():
     args = ap.parse_args()
     db.init_db()
     stats.init()
-    if args.fb_login or args.fb_doc or args.fb_open:
+    if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread:
         run_fb_task(args)
         return
     if args.login or args.sync_showcase or args.sync_sounds or args.label_sounds or args.inspect:

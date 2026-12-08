@@ -237,6 +237,49 @@ def open_url(settings, name, url):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
 
 
+def thread_file(name, url):
+    import re
+    tid = re.sub(r"\D", "", url.rstrip("/").split("/")[-1]) or "x"
+    return OUT_DIR / slug(name) / f"chat_{tid}.json"
+
+
+def read_thread(settings, name, url) -> dict:
+    """Mở 1 cuộc trò chuyện, chỉ ĐỌC chữ hiện trên màn hình (không gõ, không gửi). Lưu chat_<mã>.json."""
+    from playwright.sync_api import sync_playwright
+    from . import tiktok
+    if not (url.startswith("https://www.facebook.com/messages/")):
+        return {"ok": False, "loi": "Địa chỉ không phải cuộc trò chuyện Messenger."}
+    out = OUT_DIR / slug(name)
+    out.mkdir(parents=True, exist_ok=True)
+    res = {"ok": False, "url": url, "luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "text": "", "loi": ""}
+    with tiktok.ProfileLock(key(name)), sync_playwright() as p:
+        ctx = _launch(p, settings, name)
+        page = _page(ctx)
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            _human_pause(5, 9)
+            if _blocked(page):
+                res["loi"] = "Facebook đưa ra trang đăng nhập/xác minh, dừng để an toàn."
+            else:
+                text = page.evaluate("() => { const m = document.querySelector('[role=\"main\"]'); return (m || document.body).innerText || ''; }") or ""
+                low = text.lower()
+                if "mã pin" in low or "nhập mã pin" in low or "khôi phục" in low and "mã hóa đầu cuối" in low:
+                    res["loi"] = "Đoạn chat mã hóa đầu cuối đang đòi mã PIN. Bác mở Chrome nick, nhập PIN 1 lần rồi đọc lại."
+                res["text"] = text[-6000:]
+                res["ok"] = bool(text.strip()) and not res["loi"]
+                try:
+                    page.screenshot(path=str(thread_file(name, url).with_suffix(".png")))
+                except Exception:
+                    pass
+        except Exception as e:
+            res["loi"] = f"Mở trang lỗi: {str(e)[:100]}"
+        finally:
+            ctx.close()
+            _close_chrome(name)
+    thread_file(name, url).write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+    return res
+
+
 def mark_login(name, ok, uid=""):
     S = load_settings()
     n = find(S, name)

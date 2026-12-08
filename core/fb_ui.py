@@ -1,4 +1,5 @@
 """Tab Facebook: kết nối trang, nhiệm vụ tuần, đăng Reels (AI viết caption, duyệt, xếp giờ)."""
+import json
 import os
 import subprocess
 import sys
@@ -686,16 +687,32 @@ Tool **chưa tự gửi tin**. Sau khi bác thử thấy ổn, mình mới làm 
     model = S.get("ai_model", "")
     for i, c in enumerate(chats):
         with st.container(border=True):
-            a, b, d = st.columns([5, 1.6, 1.6], vertical_alignment="center")
+            a, r, b, d = st.columns([4.2, 1.6, 1.6, 1.6], vertical_alignment="center")
             a.markdown(f"**{c['name']}** · {c['when']}  \n{c['snippet']}")
+            th = {}
+            if c.get("url"):
+                try:
+                    th = json.loads(fb_nick.thread_file(nm, c["url"]).read_text(encoding="utf-8"))
+                except Exception:
+                    th = {}
+            if r.button("Đọc nội dung", key=f"fbi_rd_{i}", width="stretch", disabled=not c.get("url"),
+                        help="Mở đoạn chat trong Chrome ẩn của nick và chỉ đọc chữ (không gõ, không gửi). Mất khoảng 20 giây, đọc xong bấm tải lại trang."):
+                _spawn(["--fb-thread", nm, "--fb-url", c["url"]])
+                st.toast("Đang đọc cuộc trò chuyện, khoảng 20 giây rồi bấm F5.")
             if b.button("Gợi ý trả lời", key=f"fbi_ai_{i}", width="stretch"):
-                txt, note = fb_inbox_ai.goi_y(S, c["name"], c["snippet"], model)
+                ctxt = th.get("text") if th.get("ok") else c["snippet"]
+                txt, note = fb_inbox_ai.goi_y(S, c["name"], ctxt, model)
                 st.session_state[f"fbi_txt_{i}"] = txt
                 st.session_state[f"fbi_note_{i}"] = note
             if d.button("Mở trò chuyện", key=f"fbi_open_{i}", width="stretch", disabled=not c.get("url"),
                         help=None if c.get("url") else "Lần đọc trước chưa lấy được đường dẫn đoạn chat này"):
                 _spawn(["--fb-open", nm, "--fb-url", c["url"]])
                 st.toast("Đã mở cuộc trò chuyện trong Chrome của nick.")
+            if th.get("loi"):
+                st.caption("⚠ " + th["loi"])
+            elif th.get("ok"):
+                with st.expander(f"Nội dung đã đọc ({th.get('luc', '')})"):
+                    st.text(th.get("text", "")[-2500:])
             if f"fbi_txt_{i}" in st.session_state:
                 st.text_area("Câu trả lời (bác sửa rồi copy)", key=f"fbi_txt_{i}", height=90)
                 st.caption(st.session_state.get(f"fbi_note_{i}", ""))

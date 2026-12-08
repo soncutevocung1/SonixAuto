@@ -20,7 +20,8 @@ def goi_y(settings, ten_khach, doan_chat, model="") -> tuple:
     if not model or model == NO_AI:
         return random.choice(MAU), "Câu mẫu (chưa chọn AI)"
     from . import analyze
-    prompt = (f"Khách tên «{ten_khach}» vừa nhắn: «{doan_chat}». Viết 1 tin trả lời để hỏi nhu cầu khách.")
+    prompt = (f"Khách tên «{ten_khach}». Nội dung cuộc trò chuyện (mới nhất ở cuối, có thể lẫn chữ giao diện Facebook): «{doan_chat[-2500:]}». "
+              "Viết 1 tin trả lời để hỏi nhu cầu khách, không lặp lại câu đã hỏi.")
     content = [{"type": "text", "text": prompt}]
     try:
         if model.startswith("gemini"):

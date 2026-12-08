@@ -1,7 +1,7 @@
 {
- "version": "2.13.9",
- "built_at": "2026-12-08T02:26:11Z",
- "notes": "- Facebook: bảng số liệu từng bài của Trang (lượt xem, tương tác, thích, bình luận, chia sẻ) và biểu đồ 28 ngày.\n- Tab «Hộp thư»: danh sách đoạn chat, nút «Gợi ý trả lời» (AI chỉ hỏi nhu cầu, không báo giá/liều/công dụng; bác sửa rồi tự gửi) và «Mở trò chuyện». Chưa tự gửi tin.",
+ "version": "2.13.10",
+ "built_at": "2026-12-08T02:51:11Z",
+ "notes": "- Hộp thư: nút «Đọc nội dung» mở đoạn chat trong Chrome ẩn của nick và CHỈ ĐỌC chữ (không gõ, không gửi). «Gợi ý trả lời» dựa vào cả cuộc trò chuyện để không hỏi lặp. Đoạn chat mã hóa đầu cuối đòi PIN thì báo rõ.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "ee431ee02a4e25e072549df5a3aedcd0c9d424c77a4166c52b2c949a92964e68",
-   "size": 57746
+   "sha256": "2036b1647ae72f9fe3591acff57f81b730a4843d6e362cc2e698f6f678fbc25f",
+   "size": 58090
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,8 +65,8 @@
   },
   {
    "path": "VERSION",
-   "sha256": "139953d8b3c076bbec8ab5e7d93502275e84adab309d11eddbd5ec5e13598d73",
-   "size": 7
+   "sha256": "c1937e58942a5aa9e8e3a7689a12660548b24d214dac47b6fe7d9ab34f76f1b9",
+   "size": 8
   },
   {
    "path": "app.py",
@@ -215,13 +215,13 @@
   },
   {
    "path": "core/fb_inbox_ai.py",
-   "sha256": "43701b3533bb80f0a7fb89ff48dc2ae6faddaef965db1e88e49383889fa1caab",
-   "size": 2286
+   "sha256": "72993cc32aa81d255c9266fc9871bec98016f0b51b90a4d6886875472cc685cf",
+   "size": 2437
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "1d214e3e7010b025623bbcc02ea20e88cf5d105c6d7fe35b0a51f81b21824adc",
-   "size": 11011
+   "sha256": "e0e31d6502313d11a1768099a2c7b6c0c73de65adacd203223ff1120c9e27247",
+   "size": 13200
   },
   {
    "path": "core/fb_parse.py",
@@ -230,8 +230,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "909061a1807ea481c881c2ba2f6689a152f366ab155cb1b7e62bf0abb9b5675c",
-   "size": 42543
+   "sha256": "d7d975b1b2e90cab57f391d0a6dca5657110107e6826b817ec6cfc74548f4e02",
+   "size": 43571
   },
   {
    "path": "core/fbq.py",
@@ -410,8 +410,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "d6fc8f6c92aaf102b7c2ca66bc088df35a84e1ddcc29479c207268867441b6f0",
-   "size": 32236
+   "sha256": "dbde119cf07edaca1328cd0e7001c0e94149fb30b167892bc494c021d639acf6",
+   "size": 32608
   },
   {
    "path": "tao_manifest.py",
