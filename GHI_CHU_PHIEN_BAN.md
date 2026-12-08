@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.25
+- Edit Video, **viết kịch bản**: mỗi bản AI rút 1 từ giật trong ô **Tiêu đề mẫu** (xoay vòng, không lặp), dòng 1 tiêu đề và câu mở dùng **đúng nguyên văn** từ đó; app tự sửa khi AI viết sai (CHIA BUỒN thành CHIỀU BUỒN / CHƯA BUỒN) hoặc tự bịa từ giật khác. Dòng 2-3 và thân bài viết mới, bớt lặp câu cũ.
+
 ## 2.13.24 (BẢN THỬ, chỉ nhánh thử riêng)
 - Tab Đăng bài có thêm phần Đăng bài vào nhóm: chọn nhóm thủ công, lặp hằng ngày hoặc 1 lần, 1 ngày đăng mấy nhóm, nội dung giống nhau hoặc AI nhân bản khác nhau từ bài mẫu; lưu và nạp lại bài mẫu; chiến dịch tự đăng khi bộ đăng tự động bật.
 - Tab Quản lý nhóm làm lại: ô tổng quan, thanh tiến trình tham gia hôm nay, biểu đồ 7 ngày, đặt mục tiêu xin vào mỗi ngày, bảng nhóm có số bài đã đăng. Tích 1 nhóm để xem bài đã đăng và đọc lượt tương tác, bình luận; tích nhiều nhóm để rời hàng loạt (tối đa 10 nhóm/ngày).

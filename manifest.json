@@ -1,7 +1,7 @@
 {
- "version": "2.13.24",
- "built_at": "2026-12-08T08:01:12Z",
- "notes": "- Tab Đăng bài có thêm phần Đăng bài vào nhóm: chọn nhóm thủ công, lặp hằng ngày hoặc 1 lần, 1 ngày đăng mấy nhóm, nội dung giống nhau hoặc AI nhân bản khác nhau từ bài mẫu; lưu và nạp lại bài mẫu; chiến dịch tự đăng khi bộ đăng tự động bật.\n- Tab Quản lý nhóm làm lại: ô tổng quan, thanh tiến trình tham gia hôm nay, biểu đồ 7 ngày, đặt mục tiêu xin vào mỗi ngày, bảng nhóm có số bài đã đăng. Tích 1 nhóm để xem bài đã đăng và đọc lượt tương tác, bình luận; tích nhiều nhóm để rời hàng loạt (tối đa 10 nhóm/ngày).\n- Tab Marketplace: soạn tin phân bón (chỉ phân bón, chặn thuốc BVTV), AI viết mô tả, soạn sẵn trong Chrome hoặc đăng tự động, tối đa 3 tin/ngày.",
+ "version": "2.13.25",
+ "built_at": "2026-12-08T09:18:55Z",
+ "notes": "- Edit Video, **viết kịch bản**: mỗi bản AI rút 1 từ giật trong ô **Tiêu đề mẫu** (xoay vòng, không lặp), dòng 1 tiêu đề và câu mở dùng **đúng nguyên văn** từ đó; app tự sửa khi AI viết sai (CHIA BUỒN thành CHIỀU BUỒN / CHƯA BUỒN) hoặc tự bịa từ giật khác. Dòng 2-3 và thân bài viết mới, bớt lặp câu cũ.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "bb69c1fdb9ffece201bb9b7d32f9e2911610d494e38f3923af19b9989036699c",
-   "size": 64995
+   "sha256": "3642a6c09c690056c3eb3f7c13a2e460d7294823058f7ab48e609b96bf3810bd",
+   "size": 65396
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "239934ab61b16f2c8faa3e1a94a819913c8bedc42bf85ff4a878b07d1c3b7680",
+   "sha256": "8fe541f2d911fa29e90a5e9e7103eec9af884b68edbe1657602266ed9964f962",
    "size": 8
   },
   {
@@ -280,8 +280,8 @@
   },
   {
    "path": "core/kich_ban.py",
-   "sha256": "eebb8d645b4572c039ea3e68966fd3a450c532eb8a708d3b361d8a343dc57e26",
-   "size": 8513
+   "sha256": "8caedfdd554c199befa53e38a425059024b1c409b8f261f60e6f506fbce99a85",
+   "size": 12680
   },
   {
    "path": "core/lich.py",
