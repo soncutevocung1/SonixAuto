@@ -12,6 +12,8 @@ import re
 import time
 
 GS = ""
+SO_BUOC_CPU = 16
+SO_BUOC = None  # số bước tạo giọng; None = mặc định (32). CPU nên để ít hơn cho nhanh
 
 # ---------- đổi số thành chữ ----------
 CS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
@@ -123,10 +125,18 @@ def nap():
         from omnivoice import OmniVoice
         from omnivoice.models.omnivoice import VoiceClonePrompt
         from omnivoice.utils.lora import load_lora_adapter
-        _model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cuda:0", dtype=torch.float16)
+        if torch.cuda.is_available():          # máy có card NVIDIA (vd Sơn ở nhà)
+            _model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cuda:0", dtype=torch.float16)
+        else:                                  # card AMD / không card (vd Sơn đi làm): chạy CPU, chậm hơn
+            torch.set_num_threads(os.cpu_count() or 4)
+            _model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cpu", dtype=torch.float32)
         _model = load_lora_adapter(_model, os.path.join(GS, "lora"))
         _prompt = VoiceClonePrompt.load(os.path.join(GS, "giong_son.pt"))
     return _model, _prompt
+
+
+def _buoc():
+    return {"num_step": SO_BUOC} if SO_BUOC else {}
 
 
 def doc_cau(c, speed=1.0, log=print):
@@ -136,7 +146,7 @@ def doc_cau(c, speed=1.0, log=print):
     best = None
     for lan in range(3):
         torch.manual_seed(7 + lan * 101)
-        a = m.generate(text=c, language="vi", voice_clone_prompt=p, speed=speed)[0]
+        a = m.generate(text=c, language="vi", voice_clone_prompt=p, speed=speed, **_buoc())[0]
         toc = n / max(len(a) / 24000, 0.1) / speed          # âm tiết/giây (quy về tốc độ 1.0)
         if best is None or abs(toc - 4.3) < best[1]:
             best = (a, abs(toc - 4.3))
@@ -156,7 +166,7 @@ def doc_lo(cau, speed=1.0, log=print, lo=4):
         torch.manual_seed(7)
         try:
             auds = m.generate(text=nhom, language=["vi"] * len(nhom), voice_clone_prompt=[p] * len(nhom),
-                              speed=speed)
+                              speed=speed, **_buoc())
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()
             auds = [None] * len(nhom)
@@ -231,8 +241,11 @@ if __name__ == "__main__":
     ap.add_argument("--text-file", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--speed", type=float, default=1.05)
+    ap.add_argument("--so-buoc", type=int, default=0, help="0 = tự chọn: card NVIDIA 32 bước, CPU ít bước hơn")
     a = ap.parse_args()
     GS = a.giong
+    import torch
+    SO_BUOC = a.so_buoc or (None if torch.cuda.is_available() else SO_BUOC_CPU)
     t0 = time.time()
     with open(a.text_file, encoding="utf-8") as f:
         loi = f.read()
