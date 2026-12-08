@@ -20,13 +20,16 @@ LICH_SU = DATA_DIR / "fb_bai.json"
 KIEU = {"Chia sẻ kinh nghiệm": "kể kinh nghiệm thực tế, mẹo nhỏ nông dân dùng được ngay",
         "Hỏi đáp với bà con": "đặt 1 câu hỏi gần gũi để bà con vào bình luận chia sẻ",
         "Mẹo theo mùa vụ": "nhắc việc nên làm trong giai đoạn này của vụ (chăm cây, bón phân, phòng sâu bệnh)",
-        "Giới thiệu sản phẩm nhẹ nhàng": "nói về sản phẩm như người dùng chia sẻ, không ép mua, không hứa hiệu quả"}
+        "Giới thiệu sản phẩm nhẹ nhàng": "nói về sản phẩm như người dùng chia sẻ, không ép mua, không hứa hiệu quả",
+        "Giới thiệu sản phẩm chi tiết": "giới thiệu đầy đủ: tên sản phẩm, quy cách, giá (đúng như đề bài ghi), dùng cho loại cây nào, "
+                                         "cách dùng chung theo hướng dẫn trên nhãn, cách đặt hàng (nhắn em)"}
 
 SCHEMA = {"type": "object", "properties": {"bai": {"type": "string"}}, "required": ["bai"], "additionalProperties": False}
 SYSTEM = ("Bạn viết bài đăng Facebook cá nhân cho một người làm nông nghiệp ở Việt Nam, giọng miền Nam thân thiện, xưng «em/mình», "
-          "gọi người đọc là «bà con» hoặc «bác». Viết tự nhiên như người thật chia sẻ, 60-120 từ, xuống dòng cho dễ đọc, "
-          "tối đa 1-2 emoji, tối đa 2 hashtag. TUYỆT ĐỐI KHÔNG: hứa hiệu quả chắc chắn («100%», «cam kết», «khỏi bệnh»), "
-          "nói thuốc chữa bệnh, so sánh bôi nhọ, kêu gọi nhắn tin mua gấp, đưa số điện thoại, viết hoa toàn câu, nội dung giật gân. "
+          "gọi người đọc là «bà con» hoặc «bác». Viết tự nhiên như người thật chia sẻ, 60-120 từ (bài giới thiệu sản phẩm chi tiết thì 120-200 từ, chia đoạn rõ), xuống dòng cho dễ đọc, "
+          "tối đa 1-2 emoji, KHÔNG dùng hashtag. Viết ĐÚNG chính tả tiếng Việt có dấu, các từ cách nhau đúng 1 dấu cách, không dính chữ, không lặp từ. "
+          "TUYỆT ĐỐI KHÔNG: hứa hiệu quả chắc chắn («100%», «cam kết», «khỏi bệnh»), "
+          "nói thuốc chữa bệnh, so sánh bôi nhọ, kêu gọi nhắn tin mua gấp (riêng bài giới thiệu sản phẩm được mời bà con nhắn em để được tư vấn), đưa số điện thoại, viết hoa toàn câu, nội dung giật gân. "
           "Không bịa số liệu hay tên người.")
 
 MAU = ["Bà con ơi, mấy hôm nay trời thay đổi liên tục, vườn mình nhớ để ý nước tưới và độ ẩm gốc nha.\\n"
@@ -36,9 +39,12 @@ MAU = ["Bà con ơi, mấy hôm nay trời thay đổi liên tục, vườn mìn
 def fb_model(settings) -> str:
     """AI dùng cho Facebook: không phụ thuộc mức AI của phần video. Có Gemini key thì dùng Gemini miễn phí."""
     from .config import MODELS, NO_AI, ai_key
-    m = settings.get("fb_ai_model")
+    m = settings.get("fb_ai_chon")  # chỉ có khi bác tự chọn trong ô «AI viết bằng»
     if m in MODELS and ai_key(settings, m):
         return m
+    for k in ("gemini-3.8-flash", "gemini-3.5-flash-lite"):  # viết bài ưu tiên bản kỹ hơn, ít sai chính tả
+        if k in MODELS and ai_key(settings, k):
+            return k
     for k in MODELS:
         if ai_key(settings, k):
             return k
@@ -69,10 +75,36 @@ def viet_bai(settings, chu_de, kieu, model="", gop_y=""):
             txt = (r.get("bai") or "").strip()
         except Exception as e:
             return MAU[0].replace("\\n", "\n"), f"AI lỗi ({str(e)[:80]}), dùng bài mẫu"
+        txt = _sach(txt)
         bad = caption.check_policy(txt)
         if not bad:
+            txt = _soat(settings, txt, model)
             return txt, "AI viết nháp. Bác đọc và sửa lại cho giống giọng mình trước khi đăng."
     return MAU[0].replace("\\n", "\n"), "AI viết dính từ dễ vi phạm (" + ", ".join(bad) + "), đã thay bằng bài mẫu"
+
+
+def _sach(txt) -> str:
+    """Bỏ hashtag, gọn khoảng trắng."""
+    txt = re.sub(r"(?m)^[ \t]*(#\S+[ \t]*)+$", "", txt)
+    txt = re.sub(r"#\S+", "", txt)
+    txt = re.sub(r"[ \t]+", " ", txt)
+    txt = re.sub(r"[ \t]*\n[ \t]*", "\n", txt)
+    return re.sub(r"\n{3,}", "\n\n", txt).strip()
+
+
+def _soat(settings, txt, model) -> str:
+    """Lượt 2: nhờ AI soát chính tả, tách chữ dính, giữ nguyên nội dung. Lỗi thì dùng bản cũ."""
+    from . import analyze
+    content = [{"type": "text", "text": "Soát lại bài đăng Facebook sau: sửa lỗi chính tả tiếng Việt, tách các từ bị dính vào nhau, bỏ từ lặp, "
+                "bỏ hashtag. GIỮ NGUYÊN nội dung, ý, giá, tên sản phẩm, giọng văn. Chỉ trả về bài đã sửa.\n\n" + txt}]
+    try:
+        r = analyze._gemini(content, SCHEMA, settings, model, system="Bạn là biên tập viên tiếng Việt cẩn thận.")
+        out = _sach((r.get("bai") or "").strip())
+        if out and len(out) > len(txt) * 0.6 and not caption.check_policy(out):
+            return out
+    except Exception:
+        pass
+    return txt
 
 
 def lich_su() -> list:

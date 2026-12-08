@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.20 (BẢN THỬ, chỉ nhánh thử riêng)
+- AI viết bài Facebook: thêm kiểu «Giới thiệu sản phẩm chi tiết» (tên, quy cách, giá đúng như đề bài, cây dùng, cách dùng theo nhãn, cách đặt hàng), không còn hashtag, tự soát lại chính tả và chữ bị dính lượt 2, mặc định dùng Gemini 3.8 Flash (viết kỹ hơn).
+
 ## 2.13.19 (BẢN THỬ, chỉ nhánh thử riêng)
 - Sửa: AI viết bài Facebook không còn phụ thuộc ô «Không dùng AI» của phần video. Có Gemini API key là tự viết bằng AI (có ô chọn «AI viết bằng»), mỗi lần viết đổi cách mở bài nên không lặp 1 kiểu. Gợi ý trả lời tin nhắn cũng dùng AI này.
 

@@ -684,11 +684,11 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
     opts = [x for x in MODELS if ai_key(S, x)]
     cur = fb_post.fb_model(S)
     if opts:
-        mdl = m_.selectbox("AI viết bằng", opts, index=opts.index(cur) if cur in opts else 0, key=f"fbp_mdl_{k}",
-                           format_func=lambda x: MODELS[x].split(" · ")[0])
-        if mdl != S.get("fb_ai_model"):
-            S["fb_ai_model"] = mdl
+        def _chon(k=k):
+            S["fb_ai_chon"] = st.session_state[f"fbp_mdl_{k}"]
             save_settings(S)
+        mdl = m_.selectbox("AI viết bằng", opts, index=opts.index(cur) if cur in opts else 0, key=f"fbp_mdl_{k}",
+                           format_func=lambda x: MODELS[x].split(" · ")[0], on_change=_chon)
     else:
         mdl = cur
         m_.caption("Chưa có Gemini API key (⚙️ Cài đặt) nên dùng bài mẫu.")

@@ -1,7 +1,7 @@
 {
- "version": "2.13.19",
- "built_at": "2026-12-08T07:30:39Z",
- "notes": "- Sửa: AI viết bài Facebook không còn phụ thuộc ô «Không dùng AI» của phần video. Có Gemini API key là tự viết bằng AI (có ô chọn «AI viết bằng»), mỗi lần viết đổi cách mở bài nên không lặp 1 kiểu. Gợi ý trả lời tin nhắn cũng dùng AI này.",
+ "version": "2.13.20",
+ "built_at": "2026-12-08T07:34:06Z",
+ "notes": "- AI viết bài Facebook: thêm kiểu «Giới thiệu sản phẩm chi tiết» (tên, quy cách, giá đúng như đề bài, cây dùng, cách dùng theo nhãn, cách đặt hàng), không còn hashtag, tự soát lại chính tả và chữ bị dính lượt 2, mặc định dùng Gemini 3.8 Flash (viết kỹ hơn).",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "9e5f4b3c8384de92aaf343895ee750bab6180a4cc65cccc33062cd6111dc8931",
-   "size": 62261
+   "sha256": "448ef79c5933c11e73647a3688386bc56211ec5d728cad7b24257c12a07f3df4",
+   "size": 62643
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "394862c14141d1911090f8451df020da226d649993ee6246ca8a18c3fcc9a0de",
+   "sha256": "2f3de253fa0be266d7cb52c9063b6833340e2932f64d303dc506dddeb40f4fe4",
    "size": 8
   },
   {
@@ -235,13 +235,13 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "0355dfc8b275c4c4749e3b97dfea56e99a0db9a1f5aefcb0700f67c05e02f5da",
-   "size": 14523
+   "sha256": "acca941153d414f75735f06b7603f9aa591d35c27aedda87f28a0c0db294ecb9",
+   "size": 16632
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "8ac2acf0957aa716002e59f44663bff3343668ba1256740d99583487e938445f",
-   "size": 63820
+   "sha256": "64fd718c36d0b2697acb90439041adf9265a09e543604798826411667928d47f",
+   "size": 63849
   },
   {
    "path": "core/fbq.py",
