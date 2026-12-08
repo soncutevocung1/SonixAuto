@@ -63,7 +63,8 @@ MAC_DINH = {
         "thong_tin": "",
         "nhan": ["TOP ONE", "TOPONE", "BO TRI", "TRI ONE"],
         "ten_file": ["top one", "topone", "bọ trĩ", "bo tri", "botri", "tri one"],
-        "hinh": "Chai 200ml, chữ TOP ONE / BỌ TRĨ",
+        "hinh": "Chai trắng 200ml nắp xanh dương, nhãn trắng - xanh dương chữ BỌ TRĨ Top One (KHÔNG phải chai nắp "
+                "hồng nhãn vàng cam Vua Bọ Trĩ)",
     },
 }
 

@@ -326,7 +326,8 @@ def _item_from_text(text, settings) -> tuple:
     return (best, "lời giải thích của AI") if best else ("", "")
 
 
-def analyze(job_id, video_path, channel, settings, model, caption_only=False, known_item="") -> dict:
+def analyze(job_id, video_path, channel, settings, model, caption_only=False, known_item="", chac_item="") -> dict:
+    """chac_item: sản phẩm đã biết chắc (video tự dựng ở Edit Video, chế độ tự động) -> AI chỉ viết caption."""
     """Trả về dict để cập nhật vào job. caption_only: chỉ viết lại caption cho sản phẩm đã xác nhận."""
     work = WORK_DIR / str(job_id)
     work.mkdir(parents=True, exist_ok=True)
@@ -355,6 +356,10 @@ def analyze(job_id, video_path, channel, settings, model, caption_only=False, kn
             except Exception as e:
                 ocr = {"item": "", "conf": 0, "best": None, "why": f"máy đọc chữ lỗi: {str(e)[:80]}"}
     sure = (ocr or {}).get("item") if (ocr or {}).get("conf", 0) >= 90 else ""  # đọc rõ nhãn ở 2 khung trở lên
+    if chac_item:  # video tự dựng: biết chắc sản phẩm
+        ocr = {**(ocr or {}), "item": chac_item, "conf": 100, "why": "video tự dựng ở Edit Video",
+               "best": (ocr or {}).get("best")}
+        sure = chac_item
     if model and model != "khong_ai" and ai_key(settings, model):
         try:
             res = _ai(frames, Path(video_path).name, channel, settings, model,

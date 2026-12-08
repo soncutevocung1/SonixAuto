@@ -91,14 +91,16 @@ def analyze_fb_job(jid, video, page, model, settings, redo=False) -> str:
         return f"{Path(video).name}: {e}"
 
 
-def analyze_job(jid, video, channel, model, settings, caption_only=False, item_key="", platform="tiktok") -> str:
+def analyze_job(jid, video, channel, model, settings, caption_only=False, item_key="", platform="tiktok",
+                auto_item="") -> str:
     """Phân tích 1 video, ghi ngay kết quả vào hàng chờ. Trả về '' nếu ổn, hoặc nội dung lỗi."""
     if platform == "facebook":
         return analyze_fb_job(jid, video, channel, model, settings, redo=caption_only)
     try:
         if caption_only and _redo_cancelled(jid):
             return ""
-        r = ana.analyze(jid, video, channel, settings, model, caption_only=caption_only, known_item=item_key)
+        r = ana.analyze(jid, video, channel, settings, model, caption_only=caption_only, known_item=item_key,
+                        chac_item=auto_item)
         if caption_only and _redo_cancelled(jid):  # bác bấm dừng lúc AI đang viết -> giữ caption cũ
             return ""
         db.update_job(jid, status="draft", redo_caption=0, **r)
@@ -131,7 +133,7 @@ def plan_new(channel, ids, settings):
     if post_now(settings, channel):  # kênh đăng ngay khi xác nhận -> không xếp giờ
         return 0
     drafts = db.list_jobs(["draft"], "tiktok", channel)
-    jobs = [j for j in drafts if j["id"] in ids and not j.get("scheduled_at")]
+    jobs = [j for j in drafts if j["id"] in ids and not j.get("scheduled_at") and not j.get("tu_dong")]
     if not jobs:
         return 0
     others = {j["scheduled_at"] for j in drafts if j["id"] not in ids and j.get("scheduled_at")}
@@ -189,7 +191,7 @@ def _loop():
                 futs = {ex.submit(analyze_job, j["id"], j["video_path"], j["channel"],
                                   _model(j.get("ai_model") or default_model(settings), settings), settings,
                                   bool(j.get("redo_caption")), j.get("item_key") or "",
-                                  j.get("platform") or "tiktok"): j for j in batch}
+                                  j.get("platform") or "tiktok", j.get("auto_item") or ""): j for j in batch}
                 for fu in as_completed(futs):
                     _hold(me)  # còn sống -> giữ khoá
                     j = futs[fu]
@@ -198,6 +200,9 @@ def _loop():
                     _log(f"{'✖ ' + err if err else '✔ ' + Path(j['video_path']).name} ({j['channel']})")
             for (pf, ch), ids in touched.items():
                 (fbq.plan_new if pf == "facebook" else plan_new)(ch, ids, settings)
+                if pf == "tiktok":  # video làm tự động: đủ cả đợt thì chia shop, gắn giỏ, xếp lịch, xác nhận
+                    from . import tu_dong
+                    tu_dong.hoan_tat(settings, ch, log=_log)
         except Exception:
             _log("Lỗi luồng phân tích: " + traceback.format_exc()[-600:])
             time.sleep(5)

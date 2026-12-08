@@ -640,7 +640,7 @@ def _preview(S, sp, kb, luoi):
         st.rerun()
     cau = canh.chia_cau(kb["loi"], 1)
     c[2].caption(f"{len(clips)} cảnh · bấm **Đổi** dưới cảnh không ưng (đổi sang cảnh khác cùng loại).")
-    N = 6
+    N = 10  # ô nhỏ: 10 cảnh / hàng (anh Sơn thấy 6 ô / hàng to quá)
     for r0 in range(0, len(clips), N):
         cols = st.columns(N)
         for j, cl in enumerate(clips[r0:r0 + N]):
@@ -651,7 +651,7 @@ def _preview(S, sp, kb, luoi):
                     for q, (p, s, ln) in enumerate(cl["luoi"]):
                         a = _anh(p, s + ln / 2)
                         if a:
-                            sub[q % 2].image(a, width="stretch")
+                            sub[q % 2].image(a, width=60)
                     st.caption("Khung 4 ô")
                     if st.button("Đổi 4 người", key=f"ev_doi_{i}"):
                         kb["canh"] = canh.doi_luoi(sp, clips, i, seed=time.time())
@@ -661,7 +661,7 @@ def _preview(S, sp, kb, luoi):
                 p, s, ln = cl[0], cl[1], cl[2]
                 a = _anh(p, s + ln / 2)
                 if a:
-                    st.image(a, width="stretch")
+                    st.image(a, width=120)
                 loai = cl[4] if len(cl) > 4 else ""
                 ci = cl[5] if len(cl) > 5 else None
                 st.caption(f"{i + 1}. {TEN_LOAI.get(loai, loai)}" + (f" · câu {ci + 1}" if ci is not None else ""),
@@ -974,6 +974,93 @@ def _xoay_ui(S, ten_pc):
             st.rerun()
         _job_box(name, "Làm video Xoay + minh hoạ")
 
+def _tu_dong_ui(S):
+    """Nút làm tự động: chọn số video mỗi sản phẩm -> dựng, xuất, phân tích, chia giỏ 2 shop, xếp lịch, đăng."""
+    from . import channels as chs
+    from . import db, tu_dong
+    from .config import channel_plan, edit_co_ai
+    c = tu_dong.cai(S)
+    kenhs = [x["name"] for x in S.get("channels", []) if x.get("enabled", True)]
+    with st.expander("⚡ LÀM TỰ ĐỘNG: chọn số video mỗi sản phẩm, app tự dựng + gắn giỏ + lên lịch đăng",
+                     expanded=edit_job.dang_chay("tu_dong_x")):
+        k = st.columns([2, 1, 2])
+        kenh = k[0].selectbox("Kênh đăng", [""] + kenhs, index=([""] + kenhs).index(c["kenh"]) if c["kenh"] in kenhs
+                              else 0, format_func=lambda x: x or "Chọn kênh", key="td_kenh")
+        so_ngay = k[1].number_input("Video / ngày", 1, 60, int(c["so_ngay"]), key="td_ngay")
+        nhac = k[2].selectbox("Nhạc nền trong video", ["none", ""], index=0 if c["nhac"] == "none" else 1,
+                              format_func={"none": "Không nhạc (chỉ giọng đọc)", "": "Nhạc ngẫu nhiên (TÀI NGUYÊN)"}.get,
+                              key="td_nhac")
+        sps = list(kich_ban.SAN_PHAM)
+        cols = st.columns(len(sps))
+        so = {}
+        for i, sp in enumerate(sps):
+            so[sp] = int(cols[i].number_input(kich_ban.SAN_PHAM[sp]["ten"], 0, 30, int(c["sp"].get(sp, 0)),
+                                              key=f"td_sp_{sp}"))
+        moi = {"kenh": kenh, "so_ngay": int(so_ngay), "nhac": nhac, "sp": {k_: v for k_, v in so.items() if v}}
+        if moi != {k_: c.get(k_) for k_ in moi}:
+            S["tu_dong"] = moi
+            save_settings(S)
+        tong = sum(so.values())
+        if not kenh:
+            st.caption("Chọn kênh đăng trước.")
+            return
+        ds_shop = tu_dong.shops(S, kenh)
+        p = channel_plan(S, kenh)
+        st.markdown(
+            f"**{tong} video** · mỗi sản phẩm chia đôi giỏ **{' / '.join(tu_dong.ten_ngan(x) for x in ds_shop)}** · "
+            f"giữ âm thanh gốc, không gắn nhạc TikTok · đăng **{int(so_ngay)} video/ngày** từ {p.get('start')} tới "
+            f"{p.get('end')}, xen kẽ sản phẩm.")
+        from . import products as prod
+        thieu = []
+        for sp, n in so.items():
+            if not n:
+                continue
+            it = tu_dong.item_cua(S, sp)
+            if not it:
+                thieu.append(f"{kich_ban.SAN_PHAM[sp]['ten']}: chưa có trong danh mục sản phẩm gắn giỏ")
+                continue
+            tags, names = prod.shop_tags(kenh), prod.seller_names(kenh)
+            co = {prod.shop_of(kenh, x, tags, names) for x in prod.candidates(S, kenh, it)}
+            for sh in ds_shop:
+                if sh not in co:
+                    thieu.append(f"{kich_ban.SAN_PHAM[sp]['ten']}: kênh {kenh} chưa có sản phẩm của shop "
+                                 f"{tu_dong.ten_ngan(sh)} trong Trưng bày (sẽ gắn mã ghép sẵn)")
+        for t in thieu:
+            st.warning(t)
+        name = "tu_dong_x"
+        chay = edit_job.dang_chay(name) or edit_job.dang_chay("hang_loat_" + (st.session_state.get("ev_sp") or ""))
+        b = st.columns([1, 1])
+        if b[0].button(f"▶ Làm tự động {tong} video", type="primary", disabled=chay or not tong or not edit_co_ai(S),
+                       help="Dựng lần lượt từng sản phẩm (AI viết lời, lồng tiếng, chọn cảnh, xuất CapCut) rồi đưa "
+                            "vào hàng chờ đăng. Máy phải để yên (tool điều khiển CapCut) và app phải để mở."):
+            cfg = edit_job.JOB_DIR / f"{name}.json"
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            cfg.write_text(json.dumps({"kenh": kenh, "sp": moi["sp"], "nhac": nhac, "luoi": True},
+                                      ensure_ascii=False), encoding="utf-8")
+            edit_job.chay_ngam(name, "tu_dong", "x", str(cfg), env=_env(), flags=_flags())
+            st.rerun()
+        root = S.get("root_folder") or ""
+        san = []
+        if root:
+            dang = db.active_paths()
+            san = [v for v in chs.todo_videos(root, kenh) if str(v) not in dang]
+        if b[1].button(f"Đăng tự động {len(san)} video đang có trong CHƯA UP", disabled=not san,
+                       help="Video đã dựng sẵn: AI nhận sản phẩm + viết caption, rồi chia giỏ 2 shop, xếp lịch, "
+                            "xác nhận đăng như trên"):
+            tu_dong.dua_vao_hang(S, kenh, [(v, "") for v in san])
+            from . import worker
+            worker.start()
+            st.rerun()
+        if not edit_co_ai(S):
+            st.caption("Cần AI viết lời (chọn Claude ở mục 1 hoặc dán Gemini API key ở Cài đặt).")
+        tk = tu_dong.thong_ke(kenh)
+        if any(tk[x] for x in ("dang_phan_tich", "cho_dang", "da_hen")):
+            st.caption(f"Video tự động của {kenh}: {tk['dang_phan_tich']} đang phân tích · {tk['cho_dang']} chờ đăng · "
+                       f"{tk['da_hen']} đã hẹn giờ / đã đăng · theo shop: "
+                       + ", ".join(f"{tu_dong.ten_ngan(s)} {n}" for s, n in tk["shop"].items()))
+        _job_box(name, "Làm tự động")
+
+
 def render(S):
     st.subheader("Sonix Edit Video: kịch bản → lồng tiếng → dựng sẵn dự án CapCut")
     from . import phong_cach
@@ -988,6 +1075,7 @@ def render(S):
         _xoay_ui(S, ten_pc)
         return
     _loc(S)
+    _tu_dong_ui(S)
     sps = list(kich_ban.SAN_PHAM)
     _o_mau("ev_sp")
     sp = st.radio("Sản phẩm", sps, horizontal=True, key="ev_sp",

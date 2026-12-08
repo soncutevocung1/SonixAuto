@@ -274,8 +274,9 @@ def lam_video(sp_key: str, kb: dict, S: dict, ten: str = "", nhac: str = "", luo
 
 
 def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", luoi: bool = True, log=print,
-              kenh: str = "", khuon: str = "") -> list:
-    """Làm n video liền: mỗi video AI viết lời mới (khác các bản trước) -> lồng tiếng -> chọn cảnh -> dự án CapCut."""
+              kenh: str = "", khuon: str = "", files: list = None) -> list:
+    """Làm n video liền: mỗi video AI viết lời mới (khác các bản trước) -> lồng tiếng -> chọn cảnh -> dự án CapCut.
+    files: (không bắt buộc) danh sách nhận đường dẫn các video đã xuất vào kênh."""
     pc, mau_loi, them, ten_viet = nguon_viet(S)
     log(f"Viết theo {ten_viet}")
     da, out = [], []
@@ -305,5 +306,7 @@ def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", l
                 break
     log(f"Xong {len(out)}/{n} video")
     if kenh and out:
-        xuat([r["name"] for r in out], S, kenh, log)
+        ra = xuat([r["name"] for r in out], S, kenh, log)
+        if files is not None:
+            files.extend(ra)
     return out

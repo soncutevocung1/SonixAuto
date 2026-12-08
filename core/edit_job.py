@@ -129,7 +129,8 @@ def doc_log(name: str, n: int = 12) -> list:
 
 VIEC = {"quet_canh": "Quét cảnh", "lam_video": "Làm video", "hang_loat": "Làm video hàng loạt",
         "cai_khuon": "Cài khuôn CapCut", "hoc_mau": "Học mẫu", "loc_sp": "Lọc video theo sản phẩm",
-        "quet_kenh": "Quét kênh tham khảo", "xuat": "Xuất video vào kênh", "xoay": "Làm video Xoay + minh hoạ"}
+        "quet_kenh": "Quét kênh tham khảo", "xuat": "Xuất video vào kênh", "xoay": "Làm video Xoay + minh hoạ",
+        "tu_dong": "Làm tự động (dựng + đăng)"}
 
 
 def _tg(kind, name, loai, err):
@@ -184,6 +185,27 @@ def main(argv):
                 edit_video.hang_loat(cfg["sp"], int(cfg["n"]), S, y_tuong=cfg.get("y_tuong", ""),
                                      nhac=cfg.get("nhac", ""), luoi=cfg.get("luoi", True), log=log,
                                      kenh=cfg.get("kenh", ""), khuon=cfg.get("khuon", ""))
+        elif kind == "tu_dong":
+            from core import edit_video, tu_dong
+            cfg = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+            kenh, ds = cfg["kenh"], []
+            tong = sum(int(v) for v in cfg["sp"].values())
+            log(f"Làm tự động {tong} video cho kênh {kenh}: " + ", ".join(f"{k} {v}" for k, v in cfg["sp"].items()))
+            try:
+                for sp, n in cfg["sp"].items():
+                    if int(n) <= 0:
+                        continue
+                    log(f"##### {sp}: {n} video")
+                    ra = []
+                    try:
+                        edit_video.hang_loat(sp, int(n), S, y_tuong=cfg.get("y_tuong", ""), nhac=cfg.get("nhac", "none"),
+                                             luoi=cfg.get("luoi", True), log=log, kenh=kenh, files=ra)
+                    finally:  # lỗi / hủy giữa chừng: video đã xuất vẫn đưa đi đăng
+                        ds += [(f, tu_dong.item_cua(S, sp)) for f in ra]
+            finally:
+                if ds:
+                    tu_dong.dua_vao_hang(S, kenh, ds, log=ghi)
+            log(f"Đã dựng {len(ds)}/{tong} video. App đang mở sẽ phân tích, gắn giỏ chia đều 2 shop, xếp lịch, đăng.")
         elif kind == "xoay":
             from core import xoay
             cfg = json.loads(Path(argv[2]).read_text(encoding="utf-8"))

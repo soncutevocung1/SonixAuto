@@ -56,6 +56,9 @@ COLUMNS = {
     "time_by_user": "INTEGER DEFAULT 0",     # 1 = bác tự đặt giờ cho video này (tool không tự dời)
     "fb_story": "INTEGER DEFAULT 0",         # Facebook: 1 = đăng kèm vào Tin lúc tới giờ
     "fb_story_state": "TEXT DEFAULT ''",     # '' | done | skip | lỗi...
+    "tu_dong": "INTEGER DEFAULT 0",          # 1 = video làm tự động (Edit Video): tự gắn giỏ, xếp lịch, xác nhận
+    "auto_item": "TEXT DEFAULT ''",          # sản phẩm biết chắc của video tự động
+    "auto_shop": "TEXT DEFAULT ''",          # shop giỏ hàng đã chia cho video tự động (NDTC / KTNNTC)
     "created_at": "TEXT",
     "updated_at": "TEXT",
 }

@@ -410,6 +410,8 @@ def build_content(d: dict, clips: list, voice: str, music: str = "", title_parts
                 segs.append(s)
                 pos += dur
             tr["music"]["segments"] = segs
+    elif tr["music"]:  # chọn "Không nhạc": bỏ luôn nhạc có sẵn trong khuôn (trước đây vẫn còn bài của khuôn)
+        tr["music"]["segments"] = []
 
     if title_parts:
         set_title(d, title_parts)

@@ -35,6 +35,15 @@ TU_KHOA = {  # chữ trên nhãn sản phẩm (không dấu, in hoa)
     "tc01": ["TC01", "TC 01", "KICH RE", "ATONIK", "GIAM CANH", "PHAN BON", "HUONG DAN"],
 }
 LOAI = ["san_pham", "su_dung", "ket_qua", "khac"]
+# Video MINH HOẠ: video của sản phẩm cũ / hãng khác (vd thư mục "VUA BỌ TRĨ" trong nguồn Bọ trĩ Top One) chỉ để lấy cảnh
+# phun, vườn, côn trùng. Cảnh có chai / nhãn của sản phẩm đó thì bỏ (anh Sơn: né chai Vua Bọ Trĩ nhãn vàng cam).
+MINH_HOA = ["VUA BO TRI", "MINH HOA"]          # thư mục / tên file chứa các chữ này (không dấu) = video minh hoạ
+KHAC_HANG = {  # sản phẩm "na ná" không được lộ ra trong video của sản phẩm (chữ trên nhãn + màu nhãn)
+    "top_one": [{"ten": "Vua Bọ Trĩ (mẫu cũ)", "nhan": ["VUA BO TRI"], "mau": "cam",
+                 "hinh": "chai nhỏ nắp hồng, nhãn màu vàng cam, chữ VUA BỌ TRĨ"}],
+}
+NGUONG_CAM = 0.006   # mảng màu cam đặc (nhãn chai) chiếm >= 0,6% khung hình thì coi là lộ chai (thử trên 72 khung thật:
+                     # chai Vua Bọ Trĩ 1,3-22%, vườn / lá / Top One 0-0,3%)
 
 
 def _khong_dau(s: str) -> str:
@@ -65,6 +74,33 @@ def _ocr():
         from rapidocr_onnxruntime import RapidOCR
         _OCR = RapidOCR()
     return _OCR
+
+
+def la_minh_hoa(path) -> bool:
+    return any(k in _khong_dau(str(path)) for k in MINH_HOA)
+
+
+def mang_cam(img) -> float:
+    """Tỉ lệ diện tích mảng màu vàng cam ĐẶC lớn nhất (nhãn chai Vua Bọ Trĩ). Ống tưới cam dài mảnh, quả chín đỏ,
+    đất nâu không tính."""
+    import cv2
+    if img is None:
+        return 0.0
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    m = cv2.inRange(hsv, (6, 150, 150), (22, 255, 255))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, _, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    tong = float(img.shape[0] * img.shape[1])
+    tot = 0.0
+    for i in range(1, n):
+        x, y, w, h, a = st[i]
+        if a < 30:
+            continue
+        dac = a / float(w * h)                    # nhãn chai: khối đặc; ống tưới: dải mảnh
+        dai = max(w, h) / max(1, min(w, h))
+        if dac >= 0.35 and dai <= 4.5:
+            tot = max(tot, a / tong)
+    return round(tot, 4)
 
 
 def khung(path: str, t: float, w: int = 360):
@@ -101,6 +137,8 @@ def soi_khung(img, sp_key: str) -> dict:
     # chữ nhãn của sản phẩm KHÁC (video nguồn hay lẫn: thư mục Đạm cá có cảnh Nano Đồng...)
     kw_khac = {k: [x for x in v.get("nhan", []) if len(x) >= 5 and x not in kw]
                for k, v in SAN_PHAM.items() if k != sp_key}
+    for i, kh in enumerate(KHAC_HANG.get(sp_key, [])):
+        kw_khac[f"khac_hang_{i}"] = kh["nhan"]
     toan_bo = " ".join(_khong_dau(x[1]) for x in (res or []))
     sp_khac = [k for k, ws in kw_khac.items() if any(x in toan_bo for x in ws)]
     for box, txt, sc in (res or []):
@@ -187,7 +225,12 @@ def _index_path(sp_key):
 
 def doc_index(sp_key) -> dict:
     p = _index_path(sp_key)
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    idx = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    for k, v in idx.items():  # đánh dấu đoạn của video minh hoạ (theo đường dẫn) để lúc chọn cảnh bỏ cảnh lộ chai
+        if la_minh_hoa(k):
+            for d in v["doan"]:
+                d["minh_hoa"] = True
+    return idx
 
 
 def _luu(sp_key, idx):
@@ -227,6 +270,8 @@ def quet_video(path: str, sp_key: str) -> dict:
             continue
         r = soi_khung(img, sp_key)
         r.update(s=s, e=round(e, 2), y=do_day(r["sp"]), tinh=do_dong(path, s, e))
+        if KHAC_HANG.get(sp_key):  # sản phẩm có hàng na ná màu cam: đo màu nhãn
+            r["cam"] = mang_cam(img)
         doan.append(r)
     return {"mtime": os.stat("\\\\?\\" + os.path.abspath(str(path))).st_mtime, "dur": p["duration"],
             "w": p["width"], "h": p["height"],
@@ -252,7 +297,28 @@ def quet(sp_key: str, files: list, log=print) -> dict:
             log(f"[{i}/{len(files)}] lỗi {Path(f).name[:50]}: {e}")
             continue
         _luu(sp_key, idx)
+    bo_sung_mau(sp_key, idx, log)
     return idx
+
+
+def bo_sung_mau(sp_key: str, idx: dict = None, log=print) -> int:
+    """Đoạn quét bằng bản cũ chưa đo màu cam: đo bổ sung (chỉ video minh hoạ / sản phẩm có hàng na ná), không quét lại."""
+    if not KHAC_HANG.get(sp_key):
+        return 0
+    idx = idx if idx is not None else doc_index(sp_key)
+    can = [(k, d) for k, v in idx.items() if Path(k).exists() for d in v["doan"] if "cam" not in d]
+    if not can:
+        return 0
+    log(f"Đo màu nhãn (né chai {KHAC_HANG[sp_key][0]['ten']}) cho {len(can)} đoạn...")
+    for i, (k, d) in enumerate(can, 1):
+        d["cam"] = mang_cam(khung(k, (d["s"] + d["e"]) / 2))
+        if i % 100 == 0:
+            _luu(sp_key, idx)
+            log(f"   {i}/{len(can)}")
+    _luu(sp_key, idx)
+    bo = sum(1 for _, d in can if d["cam"] >= NGUONG_CAM)
+    log(f"   xong: {bo} đoạn lộ chai màu cam sẽ bị bỏ")
+    return bo
 
 
 # ---------- AI gắn loại cảnh ----------
@@ -321,8 +387,9 @@ def gan_nhan_ai(sp_key: str, settings: dict, model: str = "", log=print) -> dict
     tmp = CANH_DIR / "_tam.jpg"
     sp = kich_ban.SAN_PHAM[sp_key]
     huong_dan = AI_HUONG_DAN.format(ten=sp["ten"], hinh=sp.get("hinh", ""),
-                                    khac="; ".join(f"{v['ten']} ({v.get('hinh', '')})"
-                                                   for k_, v in kich_ban.SAN_PHAM.items() if k_ != sp_key))
+                                    khac="; ".join([f"{v['ten']} ({v.get('hinh', '')})"
+                                                    for k_, v in kich_ban.SAN_PHAM.items() if k_ != sp_key]
+                                                   + [f"{x['ten']} ({x['hinh']})" for x in KHAC_HANG.get(sp_key, [])]))
     N = 6  # 6 khung / lần, ảnh to hơn để AI đọc được phụ đề nhỏ
     for j in range(0, len(can), N):
         nhom = can[j:j + N]
@@ -403,7 +470,8 @@ def soat_su_dung(sp_key: str, settings: dict, model: str = "", log=print, lai: b
     if not can:
         return 0
     sp = kich_ban.SAN_PHAM[sp_key]
-    khac = "; ".join(f"{v['ten']} ({v.get('hinh', '')})" for k_, v in kich_ban.SAN_PHAM.items() if k_ != sp_key)
+    khac = "; ".join([f"{v['ten']} ({v.get('hinh', '')})" for k_, v in kich_ban.SAN_PHAM.items() if k_ != sp_key]
+                     + [f"{x['ten']} ({x['hinh']})" for x in KHAC_HANG.get(sp_key, [])])
     huong_dan = (f"Mỗi hàng là 1 cảnh (3 khung đầu - giữa - cuối) cắt từ video bán {sp['ten']} ({sp.get('hinh', '')}), "
                  f"số thứ tự ở góc trái. Sản phẩm khác cùng hãng hay lẫn vào: {khac}.\nVới MỖI cảnh cho biết: "
                  "dung_that = đang THẬT SỰ rót / đổ sản phẩm ra, pha vào bình / thùng / xô / cốc đong, phun thuốc "
@@ -475,7 +543,13 @@ def _sach(d: dict) -> bool:
         chu = bool(d["chu_chen"])
     return (not chu and d.get("tinh", 0) < 0.4 and d.get("vien_den", 0) < 0.3
             and not d.get("sp_khac") and not d.get("ai_sp_khac")
-            and d.get("loai") != "khac" and d.get("dep", 3) >= 2)
+            and d.get("loai") != "khac" and d.get("dep", 3) >= 2
+            and d.get("cam", 0) < NGUONG_CAM and not _lo_chai(d))
+
+
+def _lo_chai(d: dict) -> bool:
+    """Video minh hoạ: chỉ lấy cảnh phun / vườn / côn trùng. Cảnh sản phẩm, cảnh đọc được nhãn, chưa đo màu thì bỏ."""
+    return bool(d.get("minh_hoa")) and (d.get("loai") in (None, "san_pham") or bool(d.get("sp")) or "cam" not in d)
 
 
 def dung_duoc(d: dict) -> bool:
@@ -483,8 +557,8 @@ def dung_duoc(d: dict) -> bool:
 
 
 def co_nguoi(d: dict) -> bool:
-    """Đoạn có người (dùng cho khung chia 4 ô)."""
-    return _sach(d) and bool(d["nguoi"] or d.get("ai_nguoi"))
+    """Đoạn có người (dùng cho khung chia 4 ô). Video minh hoạ không dùng (người hay cầm chai sản phẩm cũ)."""
+    return _sach(d) and bool(d["nguoi"] or d.get("ai_nguoi")) and not d.get("minh_hoa")
 
 
 def loai_cau(cau: str) -> str:
