@@ -230,7 +230,7 @@ if __name__ == "__main__":
     ap.add_argument("--giong", required=True, help="thư mục giọng: có lora\\ và giong_son.pt")
     ap.add_argument("--text-file", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--speed", type=float, default=1.15)
+    ap.add_argument("--speed", type=float, default=1.05)
     a = ap.parse_args()
     GS = a.giong
     t0 = time.time()

@@ -13,7 +13,7 @@ from pathlib import Path
 from core.video_utils import _ffmpeg, probe
 
 THU_MUC_MAC_DINH = r"D:\OmniVoice"
-TOC_DO_MAC_DINH = 1.15  # nói tự nhiên, nhanh hơn kiểu đọc
+TOC_DO_MAC_DINH = 1.05  # bác Sơn chọn: 1.1 còn hơi nhanh
 SCRIPT = Path(__file__).with_name("giong_cua_toi_doc.py")
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
