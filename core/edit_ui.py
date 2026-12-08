@@ -80,6 +80,27 @@ def _job_show(name, title, chay):
         st.code("\n".join(lines) or "...", language=None)
 
 
+# ------------------------------- ô chọn to, có màu -------------------------------
+MAU_O = ["#2e7d32", "#ef6c00", "#1565c0", "#6a1b9a", "#00838f", "#c62828", "#6d4c41", "#ad1457"]
+
+
+def _o_mau(key):
+    """Biến st.radio (key) thành hàng ô to, mỗi lựa chọn 1 màu, bấm cả ô (thay vòng tròn nhỏ khó chọn)."""
+    k = f".st-key-{key} [role=radiogroup]"
+    css = [f"{k}{{gap:.5rem;flex-wrap:wrap}}",
+           f"{k} label{{margin:0;padding:.55rem 1.1rem;border-radius:10px;cursor:pointer;border:2px solid #999;"
+           "min-height:2.6rem;display:flex;align-items:center;transition:all .12s}",
+           f"{k} label>div>div:not([data-testid=stMarkdownContainer]){{display:none}}",
+           f"{k} label p{{font-size:1rem;font-weight:600;margin:0}}",
+           f"{k} label:hover{{filter:brightness(1.08);transform:translateY(-1px)}}"]
+    for i, c in enumerate(MAU_O):
+        n = f"{k}>div:nth-child({len(MAU_O)}n+{i + 1}) label"
+        css.append(f"{n}{{border-color:{c};background:{c}1f}}{n} p{{color:{c}}}")
+        css.append(f"{n}[data-selected=true]{{background:{c};box-shadow:0 2px 6px {c}66}}"
+                   f"{n}[data-selected=true] p{{color:#fff}}")
+    st.markdown("<style>" + "".join(css) + "</style>", unsafe_allow_html=True)
+
+
 # ------------------------------- các phần -------------------------------
 def _vbee_setup(S):
     app_id, token = vbee.keys(S)
@@ -170,6 +191,7 @@ def _voice_settings(S):
     ten = {"omnivoice": "Giọng của tôi (miễn phí)", "vbee": "Vbee (trả phí)", "eleven": "ElevenLabs (trả phí)",
            "mien_phi": "Miễn phí (Microsoft)"}
     cur_eng = S.get("edit_voice_engine", "vbee")
+    _o_mau("ev_engine")
     eng = st.radio("Giọng đọc", list(ten), horizontal=True, key="ev_engine",
                    index=list(ten).index(cur_eng) if cur_eng in ten else 1, format_func=ten.get,
                    on_change=_set, args=(S, "edit_voice_engine", "ev_engine"))
@@ -851,6 +873,7 @@ def _xoay_ui(S, ten_pc):
     with st.container(border=True):
         st.markdown(f"**1. Chọn sản phẩm** · video xoay chia theo thư mục trong `SOURCE THÔ\\{b['source']}`")
         nho = S.get("edit_xoay_sp") or ""
+        _o_mau("ev_x_sp")
         sp = st.radio("Sản phẩm muốn làm", sps, horizontal=True, key="ev_x_sp",
                       index=sps.index(nho) if nho in sps else 0,
                       format_func=lambda k: f"{kich_ban.SAN_PHAM[k]['ten']} ({len(chua_lam(k))}/{len(nhom.get(k, []))})")
@@ -933,6 +956,7 @@ def render(S):
         return
     _loc(S)
     sps = list(kich_ban.SAN_PHAM)
+    _o_mau("ev_sp")
     sp = st.radio("Sản phẩm", sps, horizontal=True, key="ev_sp",
                   format_func=lambda k: kich_ban.SAN_PHAM[k]["ten"])
     _thong_tin(S, sp)

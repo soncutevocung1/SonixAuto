@@ -2,7 +2,8 @@
 # File này KHÔNG chạy trong app: app gọi nó bằng Python của bộ OmniVoice (thư mục riêng, có torch + card đồ họa):
 #   <OmniVoice>\env\Scripts\python.exe -I -X utf8 giong_cua_toi_doc.py --giong <OmniVoice>\giong_son
 #       --text-file loi.txt --out giong.wav [--speed 1.0]
-# Đọc từng câu (theo lô 4 câu) để không bị nuốt câu như khi đọc cả đoạn dài; câu tốc độ bất thường thì đọc lại.
+# Đọc từng cụm ~30 âm tiết (theo lô 4 cụm) để không nuốt câu như khi đọc cả đoạn dài; bỏ tiếng lấy hơi,
+# rút khoảng nghỉ cho giống nói chuyện; cụm tốc độ bất thường thì đọc lại.
 # Dòng cuối in ra: KETQUA {"path":..., "duration":..., "cau":[{"text","start","end"}]}
 import argparse
 import json
@@ -85,7 +86,7 @@ def am_tiet(s):
     return len(re.findall(r"\w+", s))
 
 
-def tach_cau(loi, toi_da=28):
+def tach_cau(loi, toi_da=28, gop_toi_da=32):
     cau = [c.strip() for c in re.split(r"(?<=[.!?…])\s+|\n+", loi) if c.strip()]
     out = []
     for c in cau:
@@ -101,9 +102,9 @@ def tach_cau(loi, toi_da=28):
                 cur = (cur + " " + p).strip()
         if cur:
             out.append(cur)
-    gop = []          # câu quá ngắn (<5 chữ) gộp với câu sau cho tự nhiên
+    gop = []          # gộp câu liền nhau thành cụm ~30 âm tiết: nói liền mạch như nói chuyện, không đọc từng câu
     for c in out:
-        if gop and am_tiet(gop[-1]) < 5 and am_tiet(gop[-1] + " " + c) <= toi_da:
+        if gop and am_tiet(gop[-1] + " " + c) <= gop_toi_da:
             gop[-1] = gop[-1] + " " + c
         else:
             gop.append(c)
@@ -170,6 +171,34 @@ def doc_lo(cau, speed=1.0, log=print, lo=4):
     return kq
 
 
+def gon_lai(a, sr=24000, nghi_toi_da=0.12):
+    """Bỏ tiếng lấy hơi / khoảng lặng dài: đoạn nhỏ tiếng (dưới mức nói ~ -22 dB) dài hơn 0.2 giây thì
+    rút còn `nghi_toi_da` giây và vặn nhỏ (hơi thở còn nghe rất nhẹ). Đầu/cuối cụm cắt sát tiếng nói."""
+    import numpy as np
+    hop = int(sr * 0.01)
+    n = len(a) // hop
+    if n < 10:
+        return a
+    rms = np.sqrt(np.mean(a[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    rms = np.convolve(rms, np.ones(3) / 3, mode="same")
+    noi = rms > 0.08 * np.percentile(rms, 95)
+    idx = np.where(noi)[0]
+    if not len(idx):
+        return a
+    dau, cuoi = max(0, idx[0] - 3), min(n, idx[-1] + 5)      # cắt hơi thở đầu/cuối cụm
+    out, i = [], dau
+    while i < cuoi:
+        j = i
+        while j < cuoi and noi[j] == noi[i]:
+            j += 1
+        seg = a[i * hop: j * hop]
+        if not noi[i] and (j - i) * 0.01 > 0.2:
+            k = int(sr * nghi_toi_da / 2)
+            seg = np.concatenate([seg[:k] * np.linspace(1, 0.15, k), seg[-k:] * np.linspace(0.15, 1, k)])
+        out.append(seg)
+        i = j
+    return np.concatenate(out)
+
 def doc(loi, out, speed=1.0, log=print):
     import numpy as np
     import soundfile as sf
@@ -177,20 +206,16 @@ def doc(loi, out, speed=1.0, log=print):
     if not cau:
         raise ValueError("Lời đọc trống")
     sr = 24000
-    nghi = np.zeros(int(sr * 0.22), dtype=np.float32)
+    nghi = np.zeros(int(sr * 0.12), dtype=np.float32)
     phan, moc, t = [], [], 0.0
     giong = doc_lo(cau, speed, log)
     for i, c in enumerate(cau):
-        a = np.asarray(giong[i], dtype=np.float32)
-        nguong = 0.01 * max(1e-6, float(np.abs(a).max()))      # bỏ khoảng lặng thừa đầu/cuối câu
-        idx = np.where(np.abs(a) > nguong)[0]
-        if len(idx):
-            a = a[max(0, idx[0] - int(sr * 0.05)): idx[-1] + int(sr * 0.08)]
+        a = gon_lai(np.asarray(giong[i], dtype=np.float32), sr)
         phan.append(a)
         moc.append({"text": c, "start": round(t, 3), "end": round(t + len(a) / sr, 3)})
         t += len(a) / sr
         if i < len(cau) - 1:
-            g = nghi if not c.endswith(",") else nghi[: len(nghi) // 2]
+            g = nghi if not c.endswith(",") else nghi[: len(nghi) // 3]
             phan.append(g)
             t += len(g) / sr
     wav = np.concatenate(phan)
@@ -204,7 +229,7 @@ if __name__ == "__main__":
     ap.add_argument("--giong", required=True, help="thư mục giọng: có lora\\ và giong_son.pt")
     ap.add_argument("--text-file", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--speed", type=float, default=1.0)
+    ap.add_argument("--speed", type=float, default=1.15)
     a = ap.parse_args()
     GS = a.giong
     t0 = time.time()
