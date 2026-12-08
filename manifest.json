@@ -1,7 +1,7 @@
 {
- "version": "2.13.10",
- "built_at": "2026-12-08T02:51:11Z",
- "notes": "- Hộp thư: nút «Đọc nội dung» mở đoạn chat trong Chrome ẩn của nick và CHỈ ĐỌC chữ (không gõ, không gửi). «Gợi ý trả lời» dựa vào cả cuộc trò chuyện để không hỏi lặp. Đoạn chat mã hóa đầu cuối đòi PIN thì báo rõ.",
+ "version": "2.13.11",
+ "built_at": "2026-12-08T03:12:25Z",
+ "notes": "- Facebook tách 2 phần: «Facebook cá nhân» (mỗi nick là 1 tab mang tên nick, trong đó có Tổng quan + Hộp thư) và «Fanpage» (mỗi Trang là 1 tab mang tên Trang, số liệu từng bài + biểu đồ).\n- «Đọc nội dung» chạy ngầm (không hiện cửa sổ Chrome), đọc xong chữ hiện ngay trong app, không cần F5.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "2036b1647ae72f9fe3591acff57f81b730a4843d6e362cc2e698f6f678fbc25f",
-   "size": 58090
+   "sha256": "1968425a7f362a39071f1976816d26054d82126dc68faed2ab7c3af7fa9c91eb",
+   "size": 58504
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "c1937e58942a5aa9e8e3a7689a12660548b24d214dac47b6fe7d9ab34f76f1b9",
+   "sha256": "caecc8e427eb76eb149602c5107e2fe4c80a3eaa3df98507bca4d61ff262590f",
    "size": 8
   },
   {
@@ -220,8 +220,8 @@
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "e0e31d6502313d11a1768099a2c7b6c0c73de65adacd203223ff1120c9e27247",
-   "size": 13200
+   "sha256": "e5399535f00017dad2e367f53fb276578d8030d34f9e25b7a77bbc434c8bb9ea",
+   "size": 13213
   },
   {
    "path": "core/fb_parse.py",
@@ -230,8 +230,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "d7d975b1b2e90cab57f391d0a6dca5657110107e6826b817ec6cfc74548f4e02",
-   "size": 43571
+   "sha256": "a95669efbac2800860ca21bfe918af60b1eacefdcc8b40e3fb86b0e9cdfecd76",
+   "size": 44774
   },
   {
    "path": "core/fbq.py",

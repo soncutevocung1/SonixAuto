@@ -253,7 +253,7 @@ def read_thread(settings, name, url) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     res = {"ok": False, "url": url, "luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "text": "", "loi": ""}
     with tiktok.ProfileLock(key(name)), sync_playwright() as p:
-        ctx = _launch(p, settings, name)
+        ctx = _launch(p, settings, name, hidden=True)
         page = _page(ctx)
         try:
             page.goto(url, wait_until="domcontentloaded", timeout=45000)

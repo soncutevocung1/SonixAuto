@@ -1,5 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.11 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook tách 2 phần: «Facebook cá nhân» (mỗi nick là 1 tab mang tên nick, trong đó có Tổng quan + Hộp thư) và «Fanpage» (mỗi Trang là 1 tab mang tên Trang, số liệu từng bài + biểu đồ).
+- «Đọc nội dung» chạy ngầm (không hiện cửa sổ Chrome), đọc xong chữ hiện ngay trong app, không cần F5.
+
 ## 2.13.10 (BẢN THỬ, chỉ nhánh thử riêng)
 - Hộp thư: nút «Đọc nội dung» mở đoạn chat trong Chrome ẩn của nick và CHỈ ĐỌC chữ (không gõ, không gửi). «Gợi ý trả lời» dựa vào cả cuộc trò chuyện để không hỏi lặp. Đoạn chat mã hóa đầu cuối đòi PIN thì báo rõ.
 

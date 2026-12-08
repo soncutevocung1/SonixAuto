@@ -589,143 +589,181 @@ def _posts_and_chart(ov):
                 st.bar_chart(df, height=220)
 
 
-def _overview(ov):
-    """Hàng số liệu của 1 nick + danh sách thông báo / tin nhắn."""
-    pc, pf = ov.get("trang_ca_nhan", {}), ov.get("trang_fanpage", {})
-    m = st.columns(5)
+def _wait_file(path, since, secs=80):
+    """Chờ việc nền ghi xong file (mới hơn mốc `since`). True nếu có."""
+    import time
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            if path.stat().st_mtime > since:
+                return True
+        except Exception:
+            pass
+        time.sleep(1.5)
+    return False
+
+
+def _personal_stats(ov):
+    """Số liệu tài khoản cá nhân của 1 nick + thông báo / tin nhắn."""
+    pc = ov.get("trang_ca_nhan", {})
+    m = st.columns(4)
     m[0].metric("Thông báo chưa đọc", ov.get("thongbao_chua_doc", 0), help=f"trên {ov.get('thongbao_tong', 0)} thông báo đang hiện")
     m[1].metric("Tin nhắn chưa đọc", ov.get("tin_nhan_chua_doc", 0))
-    m[2].metric("Người theo dõi (cá nhân)", pc.get("followers", "–"))
+    m[2].metric("Người theo dõi", pc.get("followers", "–"))
     m[3].metric("Bạn bè", pc.get("friends", "–"))
-    m[4].metric("Người theo dõi Trang" + (f" «{pf['page']}»" if pf.get("page") else ""), pf.get("followers", "–"))
-    _posts_and_chart(ov)
-    a, b = st.columns(2)
-    with a.expander(f"Thông báo ({len(ov.get('thongbao', []))} mới nhất)"):
+    with st.expander(f"Thông báo ({len(ov.get('thongbao', []))} mới nhất)"):
         for n in ov.get("thongbao", []):
             st.markdown(("🔴 " if n["unread"] else "⚪ ") + f"{n['text']}  \n<small>{n['when']}</small>", unsafe_allow_html=True)
-    with b.expander(f"Tin nhắn ({len(ov.get('doan_chat', []))} đoạn chat gần nhất)"):
-        for c in ov.get("doan_chat", []):
-            st.markdown(f"**{c['name']}** · {c['when']}  \n{c['snippet']}")
 
 
-def _nicks(S):
+def _nick_head(S, n):
+    """Hàng đăng nhập / đọc thử / xóa của 1 nick."""
+    from . import fb_nick
+    nm = n["name"]
+    c = st.columns([3, 2.2, 1.5, 1.5, 1.2], vertical_alignment="center")
+    c[0].markdown(f"**{nm}**" + (f" · mã {n['uid']}" if n.get("uid") else ""))
+    c[1].markdown(f"✅ Đã đăng nhập ({n.get('login_at', '')})" if n.get("logged_in") else "⚪ Chưa đăng nhập")
+    if c[2].button("Đăng nhập" if not n.get("logged_in") else "Đăng nhập lại", key=f"fbn_login_{nm}", width="stretch"):
+        _spawn(["--fb-login", nm])
+        st.toast("Đã mở Chrome của nick. Bác đăng nhập trong cửa sổ đó rồi bấm nút vàng.")
+    if c[3].button("Đọc thử", key=f"fbn_doc_{nm}", width="stretch", disabled=not n.get("logged_in"),
+                   help="Chỉ đọc vài trang, không đăng gì" if n.get("logged_in") else "Đăng nhập nick trước"):
+        _spawn(["--fb-doc", nm])
+        st.toast("Đang đọc số liệu ở nền, khoảng 1-2 phút. Bác không cần làm gì.")
+    with c[4].popover("Xóa", width="stretch"):
+        st.caption(f"Xóa nick «{nm}» khỏi tool?")
+        dele = st.checkbox("Xóa luôn hồ sơ Chrome (mất đăng nhập)", key=f"fbn_dp_{nm}")
+        if st.button("Xóa nick", key=f"fbn_rm_{nm}", type="primary"):
+            fb_nick.remove(S, nm, delete_profile=dele)
+            st.rerun()
+    lr = fb_nick.last_read(nm)
+    if lr:
+        doc = lr.get("doc", {})
+        st.caption(f"Lần đọc gần nhất: {lr.get('luc', '')} · " + (
+            "bị Facebook chặn/xác minh, đã dừng" if "_dung" in doc else f"{len(doc)} trang đã đọc"))
+
+
+def _personal(S):
+    """Facebook cá nhân: mỗi nick là 1 tab mang tên nick."""
     from . import fb_nick
     if st.session_state.pop("_fbn_clear", False):
         st.session_state["fbn_new"] = ""  # xoá ô nhập sau khi thêm (phải làm trước khi ô được dựng)
-    st.markdown("## Nick Facebook cá nhân")
     ui.help_pop(NICK_HELP, "Hướng dẫn")
     items = fb_nick.nicks(S)
-    if not items:
-        st.info("Chưa có nick nào. Gõ tên nick ở ô bên dưới rồi bấm **Thêm nick**.")
-    for n in items:
-        nm = n["name"]
-        with st.container(border=True):
-            c = st.columns([3, 2.2, 1.5, 1.5, 1.2], vertical_alignment="center")
-            c[0].markdown(f"**{nm}**" + (f" · mã {n['uid']}" if n.get("uid") else ""))
-            if n.get("logged_in"):
-                c[1].markdown(f"✅ Đã đăng nhập ({n.get('login_at', '')})")
+    with st.expander("➕ Thêm nick Facebook", expanded=not items):
+        a, b = st.columns([4, 1.3], vertical_alignment="bottom")
+        new = a.text_input("Tên nick mới (tự đặt)", key="fbn_new", placeholder="ví dụ: Nick phụ")
+        if b.button("Thêm nick", key="fbn_add", type="primary", width="stretch"):
+            err = fb_nick.add(S, new)
+            if err:
+                st.warning(err)
             else:
-                c[1].markdown("⚪ Chưa đăng nhập")
-            if c[2].button("Đăng nhập" if not n.get("logged_in") else "Đăng nhập lại", key=f"fbn_login_{nm}", width="stretch"):
-                _spawn(["--fb-login", nm])
-                st.toast("Đã mở Chrome của nick. Bác đăng nhập trong cửa sổ đó rồi bấm nút vàng.")
-            if c[3].button("Đọc thử", key=f"fbn_doc_{nm}", width="stretch", disabled=not n.get("logged_in"),
-                           help="Chỉ đọc vài trang, không đăng gì" if n.get("logged_in") else "Đăng nhập nick trước"):
-                _spawn(["--fb-doc", nm])
-                st.toast("Đang đọc số liệu ở nền, khoảng 1-2 phút. Bác không cần làm gì.")
-            with c[4].popover("Xóa", width="stretch"):
-                st.caption(f"Xóa nick «{nm}» khỏi tool?")
-                dele = st.checkbox("Xóa luôn hồ sơ Chrome (mất đăng nhập)", key=f"fbn_dp_{nm}")
-                if st.button("Xóa nick", key=f"fbn_rm_{nm}", type="primary"):
-                    fb_nick.remove(S, nm, delete_profile=dele)
-                    st.rerun()
-            ov = fb_nick.overview(nm)
-            if ov:
-                _overview(ov)
-            lr = fb_nick.last_read(nm)
-            if lr:
-                doc = lr.get("doc", {})
-                st.caption(f"Lần đọc gần nhất: {lr.get('luc', '')} · " + (
-                    "bị Facebook chặn/xác minh, đã dừng" if "_dung" in doc else f"{len(doc)} trang đã đọc"))
-    a, b = st.columns([4, 1.3], vertical_alignment="bottom")
-    new = a.text_input("Tên nick mới (tự đặt)", key="fbn_new", placeholder="ví dụ: Nick phụ")
-    if b.button("Thêm nick", key="fbn_add", type="primary", width="stretch"):
-        err = fb_nick.add(S, new)
-        if err:
-            st.warning(err)
-        else:
-            st.session_state["_fbn_clear"] = True
-            st.rerun()
+                st.session_state["_fbn_clear"] = True
+                st.rerun()
+    if not items:
+        st.info("Chưa có nick nào. Gõ tên nick ở ô trên rồi bấm **Thêm nick**.")
+        return
+    tabs = st.tabs([n["name"] for n in items], key="tab_fb_nick", on_change="rerun")
+    for t, n in zip(tabs, items):
+        with t:
+            _nick_head(S, n)
+            ov = fb_nick.overview(n["name"])
+            sub = st.tabs(["Tổng quan", "Hộp thư"], key=f"tab_fb_sub_{n['name']}", on_change="rerun")
+            with sub[0]:
+                if ov:
+                    _personal_stats(ov)
+                else:
+                    st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+            with sub[1]:
+                _inbox(S, n["name"], ov)
     tail = _last_log()
     if tail:
         with st.expander("Nhật ký việc nền gần nhất"):
             st.code(tail, language=None)
 
 
-def _inbox(S):
-    """Hộp thư: xem tin nhắn từ lần đọc gần nhất, AI gợi ý câu hỏi nhu cầu, bác sửa rồi tự gửi trong Chrome của nick."""
+def _fanpages(S):
+    """Fanpage: mỗi Trang là 1 tab mang tên Trang. Số liệu đọc từ Meta Business Suite qua các nick đã đăng nhập."""
+    from . import fb_nick
+    found = []  # (tên Trang, nick đọc được, số liệu)
+    for n in fb_nick.nicks(S):
+        ov = fb_nick.overview(n["name"])
+        pf = ov.get("trang_fanpage", {})
+        if pf.get("page"):
+            found.append((pf["page"], n["name"], ov))
+    if found:
+        tabs = st.tabs([f[0] for f in found], key="tab_fb_page", on_change="rerun")
+        for t, (pg, nick, ov) in zip(tabs, found):
+            with t:
+                pf = ov.get("trang_fanpage", {})
+                st.caption(f"Số liệu đọc qua nick «{nick}» (Meta Business Suite). Cập nhật bằng nút **Đọc thử** ở tab Facebook cá nhân.")
+                m = st.columns(3)
+                m[0].metric("Người theo dõi Trang", pf.get("followers", "–"))
+                m[1].metric("Số bài (90 ngày)", len(ov.get("bai_viet", [])))
+                ts = ov.get("thong_ke", {})
+                m[2].metric("Lượt xem (28 ngày)", sum(ts.get("Lượt xem", {}).get("so", [])) if ts.get("Lượt xem") else "–")
+                _posts_and_chart(ov)
+    else:
+        st.info("Chưa thấy Fanpage nào. Đăng nhập 1 nick Facebook có quản lý Trang (tab Facebook cá nhân), bấm **Đọc thử** là Trang hiện ở đây.")
+    with st.expander("Đăng bài Fanpage bằng mã kết nối (cách cũ)"):
+        _render_pages(S)
+
+
+def _inbox(S, nm, ov):
+    """Hộp thư của 1 nick: đọc nội dung ngay trong app, AI gợi ý câu hỏi nhu cầu, bác sửa rồi tự gửi."""
     from . import fb_inbox_ai, fb_nick
-    st.markdown("## Hộp thư")
-    ui.help_pop("""Danh sách đoạn chat lấy từ lần bấm **Đọc thử** gần nhất ở tab Nick Facebook.
-
-- **Gợi ý trả lời**: AI viết 1 câu chào và hỏi nhu cầu khách (không báo giá, không nói công dụng). Bác sửa lại trong ô.
-- **Mở trò chuyện**: mở đúng cuộc trò chuyện trong Chrome của nick. Bác dán câu trả lời vào và tự bấm Gửi.
-
-Tool **chưa tự gửi tin**. Sau khi bác thử thấy ổn, mình mới làm nút gửi tự động (có giới hạn số tin mỗi ngày).""", "Hướng dẫn")
-    items = fb_nick.nicks(S)
-    if not items:
-        st.info("Chưa có nick nào. Thêm nick ở tab Nick Facebook trước.")
-        return
-    names = [n["name"] for n in items]
-    nm = st.selectbox("Nick", names, key="fbi_nick") if len(names) > 1 else names[0]
-    ov = fb_nick.overview(nm)
-    chats = ov.get("doan_chat", [])
+    chats = ov.get("doan_chat", []) if ov else []
     if not chats:
-        st.info("Chưa có dữ liệu tin nhắn. Vào tab Nick Facebook bấm **Đọc thử** trước.")
+        st.info("Chưa có dữ liệu tin nhắn. Bấm **Đọc thử** ở trên trước.")
         return
-    st.caption(f"{ov.get('tin_nhan_chua_doc', 0)} tin nhắn chưa đọc · {len(chats)} đoạn chat gần nhất")
+    st.caption(f"{ov.get('tin_nhan_chua_doc', 0)} tin nhắn chưa đọc · {len(chats)} đoạn chat gần nhất. "
+               "**Đọc nội dung** chạy ngầm (không hiện cửa sổ), chữ hiện ngay trong app. Tool chưa tự gửi tin.")
     model = S.get("ai_model", "")
+    import time
     for i, c in enumerate(chats):
+        k = f"{fb_nick.key(nm)}_{i}"
         with st.container(border=True):
             a, r, b, d = st.columns([4.2, 1.6, 1.6, 1.6], vertical_alignment="center")
             a.markdown(f"**{c['name']}** · {c['when']}  \n{c['snippet']}")
             th = {}
-            if c.get("url"):
+            tf = fb_nick.thread_file(nm, c["url"]) if c.get("url") else None
+            if tf:
                 try:
-                    th = json.loads(fb_nick.thread_file(nm, c["url"]).read_text(encoding="utf-8"))
+                    th = json.loads(tf.read_text(encoding="utf-8"))
                 except Exception:
                     th = {}
-            if r.button("Đọc nội dung", key=f"fbi_rd_{i}", width="stretch", disabled=not c.get("url"),
-                        help="Mở đoạn chat trong Chrome ẩn của nick và chỉ đọc chữ (không gõ, không gửi). Mất khoảng 20 giây, đọc xong bấm tải lại trang."):
+            if r.button("Đọc nội dung", key=f"fbi_rd_{k}", width="stretch", disabled=not c.get("url"),
+                        help="Đọc ngầm, chỉ đọc chữ, không gõ không gửi. Khoảng 20-40 giây."):
+                t0 = time.time()
                 _spawn(["--fb-thread", nm, "--fb-url", c["url"]])
-                st.toast("Đang đọc cuộc trò chuyện, khoảng 20 giây rồi bấm F5.")
-            if b.button("Gợi ý trả lời", key=f"fbi_ai_{i}", width="stretch"):
+                with st.spinner("Đang đọc cuộc trò chuyện (ngầm)..."):
+                    _wait_file(tf, t0)
+                st.rerun()
+            if b.button("Gợi ý trả lời", key=f"fbi_ai_{k}", width="stretch"):
                 ctxt = th.get("text") if th.get("ok") else c["snippet"]
                 txt, note = fb_inbox_ai.goi_y(S, c["name"], ctxt, model)
-                st.session_state[f"fbi_txt_{i}"] = txt
-                st.session_state[f"fbi_note_{i}"] = note
-            if d.button("Mở trò chuyện", key=f"fbi_open_{i}", width="stretch", disabled=not c.get("url"),
+                st.session_state[f"fbi_txt_{k}"] = txt
+                st.session_state[f"fbi_note_{k}"] = note
+            if d.button("Mở trò chuyện", key=f"fbi_open_{k}", width="stretch", disabled=not c.get("url"),
                         help=None if c.get("url") else "Lần đọc trước chưa lấy được đường dẫn đoạn chat này"):
                 _spawn(["--fb-open", nm, "--fb-url", c["url"]])
                 st.toast("Đã mở cuộc trò chuyện trong Chrome của nick.")
             if th.get("loi"):
                 st.caption("⚠ " + th["loi"])
             elif th.get("ok"):
-                with st.expander(f"Nội dung đã đọc ({th.get('luc', '')})"):
+                with st.expander(f"Nội dung đã đọc ({th.get('luc', '')})", expanded=True):
                     st.text(th.get("text", "")[-2500:])
-            if f"fbi_txt_{i}" in st.session_state:
-                st.text_area("Câu trả lời (bác sửa rồi copy)", key=f"fbi_txt_{i}", height=90)
-                st.caption(st.session_state.get(f"fbi_note_{i}", ""))
+            if f"fbi_txt_{k}" in st.session_state:
+                st.text_area("Câu trả lời (bác sửa rồi copy)", key=f"fbi_txt_{k}", height=90)
+                st.caption(st.session_state.get(f"fbi_note_{k}", ""))
 
 
 def render(S):
-    t = st.tabs(["Nick Facebook", "Hộp thư", "Trang & bài đăng"], key="tab_fb_main", on_change="rerun")
+    t = st.tabs(["Facebook cá nhân", "Fanpage"], key="tab_fb_main", on_change="rerun")
     with t[0]:
-        _nicks(S)
+        _personal(S)
     with t[1]:
-        _inbox(S)
-    with t[2]:
-        _render_pages(S)
+        _fanpages(S)
 
 
 def _render_pages(S):
