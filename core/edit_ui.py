@@ -76,28 +76,61 @@ def _job_show(name, title, chay):
     if not lines and not chay:
         return
     with st.container(border=True):
-        st.caption(f"{title}: {'đang chạy...' if chay else 'đã dừng'}")
+        dung = chay and edit_job.dang_tam_dung(name)
+        huy = chay and edit_job.dang_huy(name)
+        tt = "đang hủy..." if huy else "TẠM DỪNG" if dung else "đang chạy..." if chay else "đã dừng"
+        st.caption(f"{title}: {tt}")
+        if chay:
+            _nut_dieu_khien(name, dung, huy)
         st.code("\n".join(lines) or "...", language=None)
 
 
+def _nut_dieu_khien(name, dung, huy):
+    """Tạm dừng / Chạy tiếp / Hủy cho việc chạy ngầm: lỗi giữa chừng thì dừng lại sửa rồi làm lại."""
+    c = st.columns([1, 1, 1, 3])
+    if dung:
+        if c[0].button("▶ Chạy tiếp", key=f"jb_tiep_{name}", type="primary", use_container_width=True):
+            edit_job.chay_tiep(name)
+            st.rerun()
+    elif c[0].button("⏸ Tạm dừng", key=f"jb_dung_{name}", disabled=huy, use_container_width=True,
+                     help="Dừng ở bước kế tiếp, giữ nguyên tiến độ; bấm Chạy tiếp để làm tiếp"):
+        edit_job.tam_dung(name)
+        st.rerun()
+    if not huy:
+        if c[1].button("⏹ Hủy", key=f"jb_huy_{name}", use_container_width=True,
+                       help="Dừng hẳn việc này ở bước kế tiếp (video đã làm xong vẫn giữ)"):
+            edit_job.huy(name)
+            st.rerun()
+    else:
+        if c[1].button("⛔ Buộc dừng", key=f"jb_buoc_{name}", use_container_width=True,
+                       help="Việc đang kẹt (vd CapCut treo) không tự dừng được: tắt hẳn ngay"):
+            edit_job.buoc_dung(name)
+            st.rerun()
+        c[2].caption("Đang chờ bước hiện tại xong để dừng...")
+
+
 # ------------------------------- ô chọn to, có màu -------------------------------
-MAU_O = ["#2e7d32", "#ef6c00", "#1565c0", "#6a1b9a", "#00838f", "#c62828", "#6d4c41", "#ad1457"]
+MAU_O = [("#10b981", "#06b6d4"), ("#f97316", "#facc15"), ("#1877f2", "#06b6d4"), ("#7c3aed", "#6366f1"),
+         ("#ec4899", "#f97316"), ("#ef4444", "#f97316"), ("#0d9488", "#84cc16"), ("#475569", "#64748b")]
 
 
 def _o_mau(key):
-    """Biến st.radio (key) thành hàng ô to, mỗi lựa chọn 1 màu, bấm cả ô (thay vòng tròn nhỏ khó chọn)."""
+    """Biến st.radio (key) thành hàng ô to kiểu trang chủ (màu chuyển, bo góc, chữ đậm), mỗi lựa chọn 1 màu,
+    bấm cả ô (thay vòng tròn nhỏ khó chọn)."""
     k = f".st-key-{key} [role=radiogroup]"
-    css = [f"{k}{{gap:.5rem;flex-wrap:wrap}}",
-           f"{k} label{{margin:0;padding:.55rem 1.1rem;border-radius:10px;cursor:pointer;border:2px solid #999;"
-           "min-height:2.6rem;display:flex;align-items:center;transition:all .12s}",
+    css = [f"{k}{{gap:10px;flex-wrap:wrap}}",
+           f"{k} label{{margin:0;padding:10px 18px;border-radius:16px;cursor:pointer;min-height:46px;display:flex;"
+           "align-items:center;transition:transform .18s ease,box-shadow .18s ease;position:relative;overflow:hidden}",
            f"{k} label>div>div:not([data-testid=stMarkdownContainer]){{display:none}}",
-           f"{k} label p{{font-size:1rem;font-weight:600;margin:0}}",
-           f"{k} label:hover{{filter:brightness(1.08);transform:translateY(-1px)}}"]
-    for i, c in enumerate(MAU_O):
+           f"{k} label p{{font:800 15px/1.2 Montserrat,sans-serif;margin:0}}",
+           f"{k} label:hover{{transform:translateY(-3px) scale(1.02)}}"]
+    for i, (a, b) in enumerate(MAU_O):
         n = f"{k}>div:nth-child({len(MAU_O)}n+{i + 1}) label"
-        css.append(f"{n}{{border-color:{c};background:{c}1f}}{n} p{{color:{c}}}")
-        css.append(f"{n}[data-selected=true]{{background:{c};box-shadow:0 2px 6px {c}66}}"
-                   f"{n}[data-selected=true] p{{color:#fff}}")
+        css.append(f"{n}{{background:linear-gradient(145deg,{a}1c,{b}1c);border:2px solid {a}66}}{n} p{{color:{a}}}")
+        css.append(f"{n}[data-selected=true]{{background:linear-gradient(145deg,{a},{b});border-color:transparent;"
+                   f"box-shadow:0 12px 24px -10px {a}}}{n}[data-selected=true] p{{color:#fff}}"
+                   f"{n}[data-selected=true]::after{{content:'';position:absolute;right:-18px;bottom:-26px;width:70px;"
+                   "height:70px;border-radius:50%;background:rgba(255,255,255,.18)}")
     st.markdown("<style>" + "".join(css) + "</style>", unsafe_allow_html=True)
 
 
@@ -167,7 +200,7 @@ def _omnivoice(S):
     c = st.columns(2)
     c[0].text_input("Thư mục OmniVoice", S.get("omnivoice_dir") or omnivoice.THU_MUC_MAC_DINH, key="ev_omni_dir",
                     on_change=_set, args=(S, "omnivoice_dir", "ev_omni_dir"))
-    c[1].number_input("Tốc độ", 0.7, 1.5, float(S.get("omni_speed") or 1.0), 0.05,
+    c[1].number_input("Tốc độ", 0.7, 1.5, float(S.get("omni_speed") or omnivoice.TOC_DO_MAC_DINH), 0.05,
                       key="ev_omni_speed", on_change=_set, args=(S, "omni_speed", "ev_omni_speed"))
     ly_do = omnivoice.kiem_tra(S)
     if ly_do:
