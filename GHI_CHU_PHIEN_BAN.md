@@ -1,6 +1,12 @@
 # Ghi chú phiên bản Sonix Auto
 
 
+## 2.12.17 · Giọng của tôi (lồng tiếng bằng giọng chủ kênh, miễn phí)
+- Thêm lựa chọn **Giọng của tôi (miễn phí)** ở mục Giọng đọc: đọc lời bằng giọng bác đã huấn luyện (OmniVoice), chạy trên card đồ họa của máy, **không tốn điểm Vbee**. Cần bộ OmniVoice cài sẵn (mặc định `D:\OmniVoice`); máy nào chưa có thì app báo và tự dùng Vbee / giọng miễn phí.
+- Đọc từng câu để không nuốt chữ khi lời dài; tự đổi số sang chữ cho đọc đúng (125.000đ → một trăm hai mươi lăm nghìn đồng, 500g → năm trăm gam, 12,5% → mười hai phẩy năm phần trăm).
+- Giọng của tôi lỗi giữa chừng thì **tự chuyển sang Vbee** (nếu có mã), không thì giọng miễn phí Microsoft, video vẫn ra.
+- Có nút **Nghe thử giọng của tôi** và chỉnh tốc độ đọc.
+
 ## 2.12.16
 - Tự xuất CapCut **không còn bỏ sót video**: xuất xong chờ CapCut tắt hẳn (có lúc chạy ngầm cả phút) rồi mới mở video sau, thử 3 lần, video lỗi được xuất lại 1 lượt ở cuối. Còn sót thì báo rõ tên dự án.
 - Máy bận (đang quét cảnh...) mà hộp Xuất hiện chữ chậm: tool đọc lại ô Tên vài lần thay vì báo *Không thấy ô Tên* rồi mở lại cả dự án (đỡ ~3 phút mỗi lần).
