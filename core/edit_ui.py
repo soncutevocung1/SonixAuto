@@ -1028,6 +1028,8 @@ def tu_dong_tab(S):
         moi = {"bat": bool(bat), "kenh": kenh, "so_ngay": int(so_ngay), "nhac": nhac, "gio_dung": gio.strftime("%H:%M"),
                "sp": {k_: v for k_, v in so.items() if v}}
         if moi != {k_: c.get(k_) for k_ in moi}:
+            if moi["bat"] and not c.get("bat") and time.strftime("%H:%M") >= moi["gio_dung"]:
+                tu_dong._ghi_lan("bật sau giờ dựng: bắt đầu từ ngày mai")  # không dựng bất ngờ ngay lúc vừa bật
             S["tu_dong"] = moi
             save_settings(S)
         if kenh and (p.get("start"), p.get("end")) != (d0.strftime("%H:%M"), d1.strftime("%H:%M")) \
