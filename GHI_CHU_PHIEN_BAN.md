@@ -1,5 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.14 (BẢN THỬ, chỉ nhánh thử riêng)
+- Fanpage: giao diện cùng kiểu Facebook cá nhân (ô số liệu màu, bảng bài viết, bình luận mới của Trang, biểu đồ 28 ngày).
+- «Đọc thử» chạy ẩn, có thanh tiến độ ngay trong app (đọc tới đâu hiện tới đó), xong tự cập nhật số liệu.
+
 ## 2.13.13 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook: «Đọc thử» tự tìm và đọc thêm các Fanpage khác mà nick quản lý (mỗi Trang 1 tab ở mục Fanpage), không chỉ Trang mặc định.
 - Edit video: thêm Giọng của tôi (lồng tiếng bằng giọng chủ kênh qua OmniVoice, miễn phí, lỗi thì tự chuyển Vbee); nút Tạm dừng / Chạy tiếp / Hủy / Buộc dừng cho việc chạy ngầm; ô chọn Sản phẩm và Giọng đọc thành ô to có màu kiểu trang chủ.

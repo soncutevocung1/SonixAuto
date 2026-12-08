@@ -566,41 +566,36 @@ def _last_log(n=6):
         return ""
 
 
-def _posts_and_chart(ov):
-    """Bảng số liệu từng bài của Trang (90 ngày qua) + biểu đồ lượt xem/tương tác theo ngày (28 ngày)."""
+def _posts_table(ov):
     import pandas as pd
     rows = ov.get("bai_viet", [])
+    if not rows:
+        st.caption("Chưa có bài nào trong 90 ngày qua.")
+        return
+    keep = [("tieu_de", "Bài"), ("loai", "Loại"), ("ngay", "Ngày đăng"), ("Lượt xem", "Lượt xem"),
+            ("Lượt tương tác", "Tương tác"), ("Lượt thích và cảm xúc", "Thích"), ("Bình luận", "Bình luận"),
+            ("Lượt chia sẻ", "Chia sẻ")]
+    df = pd.DataFrame([{v: r.get(k) for k, v in keep} for r in rows])
+    st.dataframe(df, hide_index=True, width="stretch")
+
+
+def _chart28(ov):
+    import pandas as pd
     ts = ov.get("thong_ke", {})
-    if rows:
-        keep = [("tieu_de", "Bài"), ("loai", "Loại"), ("ngay", "Ngày đăng"), ("Lượt xem", "Lượt xem"),
-                ("Lượt tương tác", "Tương tác"), ("Lượt thích và cảm xúc", "Thích"), ("Bình luận", "Bình luận"),
-                ("Lượt chia sẻ", "Chia sẻ")]
-        df = pd.DataFrame([{v: r.get(k) for k, v in keep} for r in rows])
-        with st.expander(f"Số liệu từng bài của Trang ({len(rows)} bài, 90 ngày qua)", expanded=True):
-            st.dataframe(df, hide_index=True, width="stretch")
-    if ts:
-        names = [k for k in ("Lượt xem", "Lượt tương tác với nội dung", "Lượt theo dõi") if k in ts]
-        if names:
-            data = {k: ts[k]["so"] for k in names}
-            idx = pd.to_datetime(ts[names[0]]["ngay"])
-            df = pd.DataFrame(data, index=idx)
-            tot = " · ".join(f"{k}: {sum(v)}" for k, v in data.items())
-            with st.expander(f"Biểu đồ 28 ngày qua của Trang ({tot})"):
-                st.bar_chart(df, height=220)
+    names = [k for k in ("Lượt xem", "Lượt tương tác với nội dung", "Lượt theo dõi") if k in ts]
+    if not names:
+        st.caption("Chưa có số liệu 28 ngày.")
+        return
+    data = {k: ts[k]["so"] for k in names}
+    df = pd.DataFrame(data, index=pd.to_datetime(ts[names[0]]["ngay"]))
+    st.caption(" · ".join(f"{k}: {sum(v)}" for k, v in data.items()))
+    st.bar_chart(df, height=240)
 
 
-def _wait_file(path, since, secs=80):
-    """Chờ việc nền ghi xong file (mới hơn mốc `since`). True nếu có."""
-    import time
-    end = time.time() + secs
-    while time.time() < end:
-        try:
-            if path.stat().st_mtime > since:
-                return True
-        except Exception:
-            pass
-        time.sleep(1.5)
-    return False
+def _posts_and_chart(ov):
+    """(giữ cho trang cũ) bảng từng bài + biểu đồ."""
+    _posts_table(ov)
+    _chart28(ov)
 
 
 _FBX_CSS = """<style>
@@ -618,8 +613,11 @@ _FBX_CSS = """<style>
 
 def _tiles(ov, tb_n, ms_n):
     pc = ov.get("trang_ca_nhan", {})
-    data = [("Thông báo liên quan chưa đọc", tb_n, "#f97316", "#ef4444"), ("Tin nhắn chưa đọc", ms_n, "#1877f2", "#8b5cf6"),
-            ("Người theo dõi", pc.get("followers", "–"), "#10b981", "#06b6d4"), ("Bạn bè", pc.get("friends", "–"), "#ec4899", "#f59e0b")]
+    _tiles_raw([("Thông báo liên quan chưa đọc", tb_n, "#f97316", "#ef4444"), ("Tin nhắn chưa đọc", ms_n, "#1877f2", "#8b5cf6"),
+                ("Người theo dõi", pc.get("followers", "–"), "#10b981", "#06b6d4"), ("Bạn bè", pc.get("friends", "–"), "#ec4899", "#f59e0b")])
+
+
+def _tiles_raw(data):
     st.markdown(_FBX_CSS + '<div class="fbx-tiles">' + "".join(
         f'<div class="fbx-t" style="--a:{a};--b:{b}"><div class="l">{l}</div><div class="v">{v}</div></div>' for l, v, a, b in data) + "</div>",
         unsafe_allow_html=True)
@@ -654,6 +652,19 @@ def _notif_box(nm, ov):
             st.rerun()
 
 
+@st.fragment(run_every=2)
+def _progress(nm):
+    from . import fb_nick
+    pr = fb_nick.progress(nm)
+    if not pr:
+        if st.session_state.pop(f"_fbp_{nm}", False):
+            st.rerun()  # vừa đọc xong: tải lại để hiện số liệu mới
+        return
+    st.session_state[f"_fbp_{nm}"] = True
+    tot = max(pr.get("total", 1), 1)
+    st.progress(min(pr.get("i", 0) / tot, 0.98), text=f"Đang đọc thử ({pr.get('i', 0)}/{tot}): {pr.get('text', '')}")
+
+
 def _nick_head(S, n):
     """Hàng đăng nhập / đọc thử / xóa của 1 nick."""
     from . import fb_nick
@@ -664,16 +675,18 @@ def _nick_head(S, n):
     if c[2].button("Đăng nhập" if not n.get("logged_in") else "Đăng nhập lại", key=f"fbn_login_{nm}", width="stretch"):
         _spawn(["--fb-login", nm])
         st.toast("Đã mở Chrome của nick. Bác đăng nhập trong cửa sổ đó rồi bấm nút vàng.")
-    if c[3].button("Đọc thử", key=f"fbn_doc_{nm}", width="stretch", disabled=not n.get("logged_in"),
-                   help="Chỉ đọc vài trang, không đăng gì" if n.get("logged_in") else "Đăng nhập nick trước"):
+    if c[3].button("Đọc thử", key=f"fbn_doc_{nm}", width="stretch", disabled=not n.get("logged_in") or bool(fb_nick.progress(nm)),
+                   help="Chỉ đọc, chạy ẩn, không đăng gì" if n.get("logged_in") else "Đăng nhập nick trước"):
+        fb_nick.start_progress(nm)
         _spawn(["--fb-doc", nm])
-        st.toast("Đang đọc số liệu ở nền, khoảng 1-2 phút. Bác không cần làm gì.")
+        st.rerun()
     with c[4].popover("Xóa", width="stretch"):
         st.caption(f"Xóa nick «{nm}» khỏi tool?")
         dele = st.checkbox("Xóa luôn hồ sơ Chrome (mất đăng nhập)", key=f"fbn_dp_{nm}")
         if st.button("Xóa nick", key=f"fbn_rm_{nm}", type="primary"):
             fb_nick.remove(S, nm, delete_profile=dele)
             st.rerun()
+    _progress(nm)
     lr = fb_nick.last_read(nm)
     if lr:
         doc = lr.get("doc", {})
@@ -743,13 +756,28 @@ def _fanpages(S):
         for t, (pg, nick, ov) in zip(tabs, found):
             with t:
                 pf = ov.get("trang_fanpage", {})
-                st.caption(f"Số liệu đọc qua nick «{nick}» (Meta Business Suite). Cập nhật bằng nút **Đọc thử** ở tab Facebook cá nhân.")
-                m = st.columns(3)
-                m[0].metric("Người theo dõi Trang", pf.get("followers", "–"))
-                m[1].metric("Số bài (90 ngày)", len(ov.get("bai_viet", [])))
                 ts = ov.get("thong_ke", {})
-                m[2].metric("Lượt xem (28 ngày)", sum(ts.get("Lượt xem", {}).get("so", [])) if ts.get("Lượt xem") else "–")
-                _posts_and_chart(ov)
+                tot = lambda k: sum(ts.get(k, {}).get("so", [])) if ts.get(k) else "–"
+                st.caption(f"Số liệu đọc qua nick «{nick}» (Meta Business Suite). Cập nhật bằng nút **Đọc thử** ở tab Facebook cá nhân.")
+                _tiles_raw([("Người theo dõi Trang", pf.get("followers", "–"), "#10b981", "#06b6d4"),
+                            ("Lượt xem (28 ngày)", tot("Lượt xem"), "#1877f2", "#8b5cf6"),
+                            ("Tương tác (28 ngày)", tot("Lượt tương tác với nội dung"), "#ec4899", "#f59e0b"),
+                            ("Số bài (90 ngày)", len(ov.get("bai_viet", [])), "#f97316", "#ef4444")])
+                L, R = st.columns([3, 2])
+                with L:
+                    _head("Bài viết gần đây", 0, "#1877f2", "#38bdf8")
+                    _posts_table(ov)
+                with R:
+                    _head("Bình luận mới", pf.get("binh_luan_moi", 0), "#f97316", "#ef4444")
+                    cms = pf.get("binh_luan", [])
+                    if pf.get("tin_nhan_moi"):
+                        st.caption(f"Tin nhắn Trang chưa đọc: {pf['tin_nhan_moi']}")
+                    if not cms:
+                        st.caption("Chưa có bình luận mới." if pf else "Chưa đọc được. Bấm Đọc thử lại.")
+                    for c in cms:
+                        st.markdown(f"**{c['name']}** · {c['when']}  \n{c['text'][:160]}")
+                _head("Biểu đồ 28 ngày", 0, "#8b5cf6", "#ec4899")
+                _chart28(ov)
     else:
         st.info("Chưa thấy Fanpage nào. Đăng nhập 1 nick Facebook có quản lý Trang (tab Facebook cá nhân), bấm **Đọc thử** là Trang hiện ở đây.")
     with st.expander("Đăng bài Fanpage bằng mã kết nối (cách cũ)"):

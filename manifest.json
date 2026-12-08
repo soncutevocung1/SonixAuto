@@ -1,7 +1,7 @@
 {
- "version": "2.13.13",
- "built_at": "2026-12-08T03:59:02Z",
- "notes": "- Facebook: «Đọc thử» tự tìm và đọc thêm các Fanpage khác mà nick quản lý (mỗi Trang 1 tab ở mục Fanpage), không chỉ Trang mặc định.\n- Edit video: thêm Giọng của tôi (lồng tiếng bằng giọng chủ kênh qua OmniVoice, miễn phí, lỗi thì tự chuyển Vbee); nút Tạm dừng / Chạy tiếp / Hủy / Buộc dừng cho việc chạy ngầm; ô chọn Sản phẩm và Giọng đọc thành ô to có màu kiểu trang chủ.",
+ "version": "2.13.14",
+ "built_at": "2026-12-08T06:49:31Z",
+ "notes": "- Fanpage: giao diện cùng kiểu Facebook cá nhân (ô số liệu màu, bảng bài viết, bình luận mới của Trang, biểu đồ 28 ngày).\n- «Đọc thử» chạy ẩn, có thanh tiến độ ngay trong app (đọc tới đâu hiện tới đó), xong tự cập nhật số liệu.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "5f120066c26c142286ad5a2e9f07af70100ead32e238c5f48df75cfeb258f786",
-   "size": 59710
+   "sha256": "ff1afacf260933f2417ab0f24851bf8ab63f440def9122b6bb4e7cddfa39f0ca",
+   "size": 60066
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "2e3a99b0a7a204f99be5d2ce66ea52962c46380efa655eb51da51509378a7e50",
+   "sha256": "24a307d1b40767aeaf133905733e48b7330e378cc46d79ccb400b683c1d756ae",
    "size": 8
   },
   {
@@ -220,18 +220,18 @@
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "8f0d20b18aa6db6b8c4d2abe82451287929e3f1fa4c1a9084089d8c5c52fe78e",
-   "size": 20995
+   "sha256": "5fcc3e022511ff4607e36687647f44dbfe0d3744bdfe3178569ee0ebaa8ee7da",
+   "size": 22386
   },
   {
    "path": "core/fb_parse.py",
-   "sha256": "0770fa2e932df6bae82268ca0c39bba1cbd398ad48f3031bf99a27c48e8ca05d",
-   "size": 8713
+   "sha256": "bc2287ba341a0efb6f5a200bca921a617e48bbc88032d6c970b7f0323428fb91",
+   "size": 9672
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "2d0c16335fcd8f616a74c77e4ed8f9958f1419160e56c39df30c9e31e90f1bde",
-   "size": 48020
+   "sha256": "5fbcfb6b597d961871537b5f60f86dad9f1caba02007299da276f0c855b852bf",
+   "size": 49101
   },
   {
    "path": "core/fbq.py",
@@ -420,8 +420,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "dbde119cf07edaca1328cd0e7001c0e94149fb30b167892bc494c021d639acf6",
-   "size": 32608
+   "sha256": "109ababa47a32f66355749eca32c94f31829714564cdc81bd18a685fc0152241",
+   "size": 32736
   },
   {
    "path": "tao_manifest.py",

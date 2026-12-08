@@ -86,6 +86,25 @@ def bizsuite(text) -> dict:
         out["followers"] = _num(m.group(1))
     out["het_viec"] = "Bạn đã hết việc cần làm" in t
     ls = _lines(t)
+    for key_, head in (("binh_luan_moi", "Bình luận"), ("tin_nhan_moi", "Tin nhắn")):  # số «Bình luận 10», «Tin nhắn 2» ở Danh sách việc cần làm
+        for i, ln in enumerate(ls[:-1]):
+            if ln == head and ls[i + 1].isdigit():
+                out[key_] = int(ls[i + 1])
+                break
+    cm = []  # bình luận gần đây: tên, nội dung, thời gian
+    if "Bình luận" in ls and "Xem tất cả" in ls:
+        a = ls.index("Xem tất cả", ls.index("Bình luận")) + 1
+        buf = []
+        for ln in ls[a:a + 80]:
+            if ln in ("Tin nhắn", "Quản lý nội dung marketing"):
+                break
+            if _TIME.match(ln):
+                if len(buf) >= 2:
+                    cm.append({"name": buf[0], "text": buf[1], "when": ln})
+                buf = []
+            elif not re.match(r"^và \d+ người khác$", ln):
+                buf.append(ln)
+    out["binh_luan"] = cm[:10]
     for i, ln in enumerate(ls):
         if ln == "Chỉnh sửa ảnh bìa" and i + 1 < len(ls):
             out["page"] = ls[i + 1]

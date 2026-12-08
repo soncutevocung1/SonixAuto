@@ -553,6 +553,10 @@ def run_fb_task(args):
             else:
                 log(f"✔ Đã đọc {len(got)} trang của nick «{name}»")
     except Exception as e:
+        try:
+            fb_nick._write_progress(name, 1, 1, "Lỗi", done=True)
+        except Exception:
+            pass
         log(f"✖ Lỗi nick Facebook: {type(e).__name__}: {e}")
         time.sleep(8)
 

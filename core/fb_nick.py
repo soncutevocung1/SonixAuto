@@ -241,14 +241,24 @@ def _read_other_page(page, pid, log) -> dict:
 
 
 def read_pages(settings, name, log=print, only=None) -> dict:
+    _log0 = log
     """Mở lần lượt các trang, lưu chữ + ảnh chụp vào data/logs/fb_doc/<nick>/. Trả về {mã: số ký tự đọc được}."""
     from playwright.sync_api import sync_playwright
     from . import tiktok
     out = OUT_DIR / slug(name)
     out.mkdir(parents=True, exist_ok=True)
     got = {}
+    prog = {"i": 0, "total": len(READ_PAGES) + 1}
+    _write_progress(name, 0, prog["total"], "Đang mở trình duyệt ẩn...")
+
+    def log(msg):
+        if msg.startswith(("Đọc «", "Tìm các", "Đọc Fanpage")):
+            prog["i"] += 1
+            _write_progress(name, prog["i"], prog["total"], msg.rstrip("."))
+        _log0(msg)
+
     with tiktok.ProfileLock(key(name)), sync_playwright() as p:
-        ctx = _launch(p, settings, name)
+        ctx = _launch(p, settings, name, hidden=True)
         page = _page(ctx)
         texts = {}
         default_id = ""
@@ -307,7 +317,9 @@ def read_pages(settings, name, log=print, only=None) -> dict:
             if "_dung" not in got and (not only or "trang_khac" in only):
                 log("Tìm các Fanpage khác của nick...")
                 try:
-                    for pg in _discover_pages(page, log, skip_ids={default_id} if default_id else ()):
+                    pgs = _discover_pages(page, log, skip_ids={default_id} if default_id else ())
+                    prog["total"] += len(pgs)
+                    for pg in pgs:
                         log(f"Đọc Fanpage «{pg['name']}»...")
                         tx = _read_other_page(page, pg["id"], log)
                         if tx:
@@ -350,7 +362,34 @@ def read_pages(settings, name, log=print, only=None) -> dict:
         finally:
             ctx.close()
             _close_chrome(name)
+            _write_progress(name, prog["total"], prog["total"], "Xong", done=True)
     return got
+
+
+def _write_progress(name, i, total, text, done=False):
+    try:
+        d = OUT_DIR / slug(name)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "tien_do.json").write_text(json.dumps({"i": i, "total": total, "text": text, "done": done}, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def progress(name):
+    """Tiến độ «Đọc thử» đang chạy: {i, total, text} hoặc None nếu không có việc đang chạy."""
+    import time
+    f = OUT_DIR / slug(name) / "tien_do.json"
+    try:
+        if time.time() - f.stat().st_mtime > 900:
+            return None
+        d = json.loads(f.read_text(encoding="utf-8"))
+        return None if d.get("done") else d
+    except Exception:
+        return None
+
+
+def start_progress(name):
+    _write_progress(name, 0, len(READ_PAGES) + 1, "Đang khởi động...")
 
 
 def open_url(settings, name, url):
