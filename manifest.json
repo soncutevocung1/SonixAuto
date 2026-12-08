@@ -1,7 +1,7 @@
 {
- "version": "2.13.23",
- "built_at": "2026-12-08T07:47:23Z",
- "notes": "- Gộp khối Nhóm nằm riêng ở màn chọn vào từng tài khoản; thẻ tài khoản hiện số nhóm chờ duyệt.",
+ "version": "2.13.24",
+ "built_at": "2026-12-08T08:01:12Z",
+ "notes": "- Tab Đăng bài có thêm phần Đăng bài vào nhóm: chọn nhóm thủ công, lặp hằng ngày hoặc 1 lần, 1 ngày đăng mấy nhóm, nội dung giống nhau hoặc AI nhân bản khác nhau từ bài mẫu; lưu và nạp lại bài mẫu; chiến dịch tự đăng khi bộ đăng tự động bật.\n- Tab Quản lý nhóm làm lại: ô tổng quan, thanh tiến trình tham gia hôm nay, biểu đồ 7 ngày, đặt mục tiêu xin vào mỗi ngày, bảng nhóm có số bài đã đăng. Tích 1 nhóm để xem bài đã đăng và đọc lượt tương tác, bình luận; tích nhiều nhóm để rời hàng loạt (tối đa 10 nhóm/ngày).\n- Tab Marketplace: soạn tin phân bón (chỉ phân bón, chặn thuốc BVTV), AI viết mô tả, soạn sẵn trong Chrome hoặc đăng tự động, tối đa 3 tin/ngày.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "0c746267bce6963f8378b2f80ac6e58a84cf690e0f741c8b609c047032f33560",
-   "size": 64086
+   "sha256": "bb69c1fdb9ffece201bb9b7d32f9e2911610d494e38f3923af19b9989036699c",
+   "size": 64995
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "cdb50525626ce4a8da79a6956deb4209fbe2e8357e4d4138202b9673842cafae",
+   "sha256": "239934ab61b16f2c8faa3e1a94a819913c8bedc42bf85ff4a878b07d1c3b7680",
    "size": 8
   },
   {
@@ -219,9 +219,14 @@
    "size": 2437
   },
   {
+   "path": "core/fb_mkt.py",
+   "sha256": "4fef9cbf6b27a34ebbba36b68a86d10ac734615fa1b9296e21599095ee5c5d27",
+   "size": 10028
+  },
+  {
    "path": "core/fb_nhom.py",
-   "sha256": "47f21ceda98560665767355b074694ef61662cb47d7d74ab0d1a556e7cd16bf4",
-   "size": 21266
+   "sha256": "bb8f70f95e1517156a8e66d8d6f26e5d4575406dd288fb43ef926b06627c1bec",
+   "size": 24885
   },
   {
    "path": "core/fb_nick.py",
@@ -235,13 +240,13 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "acca941153d414f75735f06b7603f9aa591d35c27aedda87f28a0c0db294ecb9",
-   "size": 16632
+   "sha256": "9e5f782efa7cea71373619bc5937fc7645bad6c6a8557a8f2da8b69366454f1a",
+   "size": 22984
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "371f18a9aeba9900ce199054796a1da1a98ff30af0d270487e7ee6f88e169c6e",
-   "size": 76476
+   "sha256": "31cd3f48145b6e9f9433007106673065222c2395c8090120ee9e4cbaffc49a1f",
+   "size": 88812
   },
   {
    "path": "core/fbq.py",
@@ -430,8 +435,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "0ad2467cf8db5642c08d83e0b839bfd059ce20fe97083136b899d6e491b911c5",
-   "size": 36142
+   "sha256": "b77d3e56131ec3f60590d703a3c7162c27524ec267dfbf4dae6c3ab26085fb36",
+   "size": 37210
   },
   {
    "path": "tao_manifest.py",

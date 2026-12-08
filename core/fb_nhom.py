@@ -12,8 +12,8 @@ from datetime import datetime
 from .config import DATA_DIR, slug
 
 FILE = DATA_DIR / "fb_nhom.json"
-JOIN_NGAY = 5
-NHOM_NGAY = 4
+JOIN_NGAY = 10  # trần an toàn mỗi ngày (bác tự đặt mục tiêu thấp hơn)
+NHOM_NGAY = 8
 CANH_BAO_LIEN_TIEP = 3
 
 _BO = {"feed", "discover", "joins", "create", "category", "browse", "your_groups", "requests", "notifications", "settings", "search",
@@ -268,7 +268,7 @@ def xin_vao(settings, vid, log=print) -> dict:
 
 
 # ---------------- thoát nhóm ----------------
-LEAVE_NGAY = 5
+LEAVE_NGAY = 10
 
 
 def da_roi_hom_nay(nick) -> int:
@@ -463,3 +463,82 @@ def tom_tat(nick) -> dict:
             "cho": [x for x in xin if x.get("tt") in ("chờ duyệt", "cần trả lời")][-30:],
             "hom_nay": [x for x in xin if x.get("luc", "")[:10] == hom],
             "da_vao": [x for x in xin if x.get("tt") == "đã tham gia"][-10:]}
+
+
+def so_bai_nhom(nick) -> dict:
+    """{tên nhóm hoặc url: số bài đã đăng thành công} từ lịch sử đăng."""
+    from . import fb_post
+    out = {}
+    for h in fb_post.lich_su():
+        if h.get("nick") == nick and h.get("nhom") and h.get("trang_thai") == "đã đăng":
+            out[h["nhom"]] = out.get(h["nhom"], 0) + 1
+    return out
+
+
+def bai_cua_nhom(nick, g) -> list:
+    """Các bài tool đã đăng vào 1 nhóm (mới nhất trước)."""
+    from . import fb_post
+    return [h for h in fb_post.lich_su()[::-1] if h.get("nick") == nick and h.get("nhom") in (g.get("ten"), g.get("url")) and h.get("trang_thai") == "đã đăng"]
+
+
+def tien_trinh_7ngay(nick) -> list:
+    """[(ngày, số nhóm xin vào)] 7 ngày gần nhất, để vẽ biểu đồ tiến trình."""
+    from datetime import timedelta
+    xin = _tai().get(nick, {}).get("xin_vao", [])
+    out = []
+    for i in range(6, -1, -1):
+        d = (datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d")
+        out.append((d[5:], sum(1 for x in xin if x.get("luc", "")[:10] == d)))
+    return out
+
+
+def tuong_tac_file(nick, url):
+    import hashlib
+    return fb_dir(nick) / f"nhom_bai_{hashlib.md5(url.encode()).hexdigest()[:10]}.json"
+
+
+def fb_dir(nick):
+    from . import fb_nick
+    d = fb_nick.OUT_DIR / slug(nick)
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def doc_tuong_tac(settings, nick, url, log=print) -> int:
+    """Mở trang bài của mình trong nhóm, đọc lượt thích / bình luận / chia sẻ từng bài. Chỉ đọc, chạy ẩn."""
+    from playwright.sync_api import sync_playwright
+    from . import fb_nick, tiktok
+    uid = (fb_nick.find(settings, nick) or {}).get("uid", "")
+    base = url.rstrip("/")
+    target = f"{base}/user/{uid}/" if uid else f"{base}/my_posts/"
+    rows = []
+    with tiktok.ProfileLock(fb_nick.key(nick)), sync_playwright() as p:
+        ctx = fb_nick._launch(p, settings, nick, hidden=True)
+        page = fb_nick._page(ctx)
+        try:
+            page.goto(target, wait_until="domcontentloaded", timeout=45000)
+            fb_nick._human_pause(4, 7)
+            if fb_nick._blocked(page):
+                log("✖ Facebook đưa ra trang đăng nhập/xác minh, dừng.")
+                return 0
+            for _ in range(4):
+                page.mouse.wheel(0, 900)
+                fb_nick._human_pause(1.2, 2.4)
+            arts = page.evaluate("""() => [...document.querySelectorAll('[role="article"]')].map(a => (a.innerText || '').replace(/\n+/g,' | ')).filter(t => t.length > 20).slice(0, 15)""")
+            try:
+                page.screenshot(path=str(fb_dir(nick) / "nhom_bai.png"))
+            except Exception:
+                pass
+            for t in arts:
+                def num(rx):
+                    m = re.search(rx, t, re.I)
+                    return m.group(1) if m else ""
+                rows.append({"noi_dung": t[:160], "binh_luan": num(r"(\d[\d.,]*\s*[KkMm]?)\s*(?:bình luận|comments?)"),
+                             "chia_se": num(r"(\d[\d.,]*\s*[KkMm]?)\s*(?:lượt chia sẻ|shares?)"),
+                             "tuong_tac": num(r"(\d[\d.,]*\s*[KkMm]?)\s*(?:lượt thích|likes?|cảm xúc|reactions?)")})
+        finally:
+            ctx.close()
+            fb_nick._close_chrome(nick)
+    tuong_tac_file(nick, url).write_text(json.dumps({"luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "bai": rows}, ensure_ascii=False), encoding="utf-8")
+    log(f"Đọc được {len(rows)} bài trong nhóm.")
+    return len(rows)

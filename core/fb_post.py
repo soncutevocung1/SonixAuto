@@ -306,3 +306,146 @@ def xu_ly_lich(settings, log=print):
         _luu_lich(items)
         return
     _luu_lich(items)
+
+
+# ---------------- Bài mẫu đã lưu ----------------
+MAU_FILE = DATA_DIR / "fb_mau.json"
+
+
+def mau_list() -> list:
+    try:
+        return json.loads(MAU_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def mau_luu(ten, text) -> str:
+    """Lưu bài mẫu (trùng tên thì ghi đè). Trả về lỗi nếu có."""
+    ten, text = ten.strip(), text.strip()
+    if not ten or not text:
+        return "Cần cả tên và nội dung bài mẫu."
+    items = [m for m in mau_list() if m["ten"] != ten]
+    items.append({"ten": ten, "text": text, "luc": datetime.now().strftime("%Y-%m-%d %H:%M")})
+    MAU_FILE.write_text(json.dumps(items[-60:], ensure_ascii=False, indent=1), encoding="utf-8")
+    return ""
+
+
+def mau_xoa(ten):
+    MAU_FILE.write_text(json.dumps([m for m in mau_list() if m["ten"] != ten], ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def nhan_ban(settings, mau, model="") -> tuple:
+    """(bài mới, ghi chú): AI viết lại bài mẫu thành bản khác câu chữ, giữ nguyên ý, giá, tên sản phẩm."""
+    from .config import NO_AI
+    if not model or model == NO_AI:
+        return mau, "Chưa có AI nên dùng nguyên bài mẫu"
+    from . import analyze
+    prompt = ("Đây là BÀI MẪU của tôi. Viết lại thành 1 bài đăng KHÁC về câu chữ và cách mở bài, nhưng GIỮ NGUYÊN ý chính, tên sản phẩm, giá, "
+              f"cách đặt hàng và giọng văn. Cách mở bài lần này: {random.choice(GOC)}. Độ dài gần bằng bài mẫu.\n\nBÀI MẪU:\n{mau}")
+    bad = []
+    for lan in range(2):
+        content = [{"type": "text", "text": prompt + (f"\nBản trước dính từ dễ vi phạm: {', '.join(bad)}. Viết lại, tránh các từ đó." if bad else "")}]
+        try:
+            fn = analyze._gemini if model.startswith("gemini") else analyze._claude
+            txt = _sach((fn(content, SCHEMA, settings, model, system=SYSTEM).get("bai") or "").strip())
+        except Exception as e:
+            return mau, f"AI lỗi ({str(e)[:60]}), dùng nguyên bài mẫu"
+        bad = caption.check_policy(txt)
+        if txt and not bad:
+            return _soat(settings, txt, model), "AI nhân bản từ bài mẫu"
+    return mau, "AI viết dính từ dễ vi phạm, dùng nguyên bài mẫu"
+
+
+# ---------------- Chiến dịch đăng bài vào nhóm (chọn nhóm thủ công, tự đăng theo ngày) ----------------
+CD_FILE = DATA_DIR / "fb_chien_dich.json"
+
+
+def chien_dich() -> list:
+    try:
+        return json.loads(CD_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def _luu_cd(items):
+    CD_FILE.write_text(json.dumps(items[-40:], ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def tao_chien_dich(nick, nhom, lap, so_nhom_ngay, giong, mau, model="") -> str:
+    """Tạo chiến dịch: nhom=[{url,ten}], lap 'hang_ngay' | 'mot_lan'. Trả về lỗi (rỗng = ổn)."""
+    from . import fb_nhom
+    if not nhom:
+        return "Chưa chọn nhóm nào."
+    if not mau.strip():
+        return "Chưa có bài mẫu."
+    bad = caption.check_policy(mau)
+    if bad:
+        return "Bài mẫu có từ dễ vi phạm: " + ", ".join(bad) + ". Sửa lại rồi tạo."
+    items = chien_dich()
+    items.append({"id": datetime.now().strftime("%Y%m%d%H%M%S") + f"{random.randint(0, 99):02d}", "nick": nick, "nhom": nhom, "lap": lap,
+                  "so_nhom_ngay": max(1, min(int(so_nhom_ngay), fb_nhom.NHOM_NGAY)), "giong": bool(giong), "mau": mau.strip(), "model": model,
+                  "bat": True, "tao": datetime.now().strftime("%Y-%m-%d %H:%M"), "sau": 0, "gan_nhat": {}, "xong": [], "da_dang": 0, "loi": ""})
+    _luu_cd(items)
+    return ""
+
+
+def dat_chien_dich(cid, bat=None, xoa=False):
+    items = chien_dich()
+    if xoa:
+        items = [c for c in items if c["id"] != cid]
+    else:
+        for c in items:
+            if c["id"] == cid and bat is not None:
+                c["bat"] = bat
+    _luu_cd(items)
+
+
+def tu_dong_nhom(settings, log=print):
+    """Bộ đăng tự động gọi mỗi vòng: chiến dịch nào đang bật thì mỗi lần đăng 1 bài vào 1 nhóm (7h-21h, cách nhau 30-90 phút)."""
+    from . import fb_nhom
+    now_ts = time.time()
+    if not (7 <= datetime.now().hour < 21):
+        return
+    items = chien_dich()
+    hom = datetime.now().strftime("%Y-%m-%d")
+    for c in items:
+        if not c.get("bat") or now_ts < c.get("sau", 0):
+            continue
+        if c["lap"] == "mot_lan" and all(g["url"] in c.get("xong", []) for g in c["nhom"]):
+            c["bat"], c["loi"] = False, "Đã đăng xong tất cả nhóm."
+            _luu_cd(items)
+            continue
+        tong, per = fb_nhom.hom_nay_nhom(c["nick"])
+        if per and tong >= fb_nhom.NHOM_NGAY:
+            continue
+        da_cd = sum(1 for v in c.get("gan_nhat", {}).values() if v == hom)
+        if da_cd >= c["so_nhom_ngay"]:
+            continue
+        tam = {g["url"] for g in fb_nhom.nhom(c["nick"]) if g.get("tam_dung")}
+        ds = [g for g in c["nhom"] if g["url"] not in tam and c["gan_nhat"].get(g["url"]) != hom and
+              not (c["lap"] == "mot_lan" and g["url"] in c.get("xong", []))]
+        if not ds:
+            if c["lap"] == "mot_lan" and all(g["url"] in c.get("xong", []) or g["url"] in tam for g in c["nhom"]):
+                c["bat"], c["loi"] = False, "Đã đăng xong tất cả nhóm."
+            continue
+        ds.sort(key=lambda g: c["gan_nhat"].get(g["url"], ""))
+        g = ds[0]
+        c["sau"] = now_ts + random.uniform(30, 90) * 60
+        _luu_cd(items)
+        if c.get("giong"):
+            text, note = c["mau"], "bài giống nhau"
+        else:
+            text, note = nhan_ban(settings, c["mau"], c.get("model") or fb_model(settings))
+        log(f"Chiến dịch nhóm: đăng vào «{g['ten']}» (nick «{c['nick']}», {note})...")
+        vid = tao_viec(c["nick"], text, [], "dang", g["url"], g["ten"])
+        r = chay_viec(settings, vid, log)
+        if r.get("ok"):
+            c["gan_nhat"][g["url"]] = hom
+            c["da_dang"] = c.get("da_dang", 0) + 1
+            if c["lap"] == "mot_lan":
+                c.setdefault("xong", []).append(g["url"])
+            c["loi"] = ""
+        else:
+            c["loi"] = r.get("loi", "")[:150]
+        _luu_cd(items)
+        return

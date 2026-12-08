@@ -1,5 +1,10 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.24 (BẢN THỬ, chỉ nhánh thử riêng)
+- Tab Đăng bài có thêm phần Đăng bài vào nhóm: chọn nhóm thủ công, lặp hằng ngày hoặc 1 lần, 1 ngày đăng mấy nhóm, nội dung giống nhau hoặc AI nhân bản khác nhau từ bài mẫu; lưu và nạp lại bài mẫu; chiến dịch tự đăng khi bộ đăng tự động bật.
+- Tab Quản lý nhóm làm lại: ô tổng quan, thanh tiến trình tham gia hôm nay, biểu đồ 7 ngày, đặt mục tiêu xin vào mỗi ngày, bảng nhóm có số bài đã đăng. Tích 1 nhóm để xem bài đã đăng và đọc lượt tương tác, bình luận; tích nhiều nhóm để rời hàng loạt (tối đa 10 nhóm/ngày).
+- Tab Marketplace: soạn tin phân bón (chỉ phân bón, chặn thuốc BVTV), AI viết mô tả, soạn sẵn trong Chrome hoặc đăng tự động, tối đa 3 tin/ngày.
+
 ## 2.13.23 (BẢN THỬ, chỉ nhánh thử riêng)
 - Gộp khối Nhóm nằm riêng ở màn chọn vào từng tài khoản; thẻ tài khoản hiện số nhóm chờ duyệt.
 
