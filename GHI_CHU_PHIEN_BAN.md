@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.2 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
+- Cập nhật giao diện xong tự nạp lại file giao diện mới, không phải tắt hẳn tool rồi mở lại.
+
 ## 2.13.1 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
 - Giao diện dàn rộng theo cửa sổ (hết khoảng trống hai bên). Thẻ từng kênh ở Trang chủ tự trượt lại cả khi Windows tắt hiệu ứng động.
 - Công tắc sáng/tối kiểu ngày-đêm. Canh thẳng hàng thanh trạng thái, nút Bật bộ đăng, công tắc; ô nhập và nút Chọn trong các tab.

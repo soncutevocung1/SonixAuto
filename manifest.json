@@ -1,7 +1,7 @@
 {
- "version": "2.13.1",
- "built_at": "2026-12-08T00:58:26Z",
- "notes": "- Giao diện dàn rộng theo cửa sổ (hết khoảng trống hai bên). Thẻ từng kênh ở Trang chủ tự trượt lại cả khi Windows tắt hiệu ứng động.\n- Công tắc sáng/tối kiểu ngày-đêm. Canh thẳng hàng thanh trạng thái, nút Bật bộ đăng, công tắc; ô nhập và nút Chọn trong các tab.\n- Trang chủ: Shopee đứng cạnh Facebook, thêm YouTube (Vườn YouTube, sắp khai trương).",
+ "version": "2.13.2",
+ "built_at": "2026-12-08T01:01:41Z",
+ "notes": "- Cập nhật giao diện xong tự nạp lại file giao diện mới, không phải tắt hẳn tool rồi mở lại.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "098a12d08d5af225e279ba7609f77dc074e3cce096575c84cadb2e6befda1659",
-   "size": 55673
+   "sha256": "635a1139f2e61cf2027c01f4772d4b46a070e8222f74249351ea4725f48adc8b",
+   "size": 55862
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "bc22b99a7fc3951d950bc9b116f003a08c141d8397951f3f6b94fed929aa5abd",
+   "sha256": "50b15b2d42877468b326e0d09c665ea8ed04c454df76b624c19929c0e019c54d",
    "size": 7
   },
   {
    "path": "app.py",
-   "sha256": "594970f342d5534f74622893936d1f63b2096e3eefec497f3414ad86fac13e93",
-   "size": 150874
+   "sha256": "ba4d64188500bb22d284f46c2ca6f842e0c03e264f3cebb869d8323722ef3572",
+   "size": 151678
   },
   {
    "path": "assets/sonix.ico",

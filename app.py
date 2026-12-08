@@ -16,6 +16,25 @@ import streamlit.components.v1 as components
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Máy chủ giao diện chạy lâu nên giữ bản cũ của các file giao diện trong bộ nhớ: file nào vừa đổi trên đĩa thì nạp lại
+# (để cập nhật xong không phải tắt hẳn tool mới thấy giao diện mới).
+import importlib  # noqa: E402
+_UI_MODS = ("ui", "home_ui", "tong_quan", "tg_ui", "fb_ui", "edit_ui", "lich")
+_mt = sys.modules.setdefault("_sx_mtimes", type(sys)("_sx_mtimes"))
+for _m in _UI_MODS:
+    _name = "core." + _m
+    _f = Path(__file__).resolve().parent / "core" / (_m + ".py")
+    try:
+        _t = _f.stat().st_mtime
+    except OSError:
+        continue
+    if _name in sys.modules and getattr(_mt, _m, _t) != _t:
+        try:
+            importlib.reload(sys.modules[_name])
+        except Exception:
+            pass
+    setattr(_mt, _m, _t)
+
 from core import va_loi  # noqa: E402,F401  (vá lỗi 'Internal Server Error' của máy chủ giao diện)
 
 from core import analyze as ana  # noqa: E402
