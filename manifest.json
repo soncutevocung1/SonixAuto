@@ -1,6 +1,6 @@
 {
- "version": "2.13.8",
- "built_at": "2026-12-08T02:12:25Z",
+ "version": "2.13.9",
+ "built_at": "2026-12-08T02:26:05Z",
  "notes": "- Vá: cập nhật xong tự nạp lại cả file nick Facebook, hết lỗi «không có thuộc tính».",
  "files": [
   {
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "5b0f267404121577b6e55e42b7368d73d915b390307f3f54db35e2274b22fdd0",
+   "sha256": "139953d8b3c076bbec8ab5e7d93502275e84adab309d11eddbd5ec5e13598d73",
    "size": 7
   },
   {
    "path": "app.py",
-   "sha256": "fa8b58ce59a22e2f3d90d89df378396cadb2274116c5cd5f56a3db44e4c95ae0",
-   "size": 151824
+   "sha256": "e5429418d4453b21e0a15cc6403988db8d59478be11049bfba3076805ef2b2dd",
+   "size": 151839
   },
   {
    "path": "assets/icons/capcut.png",
@@ -214,19 +214,24 @@
    "size": 11521
   },
   {
+   "path": "core/fb_inbox_ai.py",
+   "sha256": "43701b3533bb80f0a7fb89ff48dc2ae6faddaef965db1e88e49383889fa1caab",
+   "size": 2286
+  },
+  {
    "path": "core/fb_nick.py",
-   "sha256": "882f5d5409d06f87567a518ff81f2196c2b409f8b698292463a4b0c32974f5e7",
-   "size": 9143
+   "sha256": "1d214e3e7010b025623bbcc02ea20e88cf5d105c6d7fe35b0a51f81b21824adc",
+   "size": 11011
   },
   {
    "path": "core/fb_parse.py",
-   "sha256": "c1115e2cd280f1d8e2eac451521e95737989e9b7d45b1eed49ae51e9c976f4ed",
-   "size": 3827
+   "sha256": "eb39c2ebc693c2346a02b28ac070bfcd018c825e9d78d0027f5a3d9712ca190e",
+   "size": 7176
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "5226d138ebf3cd6ee8f5f5faefdf8fd3628c4e77e2081915422216990dc8207e",
-   "size": 38580
+   "sha256": "909061a1807ea481c881c2ba2f6689a152f366ab155cb1b7e62bf0abb9b5675c",
+   "size": 42543
   },
   {
    "path": "core/fbq.py",
@@ -405,8 +410,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "7f3562753af314fb7ae55a7f2b500567469a200d02596a11f649c759bc912633",
-   "size": 31888
+   "sha256": "d6fc8f6c92aaf102b7c2ca66bc088df35a84e1ddcc29479c207268867441b6f0",
+   "size": 32236
   },
   {
    "path": "tao_manifest.py",

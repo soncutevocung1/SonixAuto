@@ -565,6 +565,29 @@ def _last_log(n=6):
         return ""
 
 
+def _posts_and_chart(ov):
+    """Bảng số liệu từng bài của Trang (90 ngày qua) + biểu đồ lượt xem/tương tác theo ngày (28 ngày)."""
+    import pandas as pd
+    rows = ov.get("bai_viet", [])
+    ts = ov.get("thong_ke", {})
+    if rows:
+        keep = [("tieu_de", "Bài"), ("loai", "Loại"), ("ngay", "Ngày đăng"), ("Lượt xem", "Lượt xem"),
+                ("Lượt tương tác", "Tương tác"), ("Lượt thích và cảm xúc", "Thích"), ("Bình luận", "Bình luận"),
+                ("Lượt chia sẻ", "Chia sẻ")]
+        df = pd.DataFrame([{v: r.get(k) for k, v in keep} for r in rows])
+        with st.expander(f"Số liệu từng bài của Trang ({len(rows)} bài, 90 ngày qua)", expanded=True):
+            st.dataframe(df, hide_index=True, width="stretch")
+    if ts:
+        names = [k for k in ("Lượt xem", "Lượt tương tác với nội dung", "Lượt theo dõi") if k in ts]
+        if names:
+            data = {k: ts[k]["so"] for k in names}
+            idx = pd.to_datetime(ts[names[0]]["ngay"])
+            df = pd.DataFrame(data, index=idx)
+            tot = " · ".join(f"{k}: {sum(v)}" for k, v in data.items())
+            with st.expander(f"Biểu đồ 28 ngày qua của Trang ({tot})"):
+                st.bar_chart(df, height=220)
+
+
 def _overview(ov):
     """Hàng số liệu của 1 nick + danh sách thông báo / tin nhắn."""
     pc, pf = ov.get("trang_ca_nhan", {}), ov.get("trang_fanpage", {})
@@ -574,6 +597,7 @@ def _overview(ov):
     m[2].metric("Người theo dõi (cá nhân)", pc.get("followers", "–"))
     m[3].metric("Bạn bè", pc.get("friends", "–"))
     m[4].metric("Người theo dõi Trang" + (f" «{pf['page']}»" if pf.get("page") else ""), pf.get("followers", "–"))
+    _posts_and_chart(ov)
     a, b = st.columns(2)
     with a.expander(f"Thông báo ({len(ov.get('thongbao', []))} mới nhất)"):
         for n in ov.get("thongbao", []):
@@ -637,11 +661,53 @@ def _nicks(S):
             st.code(tail, language=None)
 
 
+def _inbox(S):
+    """Hộp thư: xem tin nhắn từ lần đọc gần nhất, AI gợi ý câu hỏi nhu cầu, bác sửa rồi tự gửi trong Chrome của nick."""
+    from . import fb_inbox_ai, fb_nick
+    st.markdown("## Hộp thư")
+    ui.help_pop("""Danh sách đoạn chat lấy từ lần bấm **Đọc thử** gần nhất ở tab Nick Facebook.
+
+- **Gợi ý trả lời**: AI viết 1 câu chào và hỏi nhu cầu khách (không báo giá, không nói công dụng). Bác sửa lại trong ô.
+- **Mở trò chuyện**: mở đúng cuộc trò chuyện trong Chrome của nick. Bác dán câu trả lời vào và tự bấm Gửi.
+
+Tool **chưa tự gửi tin**. Sau khi bác thử thấy ổn, mình mới làm nút gửi tự động (có giới hạn số tin mỗi ngày).""", "Hướng dẫn")
+    items = fb_nick.nicks(S)
+    if not items:
+        st.info("Chưa có nick nào. Thêm nick ở tab Nick Facebook trước.")
+        return
+    names = [n["name"] for n in items]
+    nm = st.selectbox("Nick", names, key="fbi_nick") if len(names) > 1 else names[0]
+    ov = fb_nick.overview(nm)
+    chats = ov.get("doan_chat", [])
+    if not chats:
+        st.info("Chưa có dữ liệu tin nhắn. Vào tab Nick Facebook bấm **Đọc thử** trước.")
+        return
+    st.caption(f"{ov.get('tin_nhan_chua_doc', 0)} tin nhắn chưa đọc · {len(chats)} đoạn chat gần nhất")
+    model = S.get("ai_model", "")
+    for i, c in enumerate(chats):
+        with st.container(border=True):
+            a, b, d = st.columns([5, 1.6, 1.6], vertical_alignment="center")
+            a.markdown(f"**{c['name']}** · {c['when']}  \n{c['snippet']}")
+            if b.button("Gợi ý trả lời", key=f"fbi_ai_{i}", width="stretch"):
+                txt, note = fb_inbox_ai.goi_y(S, c["name"], c["snippet"], model)
+                st.session_state[f"fbi_txt_{i}"] = txt
+                st.session_state[f"fbi_note_{i}"] = note
+            if d.button("Mở trò chuyện", key=f"fbi_open_{i}", width="stretch", disabled=not c.get("url"),
+                        help=None if c.get("url") else "Lần đọc trước chưa lấy được đường dẫn đoạn chat này"):
+                _spawn(["--fb-open", nm, "--fb-url", c["url"]])
+                st.toast("Đã mở cuộc trò chuyện trong Chrome của nick.")
+            if f"fbi_txt_{i}" in st.session_state:
+                st.text_area("Câu trả lời (bác sửa rồi copy)", key=f"fbi_txt_{i}", height=90)
+                st.caption(st.session_state.get(f"fbi_note_{i}", ""))
+
+
 def render(S):
-    t = st.tabs(["Nick Facebook", "Trang & bài đăng"], key="tab_fb_main", on_change="rerun")
+    t = st.tabs(["Nick Facebook", "Hộp thư", "Trang & bài đăng"], key="tab_fb_main", on_change="rerun")
     with t[0]:
         _nicks(S)
     with t[1]:
+        _inbox(S)
+    with t[2]:
         _render_pages(S)
 
 

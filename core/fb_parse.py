@@ -93,6 +93,82 @@ def bizsuite(text) -> dict:
     return out
 
 
+_COLS = ["Tiêu đề", "Ngày đăng", "Trạng thái", "Số người tiếp cận", "Lượt xem", "Người xem", "Lượt theo dõi",
+         "Lượt tương tác", "Lượt thích và cảm xúc", "Bình luận", "Lượt chia sẻ", "Lượt lưu", "Lượt click vào liên kết",
+         "Thời gian xem", "Thời gian phát video trung bình", "Lượt xem trong tối thiểu 3 giây",
+         "Thu nhập ước tính từ quảng cáo trong luồng"]
+_DATE = re.compile(r"^\d{1,2} Tháng \d{1,2}(,? \d{4})?,? ?(\d{1,2}:\d{2})?$")
+_NUMLIKE = re.compile(r"^([\d.,]+\s*[KkMm]?|[\u2011\u2010\u2013\-]{1,3})$")
+
+
+def _val(s):
+    return None if re.fullmatch(r"[\u2011\u2010\u2013\-]{1,3}", s or "") else _num(s)
+
+
+def content_rows(text) -> list:
+    """Bảng «Nội dung» của Meta Business Suite -> [{tieu_de, loai, ngay, <số liệu theo tên cột>}]."""
+    ls = _lines(text)
+    if "Cột" not in ls:
+        return []
+    j = ls.index("Cột") + 1
+    heads = []
+    while j < len(ls) and (ls[j] == "" or ls[j] in _COLS):
+        if ls[j]:
+            heads.append(ls[j])
+        j += 1
+    metrics = [h for h in heads if h not in ("Tiêu đề", "Ngày đăng", "Trạng thái")]
+    n = len(metrics)
+    rows, buf = [], []
+    while j < len(ls):
+        ln = ls[j]
+        j += 1
+        if not ln:
+            continue
+        if _DATE.match(ln) and buf:
+            vals = []
+            if j < len(ls):  # có thể có cột chữ «Trạng thái» ngay sau ngày: bỏ qua
+                nxt = [x for x in ls[j:j + 3] if x]
+                if nxt and not _NUMLIKE.match(nxt[0]):
+                    while j < len(ls) and not ls[j]:
+                        j += 1
+                    j += 1
+            while j < len(ls) and len(vals) < n:
+                if ls[j]:
+                    vals.append(ls[j])
+                j += 1
+            row = {"tieu_de": buf[0][:200], "loai": buf[1] if len(buf) > 1 else "", "ngay": ln}
+            for h, v in zip(metrics, vals):
+                row[h] = _val(v)
+            rows.append(row)
+            buf = []
+            continue
+        if ln.startswith(("Xem và quản lý", "Meta Business Suite")):
+            break
+        buf.append(ln)
+    return rows
+
+
+def insights(text) -> dict:
+    """Biểu đồ theo ngày ở trang Thông tin chi tiết: {tên số liệu: {'ngay': [YYYY-MM-DD], 'so': [..]}}."""
+    from datetime import datetime, timezone
+    ls = _lines(text or "")
+    raw = (text or "").replace("\u200b", "").splitlines()
+    out = {}
+    for i, ln in enumerate(ls):
+        if ln != "Xuất":
+            continue
+        title = ls[i - 1] if i >= 1 and ls[i - 1] else (ls[i - 2] if i >= 2 else "")
+        for k in range(i, min(i + 40, len(raw))):
+            if raw[k].lstrip().startswith("Primary") and k >= 1:
+                ts = [x for x in raw[k - 1].split("\t") if x.strip().isdigit()]
+                vals = [x for x in raw[k].split("\t")[1:]]
+                if ts and len(ts) == len(vals):
+                    days = [datetime.fromtimestamp(int(t), timezone.utc).strftime("%Y-%m-%d") for t in ts]
+                    out[title] = {"ngay": days, "so": [_num(v) or 0 for v in vals]}
+                break
+    return out
+
+
 def summary(files: dict) -> dict:
     """files: {mã trang: chữ}. Trả về số liệu gom lại cho 1 nick."""
     notes = notifications(files.get("thongbao", ""))
@@ -105,4 +181,6 @@ def summary(files: dict) -> dict:
         "doan_chat": ch[:20],
         "trang_ca_nhan": profile(files.get("canhan", "")),
         "trang_fanpage": bizsuite(files.get("bizsuite", "")),
+        "bai_viet": content_rows(files.get("bs_noidung", "")),
+        "thong_ke": insights(files.get("bs_thongke", "")),
     }

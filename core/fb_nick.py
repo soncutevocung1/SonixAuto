@@ -184,6 +184,13 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                 except Exception:
                     text = ""
                 texts[code] = text
+                if code == "hopthu":  # lấy luôn đường dẫn từng đoạn chat để sau mở đúng cuộc trò chuyện
+                    try:
+                        links = page.evaluate("""() => [...document.querySelectorAll('a[href*="/messages/t/"],a[href*="/messages/e2ee/t/"]')]
+                            .map(a => ({href: a.href, text: (a.innerText || '').split('\\n')[0].trim()})).filter(x => x.text)""")
+                        (out / "hopthu_links.json").write_text(json.dumps(links, ensure_ascii=False), encoding="utf-8")
+                    except Exception:
+                        pass
                 (out / f"{code}.txt").write_text(text[:80000], encoding="utf-8")
                 try:
                     page.screenshot(path=str(out / f"{code}.png"))
@@ -197,14 +204,37 @@ def read_pages(settings, name, log=print, only=None) -> dict:
             (out / "ket_qua.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
             try:
                 from . import fb_parse
-                (out / "tong_quan.json").write_text(json.dumps(fb_parse.summary(texts), ensure_ascii=False, indent=1),
-                                                    encoding="utf-8")
+                sm = fb_parse.summary(texts)
+                try:  # gắn đường dẫn vào từng đoạn chat (khớp theo tên)
+                    links = json.loads((out / "hopthu_links.json").read_text(encoding="utf-8"))
+                    by = {l["text"]: l["href"] for l in links}
+                    for c in sm["doan_chat"]:
+                        c["url"] = by.get(c["name"], "")
+                except Exception:
+                    pass
+                (out / "tong_quan.json").write_text(json.dumps(sm, ensure_ascii=False, indent=1), encoding="utf-8")
             except Exception as e:
                 log(f"  ! Tách số liệu lỗi: {e}")
         finally:
             ctx.close()
             _close_chrome(name)
     return got
+
+
+def open_url(settings, name, url):
+    """Mở 1 địa chỉ trong Chrome của nick (để bác tự xem / tự trả lời). Không đóng Chrome."""
+    import subprocess
+    import sys
+    from . import chrome_kenh, tiktok
+    chrome = tiktok.chrome_exe()
+    if not chrome:
+        raise FbError("Máy chưa có Google Chrome.")
+    if not url.startswith("https://www.facebook.com/") and not url.startswith("https://business.facebook.com/"):
+        raise FbError("Chỉ mở địa chỉ Facebook.")
+    flags = 0x00000008 | 0x00000200 if sys.platform == "win32" else 0
+    # cùng hồ sơ => Chrome đang mở sẽ mở thêm 1 tab, chưa mở thì mở cửa sổ mới
+    subprocess.Popen([chrome] + chrome_kenh.args(settings, key(name), url), creationflags=flags,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
 
 
 def mark_login(name, ok, uid=""):
