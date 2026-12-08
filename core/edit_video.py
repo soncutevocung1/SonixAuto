@@ -136,9 +136,18 @@ def goi_y_viet(S: dict, co_phong_cach: bool, chi_tieu_de: bool = False) -> str:
 
 
 def tao_giong(loi: str, out: Path, S: dict, log=print) -> dict:
-    """Theo Cài đặt: edit_voice_engine = 'vbee' | 'mien_phi'."""
+    """Theo Cài đặt: edit_voice_engine = 'omnivoice' | 'vbee' | 'eleven' | 'mien_phi'.
+    Giọng của tôi (OmniVoice) lỗi thì tự chuyển sang Vbee (nếu có mã), không thì giọng miễn phí."""
     out = Path(out)
     eng = S.get("edit_voice_engine", "vbee")
+    if eng == "omnivoice":
+        from core import giong_cua_toi as omnivoice
+        try:
+            log("Giọng của tôi (OmniVoice) đang đọc...")
+            return omnivoice.tao_giong(loi, out, S, log)
+        except Exception as e:
+            log(f"Giọng của tôi lỗi ({str(e)[:200]}), chuyển sang giọng dự phòng...")
+            eng = "vbee"
     if eng == "eleven":
         from core import elevenlabs
         k = elevenlabs.key(S)
