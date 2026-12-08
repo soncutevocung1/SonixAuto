@@ -1,7 +1,7 @@
 {
- "version": "2.13.22",
- "built_at": "2026-12-08T07:47:15Z",
- "notes": "- Facebook làm lại kiểu Trang chủ: màn chọn hiện thẻ cho từng tài khoản cá nhân và từng Fanpage (có hình tròn đỏ báo số chưa đọc), bấm thẻ nào vào đúng tài khoản đó. Trong tài khoản có tab riêng: Tổng quan, Đăng bài, Messenger, Thông báo, Quản lý nhóm, Marketplace (chỗ giữ chỗ). Fanpage có tab Tổng quan, Bài viết, Bình luận, Biểu đồ.\n- Quản lý nhóm: tick nhóm để tự thoát (tối đa 5 nhóm/ngày); mô tả nhóm cần tham gia (ví dụ trồng cà phê, rau màu) thì tool tự tìm và xin vào mỗi ngày vài nhóm; nhóm chờ duyệt báo ở màn chọn và ở thẻ Facebook trên Trang chủ; bỏ nhóm trùng tên. Khối Nhóm nằm riêng ở màn chọn đã gộp vào từng tài khoản (tab Tổng quan và Quản lý nhóm); thẻ tài khoản hiện số nhóm chờ duyệt.",
+ "version": "2.13.23",
+ "built_at": "2026-12-08T07:47:23Z",
+ "notes": "- Gộp khối Nhóm nằm riêng ở màn chọn vào từng tài khoản; thẻ tài khoản hiện số nhóm chờ duyệt.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "120f6a3586fd60a5d2c92a1c0612dab2a0d8b3b02fd7e985164b7fc8dbf9eabe",
-   "size": 63902
+   "sha256": "0c746267bce6963f8378b2f80ac6e58a84cf690e0f741c8b609c047032f33560",
+   "size": 64086
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "25626344ac51b121343ec6269ea4e835686349a6f101210c18e613f5c90fe796",
+   "sha256": "cdb50525626ce4a8da79a6956deb4209fbe2e8357e4d4138202b9673842cafae",
    "size": 8
   },
   {

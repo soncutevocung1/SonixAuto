@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.23 (BẢN THỬ, chỉ nhánh thử riêng)
+- Gộp khối Nhóm nằm riêng ở màn chọn vào từng tài khoản; thẻ tài khoản hiện số nhóm chờ duyệt.
+
 ## 2.13.22 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook làm lại kiểu Trang chủ: màn chọn hiện thẻ cho từng tài khoản cá nhân và từng Fanpage (có hình tròn đỏ báo số chưa đọc), bấm thẻ nào vào đúng tài khoản đó. Trong tài khoản có tab riêng: Tổng quan, Đăng bài, Messenger, Thông báo, Quản lý nhóm, Marketplace (chỗ giữ chỗ). Fanpage có tab Tổng quan, Bài viết, Bình luận, Biểu đồ.
 - Quản lý nhóm: tick nhóm để tự thoát (tối đa 5 nhóm/ngày); mô tả nhóm cần tham gia (ví dụ trồng cà phê, rau màu) thì tool tự tìm và xin vào mỗi ngày vài nhóm; nhóm chờ duyệt báo ở màn chọn và ở thẻ Facebook trên Trang chủ; bỏ nhóm trùng tên. Khối Nhóm nằm riêng ở màn chọn đã gộp vào từng tài khoản (tab Tổng quan và Quản lý nhóm); thẻ tài khoản hiện số nhóm chờ duyệt.
