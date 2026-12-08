@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.3 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
+- Vá: máy chủ giao diện chạy từ trước cũng nạp lại file giao diện mới ngay lần đầu.
+
 ## 2.13.2 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
 - Cập nhật giao diện xong tự nạp lại file giao diện mới, không phải tắt hẳn tool rồi mở lại.
 

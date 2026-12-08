@@ -1,7 +1,7 @@
 {
- "version": "2.13.2",
- "built_at": "2026-12-08T01:01:41Z",
- "notes": "- Cập nhật giao diện xong tự nạp lại file giao diện mới, không phải tắt hẳn tool rồi mở lại.",
+ "version": "2.13.3",
+ "built_at": "2026-12-08T01:03:59Z",
+ "notes": "- Vá: máy chủ giao diện chạy từ trước cũng nạp lại file giao diện mới ngay lần đầu.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "635a1139f2e61cf2027c01f4772d4b46a070e8222f74249351ea4725f48adc8b",
-   "size": 55862
+   "sha256": "1b2b09bc524362eeab2222b70e7dc5dbd26c30c99359b32d6e68117b020a13ee",
+   "size": 56040
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "50b15b2d42877468b326e0d09c665ea8ed04c454df76b624c19929c0e019c54d",
+   "sha256": "808341fc237d64c03d2f7869f6fb65a70d651c2f7c0d6407b925656cc14e210a",
    "size": 7
   },
   {
    "path": "app.py",
-   "sha256": "ba4d64188500bb22d284f46c2ca6f842e0c03e264f3cebb869d8323722ef3572",
-   "size": 151678
+   "sha256": "db988a4c92cddfaaf415f8f6b86d7c229e7ab35638aed853a4e97a813632c302",
+   "size": 151755
   },
   {
    "path": "assets/sonix.ico",

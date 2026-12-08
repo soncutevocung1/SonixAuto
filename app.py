@@ -28,7 +28,7 @@ for _m in _UI_MODS:
         _t = _f.stat().st_mtime
     except OSError:
         continue
-    if _name in sys.modules and getattr(_mt, _m, _t) != _t:
+    if _name in sys.modules and getattr(_mt, _m, None) != _t:  # lần đầu thấy (máy chủ chạy từ trước) cũng nạp lại
         try:
             importlib.reload(sys.modules[_name])
         except Exception:
