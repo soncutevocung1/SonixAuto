@@ -603,17 +603,55 @@ def _wait_file(path, since, secs=80):
     return False
 
 
-def _personal_stats(ov):
-    """Số liệu tài khoản cá nhân của 1 nick + thông báo / tin nhắn."""
+_FBX_CSS = """<style>
+.fbx-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:6px 0 14px}
+.fbx-t{border-radius:16px;padding:12px 16px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));
+  box-shadow:0 8px 20px color-mix(in srgb,var(--a) 35%,transparent)}
+.fbx-t .l{font-size:12.5px;font-weight:600;opacity:.92}.fbx-t .v{font:800 28px/1.15 Montserrat,sans-serif}
+.fbx-h{display:flex;align-items:center;gap:10px;border-radius:14px;padding:9px 14px;color:#fff;font:800 1.05rem Montserrat,sans-serif;
+  background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 6px 16px color-mix(in srgb,var(--a) 30%,transparent);margin-bottom:8px}
+.fbx-b{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#ef4444;color:#fff;
+  font:800 13px/1 Montserrat,sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+@media (max-width:900px){.fbx-tiles{grid-template-columns:repeat(2,1fr)}}
+</style>"""
+
+
+def _tiles(ov, tb_n, ms_n):
     pc = ov.get("trang_ca_nhan", {})
-    m = st.columns(4)
-    m[0].metric("Thông báo chưa đọc", ov.get("thongbao_chua_doc", 0), help=f"trên {ov.get('thongbao_tong', 0)} thông báo đang hiện")
-    m[1].metric("Tin nhắn chưa đọc", ov.get("tin_nhan_chua_doc", 0))
-    m[2].metric("Người theo dõi", pc.get("followers", "–"))
-    m[3].metric("Bạn bè", pc.get("friends", "–"))
-    with st.expander(f"Thông báo ({len(ov.get('thongbao', []))} mới nhất)"):
-        for n in ov.get("thongbao", []):
-            st.markdown(("🔴 " if n["unread"] else "⚪ ") + f"{n['text']}  \n<small>{n['when']}</small>", unsafe_allow_html=True)
+    data = [("Thông báo liên quan chưa đọc", tb_n, "#f97316", "#ef4444"), ("Tin nhắn chưa đọc", ms_n, "#1877f2", "#8b5cf6"),
+            ("Người theo dõi", pc.get("followers", "–"), "#10b981", "#06b6d4"), ("Bạn bè", pc.get("friends", "–"), "#ec4899", "#f59e0b")]
+    st.markdown(_FBX_CSS + '<div class="fbx-tiles">' + "".join(
+        f'<div class="fbx-t" style="--a:{a};--b:{b}"><div class="l">{l}</div><div class="v">{v}</div></div>' for l, v, a, b in data) + "</div>",
+        unsafe_allow_html=True)
+
+
+def _head(title, n, a, b):
+    badge = f'<span class="fbx-b">{n}</span>' if n else ""
+    st.markdown(f'<div class="fbx-h" style="--a:{a};--b:{b}">{title}{badge}</div>', unsafe_allow_html=True)
+
+
+def _notif_box(nm, ov):
+    """Thông báo liên quan đến bài viết của mình. Bấm vào = đánh dấu đã đọc + mở đúng chỗ trong Chrome của nick."""
+    from . import fb_nick, fb_parse
+    rel = fb_parse.lien_quan(ov.get("thongbao", []))
+    done = set(fb_nick.read_state(nm).get("tb", []))
+    unread = [n for n in rel if n.get("unread") and fb_nick.tb_key(n) not in done]
+    _head("Thông báo", len(unread), "#f97316", "#ef4444")
+    if not rel:
+        st.caption("Chưa có thông báo nào về bài viết của mình (đã lọc bỏ nhóm, kết bạn, quảng cáo).")
+        return
+    a, b = st.columns([1, 1])
+    a.caption(f"{len(rel)} thông báo liên quan · bấm vào để mở đúng bài")
+    if unread and b.button("Đánh dấu đã đọc hết", key=f"tb_all_{nm}", width="stretch"):
+        fb_nick.mark_notifs(nm, [fb_nick.tb_key(n) for n in unread])
+        st.rerun()
+    for i, n in enumerate(rel[:20]):
+        new = n.get("unread") and fb_nick.tb_key(n) not in done
+        if st.button(("🔴 " if new else "⚪ ") + n["text"][:140] + f"  ·  {n['when']}", key=f"tb_{nm}_{i}", width="stretch"):
+            fb_nick.mark_notifs(nm, [fb_nick.tb_key(n)])
+            _spawn(["--fb-open", nm, "--fb-url", n.get("url") or "https://www.facebook.com/notifications"])
+            st.toast("Đang mở trong Chrome của nick." + ("" if n.get("url") else " (chưa có đường dẫn riêng, mở trang Thông báo; bấm Đọc thử lại để lấy đường dẫn)"))
+            st.rerun()
 
 
 def _nick_head(S, n):
@@ -668,14 +706,20 @@ def _personal(S):
         with t:
             _nick_head(S, n)
             ov = fb_nick.overview(n["name"])
-            sub = st.tabs(["Tổng quan", "Hộp thư"], key=f"tab_fb_sub_{n['name']}", on_change="rerun")
-            with sub[0]:
-                if ov:
-                    _personal_stats(ov)
-                else:
-                    st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
-            with sub[1]:
-                _inbox(S, n["name"], ov)
+            if not ov:
+                st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+                continue
+            from . import fb_nick as _fn, fb_parse as _fp
+            nm = n["name"]
+            done = set(_fn.read_state(nm).get("tb", []))
+            tb_n = len([x for x in _fp.lien_quan(ov.get("thongbao", [])) if x.get("unread") and _fn.tb_key(x) not in done])
+            ms_n = max(0, ov.get("tin_nhan_chua_doc", 0) - len(_fn.chat_da_xem(nm)))
+            _tiles(ov, tb_n, ms_n)
+            L, R = st.columns(2)
+            with L:
+                _notif_box(nm, ov)
+            with R:
+                _inbox(S, nm, ov, ms_n)
     tail = _last_log()
     if tail:
         with st.expander("Nhật ký việc nền gần nhất"):
@@ -709,22 +753,22 @@ def _fanpages(S):
         _render_pages(S)
 
 
-def _inbox(S, nm, ov):
-    """Hộp thư của 1 nick: đọc nội dung ngay trong app, AI gợi ý câu hỏi nhu cầu, bác sửa rồi tự gửi."""
-    from . import fb_inbox_ai, fb_nick
-    chats = ov.get("doan_chat", []) if ov else []
-    if not chats:
-        st.info("Chưa có dữ liệu tin nhắn. Bấm **Đọc thử** ở trên trước.")
-        return
-    st.caption(f"{ov.get('tin_nhan_chua_doc', 0)} tin nhắn chưa đọc · {len(chats)} đoạn chat gần nhất. "
-               "**Đọc nội dung** chạy ngầm (không hiện cửa sổ), chữ hiện ngay trong app. Tool chưa tự gửi tin.")
-    model = S.get("ai_model", "")
+def _inbox(S, nm, ov, ms_n=0):
+    """Messenger của 1 nick: chỉ đoạn chat có lời nhắn thật. Đọc nội dung ngay trong app, AI gợi ý, bác sửa rồi tự gửi."""
+    from . import fb_inbox_ai, fb_nick, fb_parse
     import time
+    _head("Messenger", ms_n, "#1877f2", "#8b5cf6")
+    chats = fb_parse.chat_that(ov.get("doan_chat", []))
+    if not chats:
+        st.caption("Chưa có cuộc trò chuyện nào có nội dung (đã bỏ đoạn trống và tin quảng cáo của Trang).")
+        return
+    st.caption(f"{len(chats)} cuộc trò chuyện có nội dung. «Đọc nội dung» chạy ngầm, chữ hiện ngay trong app. Tool chưa tự gửi tin.")
+    model = S.get("ai_model", "")
+    seen = set(fb_nick.chat_da_xem(nm))
     for i, c in enumerate(chats):
         k = f"{fb_nick.key(nm)}_{i}"
         with st.container(border=True):
-            a, r, b, d = st.columns([4.2, 1.6, 1.6, 1.6], vertical_alignment="center")
-            a.markdown(f"**{c['name']}** · {c['when']}  \n{c['snippet']}")
+            st.markdown(("🔵 " if c["name"] not in seen else "⚪ ") + f"**{c['name']}** · {c['when']}  \n{c['snippet']}")
             th = {}
             tf = fb_nick.thread_file(nm, c["url"]) if c.get("url") else None
             if tf:
@@ -732,8 +776,10 @@ def _inbox(S, nm, ov):
                     th = json.loads(tf.read_text(encoding="utf-8"))
                 except Exception:
                     th = {}
+            r, b, d = st.columns(3)
             if r.button("Đọc nội dung", key=f"fbi_rd_{k}", width="stretch", disabled=not c.get("url"),
                         help="Đọc ngầm, chỉ đọc chữ, không gõ không gửi. Khoảng 20-40 giây."):
+                fb_nick.mark_chat(nm, c["name"])
                 t0 = time.time()
                 _spawn(["--fb-thread", nm, "--fb-url", c["url"]])
                 with st.spinner("Đang đọc cuộc trò chuyện (ngầm)..."):
@@ -746,8 +792,10 @@ def _inbox(S, nm, ov):
                 st.session_state[f"fbi_note_{k}"] = note
             if d.button("Mở trò chuyện", key=f"fbi_open_{k}", width="stretch", disabled=not c.get("url"),
                         help=None if c.get("url") else "Lần đọc trước chưa lấy được đường dẫn đoạn chat này"):
+                fb_nick.mark_chat(nm, c["name"])
                 _spawn(["--fb-open", nm, "--fb-url", c["url"]])
                 st.toast("Đã mở cuộc trò chuyện trong Chrome của nick.")
+                st.rerun()
             if th.get("loi"):
                 st.caption("⚠ " + th["loi"])
             elif th.get("ok"):

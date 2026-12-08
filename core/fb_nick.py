@@ -184,6 +184,14 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                 except Exception:
                     text = ""
                 texts[code] = text
+                if code == "thongbao":  # đường dẫn từng thông báo để sau bấm vào mở đúng bài
+                    try:
+                        links = page.evaluate("""() => [...document.querySelectorAll('a[href]')]
+                            .map(a => ({href: a.href, text: (a.innerText || '').replace(/\\s+/g, ' ').trim()}))
+                            .filter(x => x.text.length > 12 && x.href.includes('facebook.com'))""")
+                        (out / "thongbao_links.json").write_text(json.dumps(links, ensure_ascii=False), encoding="utf-8")
+                    except Exception:
+                        pass
                 if code == "hopthu":  # lấy luôn đường dẫn từng đoạn chat để sau mở đúng cuộc trò chuyện
                     try:
                         links = page.evaluate("""() => [...document.querySelectorAll('a[href*="/messages/t/"],a[href*="/messages/e2ee/t/"]')]
@@ -210,6 +218,13 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                     by = {l["text"]: l["href"] for l in links}
                     for c in sm["doan_chat"]:
                         c["url"] = by.get(c["name"], "")
+                except Exception:
+                    pass
+                try:  # gắn đường dẫn vào từng thông báo (khớp theo phần đầu chữ)
+                    tl = json.loads((out / "thongbao_links.json").read_text(encoding="utf-8"))
+                    for n in sm["thongbao"]:
+                        head = " ".join(n["text"].split())[:35]
+                        n["url"] = next((l["href"] for l in tl if head and head in l["text"]), "")
                 except Exception:
                     pass
                 (out / "tong_quan.json").write_text(json.dumps(sm, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -304,3 +319,45 @@ def last_read(name) -> dict:
         return json.loads((OUT_DIR / slug(name) / "ket_qua.json").read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+def tb_key(n) -> str:
+    return " ".join(n.get("text", "").split())[:80]
+
+
+def read_state(name) -> dict:
+    try:
+        return json.loads((OUT_DIR / slug(name) / "da_doc.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _save_state(name, st_):
+    d = OUT_DIR / slug(name)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "da_doc.json").write_text(json.dumps(st_, ensure_ascii=False), encoding="utf-8")
+
+
+def mark_notifs(name, keys):
+    st_ = read_state(name)
+    st_["tb"] = sorted(set(st_.get("tb", [])) | set(keys))[-500:]
+    _save_state(name, st_)
+
+
+def mark_chat(name, chat_name):
+    """Ghi nhớ đã xem đoạn chat (theo lần đọc hiện tại) để số tin chưa đọc giảm đi."""
+    luc = last_read(name).get("luc", "")
+    st_ = read_state(name)
+    c = st_.get("chat", {})
+    if c.get("luc") != luc:
+        c = {"luc": luc, "ten": []}
+    if chat_name not in c["ten"]:
+        c["ten"].append(chat_name)
+    st_["chat"] = c
+    _save_state(name, st_)
+
+
+def chat_da_xem(name) -> list:
+    luc = last_read(name).get("luc", "")
+    c = read_state(name).get("chat", {})
+    return c.get("ten", []) if c.get("luc") == luc else []

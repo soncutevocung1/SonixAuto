@@ -1,7 +1,7 @@
 {
- "version": "2.13.11",
- "built_at": "2026-12-08T03:12:25Z",
- "notes": "- Facebook tách 2 phần: «Facebook cá nhân» (mỗi nick là 1 tab mang tên nick, trong đó có Tổng quan + Hộp thư) và «Fanpage» (mỗi Trang là 1 tab mang tên Trang, số liệu từng bài + biểu đồ).\n- «Đọc nội dung» chạy ngầm (không hiện cửa sổ Chrome), đọc xong chữ hiện ngay trong app, không cần F5.",
+ "version": "2.13.12",
+ "built_at": "2026-12-08T03:38:26Z",
+ "notes": "- Facebook cá nhân: Thông báo và Messenger nằm cạnh nhau, ô màu đồng bộ trang chủ. Số chưa đọc hiện trong hình tròn đỏ chữ trắng, bấm vào là mất.\n- Thông báo chỉ giữ tin liên quan bài viết của mình (bình luận, cảm xúc, gắn thẻ, duyệt bài), bỏ nhóm/kết bạn/quảng cáo. Bấm vào thông báo là mở đúng chỗ trong Chrome của nick (cần bấm «Đọc thử» lại 1 lần để lấy đường dẫn).\n- Messenger chỉ hiện cuộc trò chuyện có lời nhắn thật, bỏ đoạn trống và tin quảng cáo của Trang.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "1968425a7f362a39071f1976816d26054d82126dc68faed2ab7c3af7fa9c91eb",
-   "size": 58504
+   "sha256": "fd09d3325bb1c8a2c4e4f20e5fe311645f903987607af4dcffbb4bd4afe9ea38",
+   "size": 59175
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "caecc8e427eb76eb149602c5107e2fe4c80a3eaa3df98507bca4d61ff262590f",
+   "sha256": "347e480bf83edeb2e798dc5fd305984071c1dd83758554d4f498bfe20471e778",
    "size": 8
   },
   {
@@ -220,18 +220,18 @@
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "e5399535f00017dad2e367f53fb276578d8030d34f9e25b7a77bbc434c8bb9ea",
-   "size": 13213
+   "sha256": "a0fc5a27f949b547b4f7b129da994b8f76ddd1c01b9e877014df96e4be7592c9",
+   "size": 15508
   },
   {
    "path": "core/fb_parse.py",
-   "sha256": "eb39c2ebc693c2346a02b28ac070bfcd018c825e9d78d0027f5a3d9712ca190e",
-   "size": 7176
+   "sha256": "0770fa2e932df6bae82268ca0c39bba1cbd398ad48f3031bf99a27c48e8ca05d",
+   "size": 8713
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "a95669efbac2800860ca21bfe918af60b1eacefdcc8b40e3fb86b0e9cdfecd76",
-   "size": 44774
+   "sha256": "87c89764cdb602db4ef57bb531761e9154bc4e103cf7822d227d7e0b0f71a47d",
+   "size": 47849
   },
   {
    "path": "core/fbq.py",

@@ -1,5 +1,10 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.12 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook cá nhân: Thông báo và Messenger nằm cạnh nhau, ô màu đồng bộ trang chủ. Số chưa đọc hiện trong hình tròn đỏ chữ trắng, bấm vào là mất.
+- Thông báo chỉ giữ tin liên quan bài viết của mình (bình luận, cảm xúc, gắn thẻ, duyệt bài), bỏ nhóm/kết bạn/quảng cáo. Bấm vào thông báo là mở đúng chỗ trong Chrome của nick (cần bấm «Đọc thử» lại 1 lần để lấy đường dẫn).
+- Messenger chỉ hiện cuộc trò chuyện có lời nhắn thật, bỏ đoạn trống và tin quảng cáo của Trang.
+
 ## 2.13.11 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook tách 2 phần: «Facebook cá nhân» (mỗi nick là 1 tab mang tên nick, trong đó có Tổng quan + Hộp thư) và «Fanpage» (mỗi Trang là 1 tab mang tên Trang, số liệu từng bài + biểu đồ).
 - «Đọc nội dung» chạy ngầm (không hiện cửa sổ Chrome), đọc xong chữ hiện ngay trong app, không cần F5.

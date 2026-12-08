@@ -184,3 +184,29 @@ def summary(files: dict) -> dict:
         "bai_viet": content_rows(files.get("bs_noidung", "")),
         "thong_ke": insights(files.get("bs_thongke", "")),
     }
+
+
+_TB_CO = re.compile(r"bình luận|bày tỏ cảm xúc|đã thích|chia sẻ|gắn thẻ|nhắc đến|nhắc tới|đã trả lời|được duyệt|đã duyệt|"
+                    r"phê duyệt (bài|ảnh|video)|của bạn|bị từ chối|không được duyệt|bị gỡ", re.I)
+_TB_BO = re.compile(r"lời mời kết bạn|đã đăng trong|bài viết mới|^Bây giờ trong|đăng nhập|thêm vào tin|sinh nhật|"
+                    r"gợi ý|có thể bạn biết|đang phát trực tiếp", re.I)
+
+
+def lien_quan(items) -> list:
+    """Chỉ giữ thông báo về bài viết của mình: tương tác, bình luận, gắn thẻ, duyệt bài. Bỏ nhóm, kết bạn, quảng cáo."""
+    return [n for n in items or [] if _TB_CO.search(n.get("text", "")) and not _TB_BO.search(n.get("text", ""))]
+
+
+_CHAT_TRONG = re.compile(r"được bảo mật bằng tính năng mã hóa|đã gửi (một |1 )?(ảnh|file|tệp|sticker|video|nhãn dán|tin nhắn thoại|clip)|"
+                         r"đã gửi một|^Bạn đã (gửi|thích)|đã bày tỏ cảm xúc|đã thích một tin nhắn|cuộc gọi (nhỡ|đã)", re.I)
+
+
+def chat_that(chats) -> list:
+    """Chỉ giữ đoạn chat có lời nhắn thật. Bỏ đoạn trống (chỉ có dòng mã hóa), Trang gửi ảnh quảng cáo, file đính kèm."""
+    out = []
+    for c in chats or []:
+        sn = (c.get("snippet") or "").strip()
+        if not sn or _CHAT_TRONG.search(sn):
+            continue
+        out.append(c)
+    return out
