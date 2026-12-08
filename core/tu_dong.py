@@ -25,7 +25,7 @@ def cai(S: dict) -> dict:
     """Cài đặt làm tự động (lưu trong settings['tu_dong'])."""
     c = dict(S.get("tu_dong") or {})
     c.setdefault("kenh", (S.get("edit_kenh") or {}).get("reup", ""))
-    c.setdefault("sp", {})            # {"dam_ca": 10, "tc01": 10, "top_one": 10}
+    c.setdefault("sp", {"dam_ca": 10, "tc01": 10, "top_one": 10})  # mục tiêu anh Sơn: 3 sản phẩm x 10 video
     c.setdefault("so_ngay", 30)        # số video đăng mỗi ngày của kênh
     c.setdefault("nhac", "none")       # nhạc nền trong video CapCut: none = không nhạc
     return c
