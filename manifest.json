@@ -1,7 +1,7 @@
 {
- "version": "2.13.16",
- "built_at": "2026-12-08T07:15:40Z",
- "notes": "- Facebook cá nhân: hẹn giờ đăng bài (chọn ngày giờ, giờ thật lệch ngẫu nhiên 0-7 phút, tối đa 3 bài/ngày/nick, bộ đăng tự động đang bật thì tới giờ tự đăng; lỡ giờ quá 3 tiếng thì bỏ, không đăng muộn). Xem và hủy bài đã hẹn ngay trong app.",
+ "version": "2.13.17",
+ "built_at": "2026-12-08T07:20:35Z",
+ "notes": "- Sửa: bấm công tắc sáng/tối không còn nhảy về Trang chủ, ở lại đúng mục đang làm.\n- Facebook: tự cập nhật nhanh thông báo + tin nhắn mỗi ~10 phút (ẩn, khi bộ đăng tự động đang bật; ban đêm thưa hơn; gặp xác minh thì nghỉ 6 tiếng). Màn hình tự làm tươi mỗi 40 giây, có tin mới thì báo góc màn hình. Nút «Làm mới ngay».",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "9e87d8fd872c7400f1d0c0e81a52403edb66a7e37594ed94fd88bde42127b699",
-   "size": 60865
+   "sha256": "5609b2d9683a2cb1ecd94d30e6219a16fa2de1eaa880c0b72b156731e6971adf",
+   "size": 61332
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "4bbdc6959a58cda2c263aaea70ed1a33777fa3132998b3f623872bfd0bef1799",
+   "sha256": "6376738695e214a06c5cbe6a141782623c7313c94919bbc98571db64348d891d",
    "size": 8
   },
   {
    "path": "app.py",
-   "sha256": "4171c5e48445466a22a1ddf5c3463985783f3a67526fc4d5322d1004a9dca9fc",
-   "size": 151850
+   "sha256": "e0368454945e7a72170b57a9481392489499500677c26cf586aaff19db20cdac",
+   "size": 152222
   },
   {
    "path": "assets/icons/capcut.png",
@@ -220,8 +220,8 @@
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "5fcc3e022511ff4607e36687647f44dbfe0d3744bdfe3178569ee0ebaa8ee7da",
-   "size": 22386
+   "sha256": "9c705e84050796acd611861d1188f2adcd22bef47d57247aea3b693f80dd30f5",
+   "size": 25457
   },
   {
    "path": "core/fb_parse.py",
@@ -235,8 +235,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "54627ce1832c5055a830192ff3cb4e68d192c5b7773951e539671b714291707e",
-   "size": 55732
+   "sha256": "aff8d466256cc5fa00cd7bbe3e365eb3350cd9f4838c671a44386ed9cf3aef67",
+   "size": 56808
   },
   {
    "path": "core/fbq.py",
@@ -425,8 +425,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "5579f1b25f9386bdf274ff1257375b2dccf843c2f66170085770ba502eee4e9b",
-   "size": 33531
+   "sha256": "735a8fbb21be13c6ce100ade3cc8e6b269b246e5d89e529bc2f2fbc09fb24c3b",
+   "size": 34020
   },
   {
    "path": "tao_manifest.py",

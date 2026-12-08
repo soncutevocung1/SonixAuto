@@ -761,7 +761,11 @@ SEC_TITLES = {SEC_HOME: "Trang chủ - Vườn Vui Vẻ", SEC_TIKTOK: "Vườn T
 st.markdown("<style>[data-testid=\"stSidebar\"],[data-testid=\"stSidebarCollapsedControl\"],"
             "[data-testid=\"stExpandSidebarButton\"]{display:none!important}"
             ".st-key-back_home button{font-weight:700}</style>", unsafe_allow_html=True)
-st.session_state.setdefault("sx_nav", SEC_HOME)
+if "sx_nav" not in st.session_state:  # phiên mới: nếu vừa đổi sáng/tối (trang tự tải lại) thì về đúng mục đang làm, không về Trang chủ
+    _rs = S.pop("ui_nav_resume", None)
+    if _rs:
+        save_settings(S)
+    st.session_state["sx_nav"] = _rs if _rs in SEC_TITLES else SEC_HOME
 _qg = st.query_params.get("go")  # bấm thẻ khu ở Trang chủ
 if _qg:
     if _qg in SEC_TITLES:
@@ -798,6 +802,7 @@ _tc.markdown(ui.theme_switch_html(_dk), unsafe_allow_html=True)
 if _tc.button("Sáng" if _dk else "Tối", key="top_theme", width="stretch",
               icon=":material/light_mode:" if _dk else ":material/dark_mode:", help="Chuyển giao diện sáng / tối"):
     S["ui_theme"] = "light" if _dk else "dark"
+    S["ui_nav_resume"] = _sec  # trang sẽ tự tải lại để đổi màu: nhớ mục đang mở
     save_settings(S)
     st.rerun()
 components.html("""<script>(function(){var P=window.parent;if(P.__sxEsc)return;P.__sxEsc=true;

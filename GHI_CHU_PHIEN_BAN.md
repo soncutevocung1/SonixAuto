@@ -1,5 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.17 (BẢN THỬ, chỉ nhánh thử riêng)
+- Sửa: bấm công tắc sáng/tối không còn nhảy về Trang chủ, ở lại đúng mục đang làm.
+- Facebook: tự cập nhật nhanh thông báo + tin nhắn mỗi ~10 phút (ẩn, khi bộ đăng tự động đang bật; ban đêm thưa hơn; gặp xác minh thì nghỉ 6 tiếng). Màn hình tự làm tươi mỗi 40 giây, có tin mới thì báo góc màn hình. Nút «Làm mới ngay».
+
 ## 2.13.16 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook cá nhân: hẹn giờ đăng bài (chọn ngày giờ, giờ thật lệch ngẫu nhiên 0-7 phút, tối đa 3 bài/ngày/nick, bộ đăng tự động đang bật thì tới giờ tự đăng; lỡ giờ quá 3 tiếng thì bỏ, không đăng muộn). Xem và hủy bài đã hẹn ngay trong app.
 

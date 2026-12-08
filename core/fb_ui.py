@@ -798,6 +798,43 @@ def _nick_head(S, n):
             "bị Facebook chặn/xác minh, đã dừng" if "_dung" in doc else f"{len(doc)} trang đã đọc"))
 
 
+@st.fragment(run_every=40)
+def _live(S, nm):
+    """Phần số liệu của nick: tự đọc lại file mỗi 40 giây (bộ đăng tự động cập nhật nhanh mỗi ~10 phút), có tin mới thì báo."""
+    import time
+    from . import fb_nick as _fn, fb_parse as _fp
+    ov = _fn.overview(nm)
+    if not ov:
+        st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+        return
+    done = set(_fn.read_state(nm).get("tb", []))
+    tb_n = len([x for x in _fp.lien_quan(ov.get("thongbao", [])) if x.get("unread") and _fn.tb_key(x) not in done])
+    ms_n = max(0, ov.get("tin_nhan_chua_doc", 0) - len(_fn.chat_da_xem(nm)))
+    prev = st.session_state.get(f"_live_{nm}")
+    if prev is not None:
+        if ms_n > prev[1]:
+            st.toast(f"💬 Có tin nhắn mới ở nick «{nm}»")
+        if tb_n > prev[0]:
+            st.toast(f"🔔 Có thông báo mới ở nick «{nm}»")
+    st.session_state[f"_live_{nm}"] = (tb_n, ms_n)
+    a, b = st.columns([4, 1.4], vertical_alignment="center")
+    a.caption("Cập nhật lần cuối: " + (ov.get("cap_nhat_nhanh") or _fn.last_read(nm).get("luc", "?"))
+              + " · bộ đăng tự động đang bật thì tự cập nhật mỗi ~10 phút")
+    if b.button("Làm mới ngay", key=f"fbn_nhanh_{nm}", width="stretch", help="Đọc ẩn thông báo + tin nhắn, khoảng 40 giây"):
+        f = _fn.OUT_DIR / _fn.slug(nm) / "tong_quan.json"
+        t0 = time.time()
+        _spawn(["--fb-doc", nm, "--fb-nhanh"])
+        with st.spinner("Đang cập nhật thông báo và tin nhắn (ẩn)..."):
+            _wait_file(f, t0, secs=120)
+        st.rerun()
+    _tiles(ov, tb_n, ms_n)
+    L, R = st.columns(2)
+    with L:
+        _notif_box(nm, ov)
+    with R:
+        _inbox(S, nm, ov, ms_n)
+
+
 def _personal(S):
     """Facebook cá nhân: mỗi nick là 1 tab mang tên nick."""
     from . import fb_nick
@@ -822,23 +859,8 @@ def _personal(S):
     for t, n in zip(tabs, items):
         with t:
             _nick_head(S, n)
-            ov = fb_nick.overview(n["name"])
-            if not ov:
-                st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
-                _post_box(S, n["name"])
-                continue
-            from . import fb_nick as _fn, fb_parse as _fp
-            nm = n["name"]
-            done = set(_fn.read_state(nm).get("tb", []))
-            tb_n = len([x for x in _fp.lien_quan(ov.get("thongbao", [])) if x.get("unread") and _fn.tb_key(x) not in done])
-            ms_n = max(0, ov.get("tin_nhan_chua_doc", 0) - len(_fn.chat_da_xem(nm)))
-            _tiles(ov, tb_n, ms_n)
-            L, R = st.columns(2)
-            with L:
-                _notif_box(nm, ov)
-            with R:
-                _inbox(S, nm, ov, ms_n)
-            _post_box(S, nm)
+            _live(S, n["name"])
+            _post_box(S, n["name"])
     tail = _last_log()
     if tail:
         with st.expander("Nhật ký việc nền gần nhất"):

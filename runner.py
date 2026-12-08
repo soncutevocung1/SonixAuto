@@ -555,7 +555,7 @@ def run_fb_task(args):
             fb_nick.mark_login(name, ok, uid)
             log(f"Nick Facebook «{name}»: " + ("đã đăng nhập ✔" if ok else "chưa đăng nhập được"))
         else:
-            got = fb_nick.read_pages(settings, name, log)
+            got = fb_nick.cap_nhat_nhanh(settings, name, log) if args.fb_nhanh else fb_nick.read_pages(settings, name, log)
             if "_dung" in got:
                 log("✖ Đã dừng vì Facebook đòi đăng nhập/xác minh lại.")
             else:
@@ -577,6 +577,7 @@ def main():
     ap.add_argument("--fb-doc")        # đọc số liệu nick Facebook (chỉ đọc, không đăng)
     ap.add_argument("--fb-open")       # mở 1 địa chỉ Facebook trong Chrome của nick (kèm --fb-url)
     ap.add_argument("--fb-url")
+    ap.add_argument("--fb-nhanh", action="store_true")  # kèm --fb-doc: chỉ cập nhật nhanh thông báo + tin nhắn
     ap.add_argument("--fb-post")       # mã việc đăng bài (file data/fb_viec/<mã>.json)
     ap.add_argument("--fb-thread")     # đọc nội dung 1 cuộc trò chuyện (kèm --fb-url), chỉ đọc
     ap.add_argument("--sync-showcase")
@@ -621,6 +622,11 @@ def main():
             run_once()
         except Exception as e:
             log(f"! Lỗi vòng lặp: {e}")
+        try:  # tự cập nhật nhanh thông báo + tin nhắn Facebook của các nick đã đăng nhập
+            from core import fb_nick
+            fb_nick.tu_dong_nhanh(load_settings(), log)
+        except Exception as e:
+            log(f"! Lỗi cập nhật nhanh Facebook: {e}")
         try:  # bài Facebook hẹn giờ (nếu có)
             from core import fb_post
             fb_post.xu_ly_lich(load_settings(), log)

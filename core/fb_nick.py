@@ -249,10 +249,12 @@ def read_pages(settings, name, log=print, only=None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     got = {}
     prog = {"i": 0, "total": len(READ_PAGES) + 1}
-    _write_progress(name, 0, prog["total"], "Đang mở trình duyệt ẩn...")
+    quiet = bool(only)  # cập nhật nhanh (chỉ vài trang): không hiện thanh tiến độ
+    if not quiet:
+        _write_progress(name, 0, prog["total"], "Đang mở trình duyệt ẩn...")
 
     def log(msg):
-        if msg.startswith(("Đọc «", "Tìm các", "Đọc Fanpage")):
+        if not quiet and msg.startswith(("Đọc «", "Tìm các", "Đọc Fanpage")):
             prog["i"] += 1
             _write_progress(name, prog["i"], prog["total"], msg.rstrip("."))
         _log0(msg)
@@ -329,7 +331,8 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                     log(f"  ! Đọc Fanpage khác lỗi: {str(e)[:120]}")
             uid = _uid(ctx)
             state = {"luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "uid": uid, "doc": got}
-            (out / "ket_qua.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+            if not only:
+                (out / "ket_qua.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
             try:
                 from . import fb_parse
                 sm = fb_parse.summary(texts)
@@ -356,13 +359,29 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                                                  "thong_ke": x.get("thong_ke", {})})
                     except Exception as ex:
                         log(f"  ! Tách số liệu Trang {e_['name']} lỗi: {ex}")
+                if only:  # chỉ đọc vài trang: giữ nguyên phần cũ của các trang không đọc
+                    try:
+                        old = json.loads((out / "tong_quan.json").read_text(encoding="utf-8"))
+                    except Exception:
+                        old = {}
+                    src = {"thongbao": ("thongbao_chua_doc", "thongbao_tong", "thongbao"), "hopthu": ("tin_nhan_chua_doc", "doan_chat"),
+                           "canhan": ("trang_ca_nhan",), "bizsuite": ("trang_fanpage",), "bs_noidung": ("bai_viet",), "bs_thongke": ("thong_ke",)}
+                    for code_, keys_ in src.items():
+                        if code_ not in texts:
+                            for k_ in keys_:
+                                if k_ in old:
+                                    sm[k_] = old[k_]
+                    if "trang_khac" in old:
+                        sm["trang_khac"] = old["trang_khac"]
+                    sm["cap_nhat_nhanh"] = datetime.now().strftime("%Y-%m-%d %H:%M")
                 (out / "tong_quan.json").write_text(json.dumps(sm, ensure_ascii=False, indent=1), encoding="utf-8")
             except Exception as e:
                 log(f"  ! Tách số liệu lỗi: {e}")
         finally:
             ctx.close()
             _close_chrome(name)
-            _write_progress(name, prog["total"], prog["total"], "Xong", done=True)
+            if not quiet:
+                _write_progress(name, prog["total"], prog["total"], "Xong", done=True)
     return got
 
 
@@ -517,3 +536,46 @@ def chat_da_xem(name) -> list:
     luc = last_read(name).get("luc", "")
     c = read_state(name).get("chat", {})
     return c.get("ten", []) if c.get("luc") == luc else []
+
+
+# ---------------- Tự cập nhật nhanh thông báo + tin nhắn (bộ đăng tự động gọi mỗi vòng) ----------------
+NHANH_FILE = OUT_DIR / "_nhanh.json"
+NHANH_PAGES = ("thongbao", "hopthu")
+
+
+def cap_nhat_nhanh(settings, name, log=print):
+    """Đọc ẩn 2 trang (thông báo + Messenger), cập nhật số liệu. Không đọc Business Suite."""
+    return read_pages(settings, name, log, only=NHANH_PAGES)
+
+
+def tu_dong_nhanh(settings, log=print):
+    """Mỗi lần gọi: nick nào tới hạn (≈10 phút, ban đêm ≈35 phút, lệch ngẫu nhiên) thì cập nhật nhanh. Mỗi lần 1 nick."""
+    import time as _t
+    try:
+        st_ = json.loads(NHANH_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        st_ = {}
+    now = _t.time()
+    for n in nicks(settings):
+        nm = n["name"]
+        if not n.get("logged_in") or not n.get("enabled", True):
+            continue
+        if progress(nm):  # đang đọc đầy đủ
+            continue
+        due = st_.get(nm, {}).get("sau", 0)
+        if now < due:
+            continue
+        h = datetime.now().hour
+        gap = random.uniform(8, 13) if 6 <= h < 24 else random.uniform(30, 45)
+        st_[nm] = {"sau": now + gap * 60, "luc": datetime.now().strftime("%H:%M")}
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        NHANH_FILE.write_text(json.dumps(st_), encoding="utf-8")
+        log(f"Cập nhật nhanh thông báo/tin nhắn nick «{nm}»...")
+        try:
+            got = cap_nhat_nhanh(settings, nm, log)
+            if "_dung" in got:
+                st_[nm]["sau"] = now + 6 * 3600  # Facebook bắt xác minh: nghỉ 6 tiếng, không đọc dồn
+                NHANH_FILE.write_text(json.dumps(st_), encoding="utf-8")
+        except Exception as e:
+            log(f"! Cập nhật nhanh lỗi: {str(e)[:100]}")
+        return
