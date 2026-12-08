@@ -621,6 +621,11 @@ def main():
             run_once()
         except Exception as e:
             log(f"! Lỗi vòng lặp: {e}")
+        try:  # bài Facebook hẹn giờ (nếu có)
+            from core import fb_post
+            fb_post.xu_ly_lich(load_settings(), log)
+        except Exception as e:
+            log(f"! Lỗi bài hẹn giờ Facebook: {e}")
         for _ in range(4):
             if stop_flag.exists():  # người dùng bấm "Tắt hẳn tool" trong giao diện
                 stop_flag.unlink(missing_ok=True)

@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.16 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook cá nhân: hẹn giờ đăng bài (chọn ngày giờ, giờ thật lệch ngẫu nhiên 0-7 phút, tối đa 3 bài/ngày/nick, bộ đăng tự động đang bật thì tới giờ tự đăng; lỡ giờ quá 3 tiếng thì bỏ, không đăng muộn). Xem và hủy bài đã hẹn ngay trong app.
+
 ## 2.13.15 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook cá nhân: mục «Đăng bài lên tường». AI viết nháp giọng miền Nam (tránh từ dễ vi phạm), bác đọc và sửa, rồi chọn «Soạn sẵn trong Chrome» (bác tự bấm Đăng) hoặc «Đăng tự động» (gõ chậm như người, phải tick xác nhận, tối đa 3 bài/ngày/nick). Có thể kèm ảnh. Chưa có hẹn giờ.
 

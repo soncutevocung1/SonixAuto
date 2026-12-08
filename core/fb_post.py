@@ -171,3 +171,73 @@ def chay_viec(settings, vid, log=print) -> dict:
           "trang_thai": ("đã đăng" if che_do == "dang" else "đã soạn sẵn") if res["ok"] else "lỗi", "loi": res["loi"]})
     ket_qua_file(vid).write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
     return res
+
+
+# ---------------- Hẹn giờ đăng (bộ đăng tự động đang bật thì tới giờ tự đăng) ----------------
+LICH_FILE = DATA_DIR / "fb_lich.json"
+QUA_HAN_PHUT = 180  # lỡ giờ quá 3 tiếng (máy tắt, bộ đăng tắt) thì bỏ, không đăng muộn
+
+
+def lich() -> list:
+    try:
+        return json.loads(LICH_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def _luu_lich(items):
+    LICH_FILE.write_text(json.dumps(items[-200:], ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def hen_gio(nick, text, anh, gio: datetime) -> str:
+    """Thêm bài hẹn giờ. Trả về thông báo lỗi (rỗng = ổn). Giờ đăng thật lệch ngẫu nhiên 0-7 phút cho giống người."""
+    if not text.strip():
+        return "Bài trống."
+    bad = caption.check_policy(text)
+    if bad:
+        return "Bài có từ dễ vi phạm: " + ", ".join(bad) + ". Sửa lại rồi hẹn."
+    if gio <= datetime.now():
+        return "Giờ hẹn phải ở tương lai."
+    cung_ngay = [x for x in lich() if x.get("nick") == nick and x.get("trang_thai") == "chờ" and x["gio"][:10] == gio.strftime("%Y-%m-%d")]
+    if len(cung_ngay) + da_dang_hom_nay(nick) * (gio.date() == datetime.now().date()) >= MAX_NGAY:
+        return f"Ngày đó nick đã đủ {MAX_NGAY} bài (tính cả bài đã hẹn)."
+    items = lich()
+    from datetime import timedelta
+    chay = gio + timedelta(minutes=random.randint(0, 7))
+    items.append({"id": datetime.now().strftime("%Y%m%d%H%M%S") + f"{random.randint(0, 99):02d}", "nick": nick, "text": text, "anh": anh,
+                  "gio": gio.strftime("%Y-%m-%d %H:%M"), "chay_luc": chay.strftime("%Y-%m-%d %H:%M"), "trang_thai": "chờ", "loi": ""})
+    _luu_lich(items)
+    return ""
+
+
+def huy_hen(lid):
+    items = lich()
+    for x in items:
+        if x["id"] == lid and x.get("trang_thai") == "chờ":
+            x["trang_thai"] = "hủy"
+    _luu_lich(items)
+
+
+def xu_ly_lich(settings, log=print):
+    """Gọi từ bộ đăng tự động mỗi vòng: tới giờ thì đăng (mỗi lần 1 bài)."""
+    items = lich()
+    now = datetime.now()
+    for x in items:
+        if x.get("trang_thai") != "chờ":
+            continue
+        chay = datetime.strptime(x["chay_luc"], "%Y-%m-%d %H:%M")
+        if now < chay:
+            continue
+        if (now - chay).total_seconds() > QUA_HAN_PHUT * 60:
+            x["trang_thai"], x["loi"] = "bỏ lỡ", "Quá giờ hẹn mà bộ đăng chưa chạy, không đăng muộn."
+            continue
+        x["trang_thai"] = "đang đăng"
+        _luu_lich(items)
+        log(f"Hẹn giờ: đăng bài lên tường nick «{x['nick']}»...")
+        vid = tao_viec(x["nick"], x["text"], x.get("anh") or [], "dang")
+        r = chay_viec(settings, vid, log)
+        x["trang_thai"] = "đã đăng" if r.get("ok") else "lỗi"
+        x["loi"] = r.get("loi", "")
+        _luu_lich(items)
+        return
+    _luu_lich(items)

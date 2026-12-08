@@ -1,7 +1,7 @@
 {
- "version": "2.13.15",
- "built_at": "2026-12-08T06:51:43Z",
- "notes": "- Facebook cá nhân: mục «Đăng bài lên tường». AI viết nháp giọng miền Nam (tránh từ dễ vi phạm), bác đọc và sửa, rồi chọn «Soạn sẵn trong Chrome» (bác tự bấm Đăng) hoặc «Đăng tự động» (gõ chậm như người, phải tick xác nhận, tối đa 3 bài/ngày/nick). Có thể kèm ảnh. Chưa có hẹn giờ.",
+ "version": "2.13.16",
+ "built_at": "2026-12-08T07:15:40Z",
+ "notes": "- Facebook cá nhân: hẹn giờ đăng bài (chọn ngày giờ, giờ thật lệch ngẫu nhiên 0-7 phút, tối đa 3 bài/ngày/nick, bộ đăng tự động đang bật thì tới giờ tự đăng; lỡ giờ quá 3 tiếng thì bỏ, không đăng muộn). Xem và hủy bài đã hẹn ngay trong app.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "173c8ae514ad7e67cdd4600af15f61218b6e15f246dd841e24f541944d4f6dee",
-   "size": 60495
+   "sha256": "9e87d8fd872c7400f1d0c0e81a52403edb66a7e37594ed94fd88bde42127b699",
+   "size": 60865
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "a33f3ecf2c45a65306e094d7a0abaf97c12bbed327852d411d2a512a21990bee",
+   "sha256": "4bbdc6959a58cda2c263aaea70ed1a33777fa3132998b3f623872bfd0bef1799",
    "size": 8
   },
   {
@@ -230,13 +230,13 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "dfc22f62b8cad0089022d618a40a6b3c804b4b844cc5d08c05643c6e25515861",
-   "size": 9573
+   "sha256": "586d83d87aa2ee1ae2798e342fb61b0d2868a50861d831eda083a07cb6e5a39c",
+   "size": 12544
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "4c73a644bc0fa909ba56da7ceb1769d25333aa3513117a063fa848b691e15e61",
-   "size": 53651
+   "sha256": "54627ce1832c5055a830192ff3cb4e68d192c5b7773951e539671b714291707e",
+   "size": 55732
   },
   {
    "path": "core/fbq.py",
@@ -425,8 +425,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "ac2892e905ce314e49678d4b64fa9e0886306254677ba756dffea8e3f9aaf334",
-   "size": 33292
+   "sha256": "5579f1b25f9386bdf274ff1257375b2dccf843c2f66170085770ba502eee4e9b",
+   "size": 33531
   },
   {
    "path": "tao_manifest.py",

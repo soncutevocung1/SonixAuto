@@ -720,6 +720,35 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
         else:
             st.session_state[f"fbp_res_{k}"] = {"ok": False, "loi": "Quá lâu chưa có kết quả. Xem Nhật ký việc nền."}
         st.rerun()
+    with st.expander("⏰ Hẹn giờ đăng bài này"):
+        from datetime import datetime as _dt, timedelta as _td
+        d1, d2, d3 = st.columns([1, 1, 1], vertical_alignment="bottom")
+        ngay = d1.date_input("Ngày", value=_dt.now().date(), key=f"fbp_ngay_{k}", format="DD/MM/YYYY")
+        gio = d2.time_input("Giờ", value=(_dt.now() + _td(hours=1)).time().replace(second=0, microsecond=0), key=f"fbp_gio_{k}", step=900)
+        if d3.button("Hẹn giờ", key=f"fbp_hen_{k}", width="stretch", disabled=not (txt.strip() and ok)):
+            paths = []
+            if imgs:
+                fb_post.VIEC_DIR.mkdir(parents=True, exist_ok=True)
+                for i, f in enumerate(imgs):
+                    pth = fb_post.VIEC_DIR / f"{int(time.time())}_{i}_{f.name}"
+                    pth.write_bytes(f.getvalue())
+                    paths.append(str(pth))
+            err = fb_post.hen_gio(nm, txt, paths, _dt.combine(ngay, gio))
+            if err:
+                st.warning(err)
+            else:
+                st.success("Đã hẹn giờ. Bộ đăng tự động phải đang BẬT thì tới giờ mới đăng (giờ thật lệch ngẫu nhiên 0-7 phút).")
+        st.caption("Cần tick ô xác nhận ở trên. Tới giờ tool tự gõ và đăng như nút «Đăng tự động».")
+        cho = [x for x in fb_post.lich() if x["nick"] == nm and x["trang_thai"] in ("chờ", "đang đăng")]
+        for x in cho:
+            c1, c2 = st.columns([5, 1], vertical_alignment="center")
+            c1.markdown(f"🕒 **{x['gio']}** · {x['trang_thai']}  \n{x['text'][:100]}")
+            if x["trang_thai"] == "chờ" and c2.button("Hủy", key=f"fbp_huy_{x['id']}", width="stretch"):
+                fb_post.huy_hen(x["id"])
+                st.rerun()
+        xong = [x for x in fb_post.lich() if x["nick"] == nm and x["trang_thai"] in ("đã đăng", "lỗi", "bỏ lỡ")][-5:][::-1]
+        for x in xong:
+            st.caption(f"{x['gio']} · {x['trang_thai']}" + (f" · ⚠ {x['loi']}" if x.get("loi") else "") + f" · {x['text'][:60]}")
     r = st.session_state.get(f"fbp_res_{k}")
     if r:
         if r.get("ok"):
