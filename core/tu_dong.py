@@ -72,7 +72,8 @@ def luu_cai_dung(S: dict, pc: str, c: dict):
 
 def lich_dung(S: dict) -> list:
     """[(phong cách, cài đặt)] các phong cách đang BẬT dựng tự động."""
-    return [(pc, cai_dung(S, pc)) for pc in (S.get("edit_tu_dong") or {}) if cai_dung(S, pc).get("bat")]
+    ds = list(S.get("edit_tu_dong") or {}) or (["Reup Aff"] if "sp" in (S.get("tu_dong") or {}) else [])
+    return [(pc, cai_dung(S, pc)) for pc in ds if cai_dung(S, pc).get("bat")]
 
 
 # ------------------------------- nhật ký các lần chạy -------------------------------
