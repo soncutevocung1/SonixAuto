@@ -1,6 +1,7 @@
 """Tab Edit video: kịch bản (AI học kênh tham khảo) -> giọng (Vbee / miễn phí) -> chọn cảnh -> dự án CapCut."""
 import json
 import time
+import tempfile
 from pathlib import Path
 
 import streamlit as st
@@ -140,14 +141,43 @@ def _eleven(S):
             st.rerun()
 
 
+def _omnivoice(S):
+    from . import giong_cua_toi as omnivoice
+    c = st.columns(2)
+    c[0].text_input("Thư mục OmniVoice", S.get("omnivoice_dir") or omnivoice.THU_MUC_MAC_DINH, key="ev_omni_dir",
+                    on_change=_set, args=(S, "omnivoice_dir", "ev_omni_dir"))
+    c[1].number_input("Tốc độ", 0.7, 1.5, float(S.get("omni_speed") or 1.0), 0.05,
+                      key="ev_omni_speed", on_change=_set, args=(S, "omni_speed", "ev_omni_speed"))
+    ly_do = omnivoice.kiem_tra(S)
+    if ly_do:
+        st.warning(ly_do + ". Máy này sẽ tự dùng Vbee/giọng miễn phí thay.")
+    else:
+        st.caption("Đọc bằng giọng bác đã huấn luyện, chạy trên card đồ họa của máy, không tốn tiền. "
+                   "Mỗi 10 giây giọng mất khoảng 8-10 giây. Lỗi thì tự chuyển sang Vbee (nếu có mã) "
+                   "hoặc giọng miễn phí.")
+        if st.button("Nghe thử giọng của tôi", key="ev_omni_test"):
+            out = Path(tempfile.gettempdir()) / "sonix_omni_thu.mp3"
+            with st.spinner("Đang đọc thử (lần đầu mất khoảng nửa phút để nạp mô hình)..."):
+                try:
+                    omnivoice.tao_giong("Dạ em chào các bác, hôm nay em chia sẻ cho các bác cách dùng "
+                                        "đạm cá amino cho cây cà phê.", out, S, log=lambda s: None)
+                    st.audio(str(out))
+                except Exception as e:
+                    st.error(str(e))
+
+
 def _voice_settings(S):
-    ten = {"vbee": "Vbee (trả phí)", "eleven": "ElevenLabs (trả phí)", "mien_phi": "Miễn phí (Microsoft)"}
+    ten = {"omnivoice": "Giọng của tôi (miễn phí)", "vbee": "Vbee (trả phí)", "eleven": "ElevenLabs (trả phí)",
+           "mien_phi": "Miễn phí (Microsoft)"}
     cur_eng = S.get("edit_voice_engine", "vbee")
     eng = st.radio("Giọng đọc", list(ten), horizontal=True, key="ev_engine",
-                   index=list(ten).index(cur_eng) if cur_eng in ten else 0, format_func=ten.get,
+                   index=list(ten).index(cur_eng) if cur_eng in ten else 1, format_func=ten.get,
                    on_change=_set, args=(S, "edit_voice_engine", "ev_engine"))
     if eng == "eleven":
         _eleven(S)
+        return
+    if eng == "omnivoice":
+        _omnivoice(S)
         return
     c = st.columns(2)
     if eng == "vbee":
