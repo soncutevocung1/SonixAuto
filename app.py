@@ -735,10 +735,10 @@ def warn_nocover():
 
 
 # ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn cột trái) ----------
-SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_EDIT, SEC_QL = (
-    "home", "tiktok", "facebook", "shopee", "edit", "quanly")
+SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_YT, SEC_EDIT, SEC_QL = (
+    "home", "tiktok", "facebook", "shopee", "youtube", "edit", "quanly")
 SEC_TITLES = {SEC_HOME: "Trang chủ - Vườn Vui Vẻ", SEC_TIKTOK: "Vườn TikTok", SEC_FB: "Vườn Facebook",
-              SEC_SHOPEE: "Vườn Shopee", SEC_EDIT: "Xưởng Dựng Phim", SEC_QL: "Ban quản lý vườn"}
+              SEC_SHOPEE: "Vườn Shopee", SEC_YT: "Vườn YouTube", SEC_EDIT: "Xưởng Dựng Phim", SEC_QL: "Ban quản lý vườn"}
 st.markdown("<style>[data-testid=\"stSidebar\"],[data-testid=\"stSidebarCollapsedControl\"],"
             "[data-testid=\"stExpandSidebarButton\"]{display:none!important}"
             ".st-key-back_home button{font-weight:700}</style>", unsafe_allow_html=True)
@@ -761,17 +761,21 @@ if _sec == SEC_HOME:
     _hh[0].markdown(ui.nav_css(_sec), unsafe_allow_html=True)
     _pc, _tc = _hh[1], _hh[2]
 else:  # trong khu làm việc: nút quay lại (hoặc nhấn Esc) + tiêu đề
-    _hh = st.columns([1.5, 6, 2.6, 1.1], vertical_alignment="center")
+    _hh = st.columns([1.5, 6, 3.4, 1.1], vertical_alignment="center")
     _hh[0].button("Trang chủ", icon=":material/arrow_back:", key="back_home", on_click=_goto, args=(SEC_HOME,),
                   width="stretch", help="Về Trang chủ (phím Esc)")
     _hh[1].markdown(ui.nav_css(_sec) + ui.hero_html(_sec, SEC_TITLES[_sec]), unsafe_allow_html=True)
     _pc, _tc = _hh[2], _hh[3]
 with _pc:
-    st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
     if not _alive and _sec != SEC_HOME:
-        st.button("Bật bộ đăng", icon=":material/play_arrow:", key="top_start", type="primary",
-                  on_click=_start_runner, width="stretch")
+        _p1, _p2 = st.columns([3, 2], vertical_alignment="center")
+        _p1.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
+        _p2.button("Bật bộ đăng", icon=":material/play_arrow:", key="top_start", type="primary",
+                   on_click=_start_runner, width="stretch")
+    else:
+        st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
 _dk = ui.mode(S) == "dark"
+_tc.markdown(ui.theme_switch_html(_dk), unsafe_allow_html=True)
 if _tc.button("Sáng" if _dk else "Tối", key="top_theme", width="stretch",
               icon=":material/light_mode:" if _dk else ":material/dark_mode:", help="Chuyển giao diện sáng / tối"):
     S["ui_theme"] = "light" if _dk else "dark"
@@ -781,7 +785,7 @@ components.html("""<script>(function(){var P=window.parent;if(P.__sxEsc)return;P
 P.document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;
 var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
 if(P.document.querySelector('[data-baseweb="popover"],[role="dialog"]'))return;
-var b=P.document.querySelector('.st-key-back_home button');if(b)b.click();});})();</script>""", height=0)
+var b=P.document.querySelector('.st-key-back_home button');if(b)b.click();});})();(function(){var P=window.parent;if(P.__sxTheme)return;P.__sxTheme=true;P.document.addEventListener('click',function(e){var s=e.target.closest&&e.target.closest('.u447-b');if(!s)return;s.setAttribute('aria-checked',String(s.getAttribute('aria-checked')!=='true'));var h=P.document.querySelector('.st-key-top_theme button');if(h)setTimeout(function(){h.click()},650);});})();</script>""", height=0)
 sys_alerts()
 if _sec == SEC_HOME:
     from core import home_ui
@@ -795,6 +799,11 @@ if _sec == SEC_EDIT:
     edit_ui.render(S)
     with st.expander("Báo lỗi với Admin (Sonix Edit Video)"):
         tg_ui.render_bao_loi(S, "edit")
+    st.stop()
+if _sec == SEC_YT:
+    with st.container(border=True):
+        st.info("Mục này để dành cho YouTube Shorts (kênh Nhật Ký Sinh Tồn): đăng Shorts, hẹn giờ, theo dõi lượt xem. "
+                "Làm sau khi Facebook xong.")
     st.stop()
 if _sec == SEC_SHOPEE:
     with st.container(border=True):

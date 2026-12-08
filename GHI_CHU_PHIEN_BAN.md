@@ -1,5 +1,10 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.1 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
+- Giao diện dàn rộng theo cửa sổ (hết khoảng trống hai bên). Thẻ từng kênh ở Trang chủ tự trượt lại cả khi Windows tắt hiệu ứng động.
+- Công tắc sáng/tối kiểu ngày-đêm. Canh thẳng hàng thanh trạng thái, nút Bật bộ đăng, công tắc; ô nhập và nút Chọn trong các tab.
+- Trang chủ: Shopee đứng cạnh Facebook, thêm YouTube (Vườn YouTube, sắp khai trương).
+
 ## 2.13.0 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng, chưa phát hành)
 - Giao diện mới: Trang chủ "Vườn Vui Vẻ" (tổng quan hôm nay, biểu đồ ngày/tuần/tháng, ngày trống khoanh đỏ), bỏ cột trái, bỏ thanh tab ngang; bấm thẻ khu để vào, nút Trang chủ hoặc phím Esc để quay lại.
 - Nhật ký về Trang chủ. Báo lỗi: dán ảnh bằng Ctrl+V hoặc tải ảnh lên (bỏ chụp sau 8 giây).

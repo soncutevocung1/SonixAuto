@@ -1,7 +1,7 @@
 {
- "version": "2.13.0",
- "built_at": "2026-12-07T14:38:47Z",
- "notes": "- Giao diện mới: Trang chủ \"Vườn Vui Vẻ\" (tổng quan hôm nay, biểu đồ ngày/tuần/tháng, ngày trống khoanh đỏ), bỏ cột trái, bỏ thanh tab ngang; bấm thẻ khu để vào, nút Trang chủ hoặc phím Esc để quay lại.\n- Nhật ký về Trang chủ. Báo lỗi: dán ảnh bằng Ctrl+V hoặc tải ảnh lên (bỏ chụp sau 8 giây).\n- Thẻ TikTok/Facebook/Edit trượt từng kênh.",
+ "version": "2.13.1",
+ "built_at": "2026-12-08T00:58:26Z",
+ "notes": "- Giao diện dàn rộng theo cửa sổ (hết khoảng trống hai bên). Thẻ từng kênh ở Trang chủ tự trượt lại cả khi Windows tắt hiệu ứng động.\n- Công tắc sáng/tối kiểu ngày-đêm. Canh thẳng hàng thanh trạng thái, nút Bật bộ đăng, công tắc; ô nhập và nút Chọn trong các tab.\n- Trang chủ: Shopee đứng cạnh Facebook, thêm YouTube (Vườn YouTube, sắp khai trương).",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "7ef22687cfbba65a03535fbc33ec5729813ae7b3ce078b9aefcd1ac8e3174d28",
-   "size": 55161
+   "sha256": "098a12d08d5af225e279ba7609f77dc074e3cce096575c84cadb2e6befda1659",
+   "size": 55673
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "127662056a25294fe93b2d6c4c05c9f6e1556c55a1cfcd02fef79f33b08be2d6",
+   "sha256": "bc22b99a7fc3951d950bc9b116f003a08c141d8397951f3f6b94fed929aa5abd",
    "size": 7
   },
   {
    "path": "app.py",
-   "sha256": "17fd5f3e2337cd381f87a211b06e3f6b73fd6083af42733eb1b6de7fddc36f2f",
-   "size": 149982
+   "sha256": "594970f342d5534f74622893936d1f63b2096e3eefec497f3414ad86fac13e93",
+   "size": 150874
   },
   {
    "path": "assets/sonix.ico",
@@ -205,8 +205,8 @@
   },
   {
    "path": "core/home_ui.py",
-   "sha256": "9e8e1aad587ff2c83192e0cf04fb9c2ef9da8425b8ebfce0089d9c3ae8b5567a",
-   "size": 22069
+   "sha256": "01d5fd2e11898316bc5d248053ae41f8414c2480c95a8441eaf3d9c86605dbf8",
+   "size": 22485
   },
   {
    "path": "core/khuon.py",
@@ -315,8 +315,8 @@
   },
   {
    "path": "core/ui.py",
-   "sha256": "bbe62d44946852fc6fa01fbcbfc9c574d97edcc936a89004f0d8e49e3b7fe61e",
-   "size": 17312
+   "sha256": "6729f335223330add8a14b18ed8839816ff9c9c75eed3ace64ec7465d0e8d202",
+   "size": 24604
   },
   {
    "path": "core/updater.py",

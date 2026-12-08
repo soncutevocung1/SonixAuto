@@ -14,6 +14,7 @@ ROOMS = [
     ("tiktok", "Vườn TikTok", "Duyệt video, hẹn giờ, kênh, sản phẩm", "#ec4899", "#f97316", "🎬"),
     ("facebook", "Vườn Facebook", "Bài viết, Reels, nhóm, hộp thư khách", "#1877f2", "#06b6d4", "👍"),
     ("shopee", "Vườn Shopee", "Sắp khai trương", "#f97316", "#facc15", "🛍️"),
+    ("youtube", "Vườn YouTube", "Shorts kênh Nhật Ký Sinh Tồn (sắp khai trương)", "#ef4444", "#f97316", "▶️"),
     ("edit", "Xưởng Dựng Phim", "Dựng video CapCut, lồng tiếng", "#7c3aed", "#6366f1", "✂️"),
     ("quanly", "Ban quản lý vườn", "Cài đặt, nhật ký, báo lỗi Admin", "#475569", "#64748b", "🧰"),
 ]
@@ -38,7 +39,7 @@ CSS = """<style>
 .hv-ring div{width:74px;height:74px;border-radius:50%;background:#047857;display:grid;place-items:center;text-align:center;
   font:800 22px/1 Montserrat,sans-serif}
 .hv-ring small{display:block;font:600 10.5px 'Be Vietnam Pro',sans-serif;opacity:.85;margin-top:2px}
-.hv-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.hv-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:20px}
 .hv-pf{border-radius:18px;padding:14px 16px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.38);backdrop-filter:blur(8px)}
 .hv-pf .h{display:flex;align-items:center;gap:8px;font:800 14px Montserrat,sans-serif}
 .hv-pf .h i{font-style:normal;width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.28);display:grid;place-items:center;font-size:16px}
@@ -55,7 +56,7 @@ CSS = """<style>
 .hv-stat{border-radius:16px;padding:12px 15px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.35);
   backdrop-filter:blur(8px)}
 .hv-stat .l{font-size:12px;font-weight:600;opacity:.92}.hv-stat .v{font:800 28px/1.1 Montserrat,sans-serif}
-.hv-zones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:18px 0 22px}
+.hv-zones{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin:18px 0 22px}
 @media (max-width:1100px){.hv-zones{grid-template-columns:repeat(3,minmax(0,1fr))}.hv-stats{grid-template-columns:repeat(2,1fr)}}
 .hv-zone{position:relative;display:block;border-radius:20px;padding:16px 16px 14px;color:#fff!important;overflow:hidden;
   text-decoration:none!important;background:linear-gradient(145deg,var(--a),var(--b));
@@ -129,14 +130,14 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
         if fb_item:
             return fb_item[1].split(": ", 1)[-1].capitalize(), ("#4ade80" if fb_item[0] else "#fbbf24")
         return "Chưa nối trang", "#fbbf24"
-    if key == "shopee":
+    if key in ("shopee", "youtube"):
         return "Sắp khai trương", "#cbd5e1"
     if key == "edit":
         return "Sẵn sàng", "#4ade80"
     return (f"{n_err} lỗi cần xem", "#f87171") if n_err else ("Mọi thứ ổn", "#4ade80")
 
 
-PF_META = {"tiktok": ("TikTok", "🎬"), "facebook": ("Facebook", "👍"), "edit": ("Edit video", "✂️"), "shopee": ("Shopee", "🛍️")}
+PF_META = {"tiktok": ("TikTok", "🎬"), "facebook": ("Facebook", "👍"), "edit": ("Edit video", "✂️"), "shopee": ("Shopee", "🛍️"), "youtube": ("YouTube", "▶️")}
 
 
 def _slide(c, title, done, plan, target, hint):
@@ -194,9 +195,9 @@ def _pf_card(c, S):
             f'<div class="dots">{dots}</div></div>')
 
 
-def _shopee_card():
-    return ('<div class="hv-pf"><div class="h"><i>🛍️</i>Shopee</div><div class="big">–</div><div class="u">Sẽ mở sau khi '
-            'Facebook xong</div><div class="pb"><b style="width:0"></b></div><span class="hv-badge off">Sắp khai trương</span></div>')
+def _soon_card(ico, name, note):
+    return (f'<div class="hv-pf"><div class="h"><i>{ico}</i>{name}</div><div class="big">–</div><div class="u">{note}</div>'
+            '<div class="pb"><b style="width:0"></b></div><span class="hv-badge off">Sắp khai trương</span></div>')
 
 
 def _chart(S):
@@ -205,7 +206,7 @@ def _chart(S):
     import pandas as pd
     with st.container(border=True):
         st.markdown('<div class="hv-card-t">Biểu đồ hoạt động</div>', unsafe_allow_html=True)
-        c1, c2, c3 = st.columns([1.1, 1.2, 2.2], vertical_alignment="bottom")
+        c1, c2, c3 = st.columns([1.1, 1.2, 2.2], vertical_alignment="top")
         view = c1.segmented_control("Xem theo", ["Ngày", "Tuần", "Tháng"], default="Tuần", key="hv_view") or "Tuần"
         anchor = c2.date_input({"Ngày": "Chọn ngày", "Tuần": "Chọn 1 ngày trong tuần", "Tháng": "Chọn 1 ngày trong tháng"}[view],
                                date.today(), format="DD/MM/YYYY", key="hv_anchor")
@@ -294,7 +295,9 @@ def render(S, alive, goto, start, avatar, render_log=None):
     fb_item = next((i for i in items if i[1].startswith("Facebook")), None)
     img = f'<img class="hv-av" src="{avatar}" alt="">' if avatar else '<div class="hv-av"></div>'
     cards = tong_quan.today_cards(S)
-    pf_html = "".join(_pf_card(c, S) for c in cards) + _shopee_card()
+    by = {c["key"]: _pf_card(c, S) for c in cards}  # thứ tự: TikTok, Facebook, Shopee, YouTube, Edit video
+    pf_html = (by["tiktok"] + by["facebook"] + _soon_card("🛍️", "Shopee", "Sẽ mở sau khi Facebook xong")
+               + _soon_card("▶️", "YouTube", "Shorts kênh Nhật Ký Sinh Tồn") + by["edit"])
     st.markdown(CSS + f"""<div class="hv-hero"><div class="hv-top">{img}
 <div class="hv-hi"><div class="hv-date">{wd}, {now:%d/%m/%Y}</div>
 <div class="hv-h1">Chào {name}, buổi {part} nhé!</div><div class="hv-sub">{sub}</div></div>
