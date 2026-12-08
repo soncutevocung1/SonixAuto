@@ -1,0 +1,314 @@
+"""Giao diện làm tự động: tab Edit Video > Tự động (lịch DỰNG theo phong cách) và tab TikTok > Tự động (luật ĐĂNG:
+chia giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc, âm gốc, lịch đăng). Khung Trạng thái dùng chung."""
+import html
+import time
+from datetime import datetime
+from datetime import time as dtime
+from pathlib import Path
+
+import streamlit as st
+
+from . import edit_job, kich_ban, tu_dong
+from . import products as prod
+from .config import save_settings
+
+VIS = {"public": "Mọi người", "friends": "Bạn bè", "private": "Chỉ mình tôi (đăng thử)"}
+DISC = {"own_brand": "Thương hiệu của bạn", "branded": "Nội dung định hướng thương hiệu", "none": "Không khai báo"}
+MAU_SHOP = ["#f59e0b,#ef4444", "#2563eb,#06b6d4"]
+
+
+def _gio(s, mac):
+    try:
+        h, m = map(int, str(s).split(":"))
+        return dtime(h, m)
+    except Exception:
+        return mac
+
+
+def _the(text, mau, nho=False):
+    pad = "4px 10px" if nho else "6px 12px"
+    return (f"<span style='display:inline-block;padding:{pad};margin:2px 4px 2px 0;border-radius:12px;font-weight:700;"
+            f"color:#fff;background:linear-gradient(135deg,{mau});font-size:{'12px' if nho else '14px'}'>"
+            f"{html.escape(text)}</span>")
+
+
+def _ngay_gio(s):
+    """'2026-12-08 21:00' -> '21:00 · 08/12'."""
+    try:
+        d = datetime.strptime(s, tu_dong.FMT)
+        return d.strftime("%H:%M · %d/%m")
+    except Exception:
+        return s or ""
+
+
+# ------------------------------- trạng thái (dùng chung) -------------------------------
+def trang_thai(S, kenh=""):
+    ls = tu_dong.lich_su()
+    dang = tu_dong.dang_dung()
+    with st.container(border=True):
+        st.markdown("**Trạng thái làm tự động**")
+        that = [r for r in ls if not r.get("bo_qua")]
+        if not that:
+            st.caption("Chưa chạy lần nào. Bật lịch dựng ở tab Edit Video → Tự động (hoặc bấm Dựng ngay).")
+        else:
+            r = that[-1]
+            buoc = [("Bắt đầu dựng", r.get("bat_dau"), ""),
+                    ("Dựng xong", r.get("dung_xong"), f"{r.get('so_dung', 0)}/{r.get('so_muon', '?')} video"
+                     if r.get("dung_xong") else ("đang dựng..." if dang else "")),
+                    ("Đã lên TikTok hẹn giờ", r.get("dang_xong"),
+                     "" if r.get("dang_xong") or not r.get("dung_xong") else
+                     f"còn {tu_dong.con_chua_len(r.get('kenh', ''))} video..."),
+                    ("Tắt máy", r.get("tat_may") if r.get("tat_may_bat") else "không bật", "")]
+            o = []
+            for i, (ten, luc, phu) in enumerate(buoc):
+                xong = bool(luc) and luc != "không bật"
+                mau = "linear-gradient(135deg,#16a34a,#22c55e)" if xong else (
+                    "linear-gradient(135deg,#475569,#64748b)" if luc != "không bật" else "rgba(100,116,139,.25)")
+                o.append(f"<div style='flex:1;min-width:170px;padding:12px 14px;border-radius:16px;background:{mau};"
+                         f"color:#fff'><div style='font-size:12px;opacity:.9'>{i + 1}. {ten}</div>"
+                         f"<div style='font-size:20px;font-weight:800;font-family:Montserrat,sans-serif'>"
+                         f"{html.escape(_ngay_gio(luc) if xong else ('—' if not luc else luc))}</div>"
+                         f"<div style='font-size:12px'>{html.escape(phu)}</div></div>")
+            st.markdown(f"<div style='display:flex;gap:10px;flex-wrap:wrap'>{''.join(o)}</div>",
+                        unsafe_allow_html=True)
+            st.caption(f"Phong cách **{r.get('pc', '')}** · kênh **{r.get('kenh', '')}**"
+                       + (f" · {r['ghi_chu']}" if r.get("ghi_chu") else ""))
+        if kenh:
+            tk = tu_dong.thong_ke(kenh)
+            m = st.columns(3)
+            m[0].metric("Đang phân tích / chờ xếp", tk["dang_phan_tich"])
+            m[1].metric("Chờ tải lên TikTok", tk["cho_dang"])
+            m[2].metric("Đã hẹn giờ / đã đăng", tk["da_hen"])
+            if tk["shop"]:
+                st.markdown("".join(_the(f"{tu_dong.ten_ngan(s)}: {n} video", MAU_SHOP[i % 2])
+                                    for i, (s, n) in enumerate(sorted(tk["shop"].items()))), unsafe_allow_html=True)
+        if ls:
+            with st.expander("Các lần chạy trước"):
+                st.dataframe([{"Ngày": r.get("ngay", ""), "Phong cách": r.get("pc", ""),
+                               "Bắt đầu": _ngay_gio(r.get("bat_dau", "")), "Dựng xong": _ngay_gio(r.get("dung_xong", "")),
+                               "Số video": f"{r.get('so_dung', '')}/{r.get('so_muon', '')}" if r.get("so_muon") else "",
+                               "Lên TikTok xong": _ngay_gio(r.get("dang_xong", "")),
+                               "Tắt máy": _ngay_gio(r.get("tat_may", "")) if r.get("tat_may_bat") else "",
+                               "Ghi chú": r.get("ghi_chu", "")} for r in reversed(ls[-15:])],
+                             hide_index=True, width="stretch")
+
+
+# ------------------------------- tab Edit Video > Tự động -------------------------------
+def tab_dung(S):
+    """Lịch DỰNG tự động: chọn phong cách, mỗi phong cách cài 1 lần (giờ, số video, kênh, nhạc, tắt máy)."""
+    from . import edit_video, phong_cach
+    ds_pc = sorted(set(phong_cach.MAC_DINH) | set(phong_cach.doc_tat_ca()) | set(phong_cach.ds_mau(S)))
+    bat_ds = [pc for pc, _ in tu_dong.lich_dung(S)]
+    if bat_ds:
+        st.markdown("Đang bật: " + "".join(_the(f"{pc} · {tu_dong.cai_dung(S, pc)['gio_dung']}", "#16a34a,#22c55e")
+                                           for pc in bat_ds), unsafe_allow_html=True)
+    cur = S.get("edit_phong_cach") or (ds_pc[0] if ds_pc else "")
+    pc = st.selectbox("Phong cách dựng tự động", ds_pc, index=ds_pc.index(cur) if cur in ds_pc else 0, key="tdd_pc",
+                      help="Mỗi phong cách có lịch riêng, cài 1 lần. Tới giờ app làm đúng quy trình dựng của phong cách đó.")
+    if not pc:
+        return
+    if phong_cach.bo(pc)["quy_trinh"] != "reup_aff":
+        st.info(f"Phong cách **{pc}** ({phong_cach.QUY_TRINH.get(phong_cach.bo(pc)['quy_trinh'], '')}) chưa làm tự động "
+                "được: cần bác chọn video quay xoay mỗi lần. Hiện chỉ phong cách quy trình Reup Aff tự động được.")
+        return
+    c = tu_dong.cai_dung(S, pc)
+    kenhs = [x["name"] for x in S.get("channels", []) if x.get("enabled", True)]
+    k = f"tdd_{pc}"
+    with st.container(border=True):
+        h = st.columns([1.3, 1.1, 2, 1.4], vertical_alignment="bottom")
+        bat = h[0].toggle("BẬT dựng hằng ngày", bool(c.get("bat")), key=f"{k}_bat")
+        gio = h[1].time_input("Giờ bắt đầu dựng", _gio(c.get("gio_dung"), dtime(21, 0)), step=900, key=f"{k}_gio",
+                              help="Dựng buổi tối (máy để yên, tool điều khiển CapCut), video đăng từ sáng hôm sau")
+        kenh = h[2].selectbox("Kênh nhận video", [""] + kenhs,
+                              index=([""] + kenhs).index(c["kenh"]) if c["kenh"] in kenhs else 0,
+                              format_func=lambda x: x or "Chọn kênh", key=f"{k}_kenh")
+        tat = h[3].toggle("Tự tắt máy khi xong", bool(c.get("tat_may")), key=f"{k}_tat",
+                          help="Dựng xong + video đã lên TikTok hẹn giờ hết thì tắt Windows (báo trước 2 phút; "
+                               "muốn hủy: Win+R gõ  shutdown /a). TikTok tự đăng theo giờ hẹn dù máy tắt.")
+        st.markdown("**Số video dựng mỗi sản phẩm**")
+        sps = list(kich_ban.SAN_PHAM)
+        cols = st.columns(len(sps))
+        so = {sp: int(cols[i].number_input(kich_ban.SAN_PHAM[sp]["ten"], 0, tu_dong.GIOI_HAN_NGAY,
+                                           int(c["sp"].get(sp, 0)), key=f"{k}_sp_{sp}"))
+              for i, sp in enumerate(sps)}
+        musics = edit_video.nhac_nen(edit_video.input_root(S))
+        opts = ["none", ""] + [str(m) for m in musics]
+        nhac = st.selectbox("Nhạc nền trong video (CapCut)", opts, index=opts.index(c["nhac"]) if c["nhac"] in opts else 0,
+                            format_func=lambda x: {"none": "Không nhạc (chỉ giọng đọc)",
+                                                   "": "Ngẫu nhiên trong TÀI NGUYÊN"}.get(x, Path(x).stem),
+                            key=f"{k}_nhac")
+        moi = {**c, "bat": bool(bat), "gio_dung": gio.strftime("%H:%M"), "kenh": kenh, "tat_may": bool(tat),
+               "sp": {s: n for s, n in so.items() if n}, "nhac": nhac}
+        if moi != c:
+            if moi["bat"] and not c.get("bat") and time.strftime("%H:%M") >= moi["gio_dung"] \
+                    and not tu_dong.lan_hom_nay(pc):
+                tu_dong.bo_qua_hom_nay(pc, "bật sau giờ dựng: bắt đầu từ ngày mai")  # không dựng bất ngờ lúc vừa bật
+            tu_dong.luu_cai_dung(S, pc, moi)
+        tong = sum(so.values())
+        st.markdown("".join([_the(f"{tong} video / ngày", "#7c3aed,#db2777"),
+                             _the(f"Dựng lúc {gio.strftime('%H:%M')}", "#2563eb,#06b6d4"),
+                             _the(f"Vào kênh {kenh or '?'}", "#0d9488,#22c55e"),
+                             _the("Tắt máy khi xong" if tat else "Không tắt máy", "#475569,#6366f1")]),
+                    unsafe_allow_html=True)
+        st.caption("Gắn giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc TikTok, giờ đăng: cài ở **TikTok → Tự động**.")
+        from .config import edit_co_ai
+        if not edit_co_ai(S):
+            st.warning("Cần AI viết lời: dán Gemini API key ở Cài đặt (miễn phí) hoặc chọn Claude ở tab 1. Kịch bản.")
+        if st.button(f"▶ Dựng ngay {tong} video ({pc})", type="primary",
+                     disabled=tu_dong.dang_dung() or not tong or not kenh or not edit_co_ai(S),
+                     help="Không đợi tới giờ: dựng luôn bây giờ theo cài đặt trên (máy phải để yên lúc xuất CapCut)"):
+            tu_dong.bat_dau_dung(S, pc, ly_do="bấm tay")
+            st.rerun()
+    from .edit_ui import _job_box
+    _job_box("tu_dong_x", "Làm tự động")
+    trang_thai(S, kenh)
+
+
+# ------------------------------- tab TikTok > Tự động -------------------------------
+def _auto_music(S):
+    from .tiktok import AUTO_MUSIC
+    opts = {"none": "Không gắn nhạc (giữ âm thanh gốc)"}
+    opts.update({f"auto::{kk}": v for kk, v in AUTO_MUSIC.items()})
+    for kw in S.get("music_keywords", []):
+        if kw.strip():
+            opts[f"auto::search:{kw.strip()}"] = f"Tự động: tìm nhạc «{kw.strip()}»"
+    return opts
+
+
+def tab_dang(S):
+    """Luật ĐĂNG tự động: kênh, số video/ngày (≤100), khung giờ, nhạc / âm gốc, chia giỏ từng sản phẩm theo shop."""
+    from . import channels as chs
+    from . import db
+    from .config import MODELS, NO_AI, NO_AI_LABEL, ai_key, channel_plan
+    c = tu_dong.cai(S)
+    kenhs = [x["name"] for x in S.get("channels", []) if x.get("enabled", True)]
+    st.header("Đăng tự động: phân tích → gắn giỏ → lên lịch → đăng")
+    with st.container(border=True):
+        st.markdown("**1. Kênh & lịch đăng**")
+        h = st.columns([2, 1, 1, 1], vertical_alignment="bottom")
+        kenh = h[0].selectbox("Kênh đăng", [""] + kenhs, index=([""] + kenhs).index(c["kenh"]) if c["kenh"] in kenhs
+                              else 0, format_func=lambda x: x or "Chọn kênh", key="tda_kenh")
+        so_ngay = h[1].number_input(f"Video / ngày (tối đa {tu_dong.GIOI_HAN_NGAY})", 1, tu_dong.GIOI_HAN_NGAY,
+                                    c["so_ngay"], key="tda_ngay")
+        p = channel_plan(S, kenh) if kenh else S.get("plan", {})
+        d0 = h[2].time_input("Đăng từ", _gio(p.get("start"), dtime(5, 30)), step=900, key="tda_tu")
+        d1 = h[3].time_input("Đăng tới", _gio(p.get("end"), dtime(18, 0)), step=900, key="tda_toi")
+        if kenh and d1 > d0 and (p.get("start"), p.get("end")) != (d0.strftime("%H:%M"), d1.strftime("%H:%M")):
+            S.setdefault("plan_by_channel", {}).setdefault(kenh, dict(S.get("plan", {})))
+            S["plan_by_channel"][kenh].update(start=d0.strftime("%H:%M"), end=d1.strftime("%H:%M"))
+            save_settings(S)
+        phut = (d1.hour * 60 + d1.minute) - (d0.hour * 60 + d0.minute)
+        gap = max(5, (max(60, phut) // int(so_ngay)) // 5 * 5)
+        st.caption(f"{int(so_ngay)} video trong {d0.strftime('%H:%M')}–{d1.strftime('%H:%M')} → cách nhau ~{gap} phút, "
+                   "xen kẽ sản phẩm. Video nhiều hơn số/ngày thì xếp sang ngày sau.")
+
+    with st.container(border=True):
+        st.markdown("**2. Nhạc, âm thanh, caption**")
+        o = st.columns([2.2, 1.2, 1.4, 1.6, 2], vertical_alignment="bottom")
+        mo = _auto_music(S)
+        nhac = o[0].selectbox("Nhạc nền TikTok", list(mo), index=list(mo).index(c["nhac"]) if c["nhac"] in mo else 0,
+                              format_func=mo.get, key="tda_nhac",
+                              help="«Âm thanh Yêu thích đúng sản phẩm»: gắn ở tab Nhạc nền, tool tự chọn bài theo sản phẩm")
+        giu = o[1].toggle("Giữ âm thanh gốc", bool(c.get("giu_am", True)) or nhac == "none", key="tda_giu",
+                          disabled=nhac == "none", help="Tắt = chỉ còn nhạc TikTok (mất giọng đọc)")
+        vis = o[2].selectbox("Người xem", list(VIS), index=list(VIS).index(c.get("nguoi_xem", "public")),
+                             format_func=VIS.get, key="tda_vis")
+        disc = o[3].selectbox("Khai báo nội dung", list(DISC), index=list(DISC).index(c.get("khai_bao", "own_brand")),
+                              format_func=DISC.get, key="tda_disc")
+        ais = [m for m in MODELS if ai_key(S, m)] + [NO_AI]
+        ai0 = c.get("ai") if c.get("ai") in ais else ais[0]
+        ai = o[4].selectbox("AI viết caption", ais, index=ais.index(ai0), key="tda_ai",
+                            format_func=lambda m: MODELS.get(m, NO_AI_LABEL).split("·")[0].strip())
+    if not kenh:
+        st.info("Chọn kênh đăng trước.")
+        return
+    ds_shop = tu_dong.shops(S, kenh)
+    with st.container(border=True):
+        st.markdown("**3. Chia giỏ hàng từng sản phẩm** · số video mỗi ngày gắn giỏ từng shop, chọn đúng sản phẩm trưng bày")
+        items = S.get("items", [])
+        chia, ma_sp, ten_gio = dict(c.get("chia") or {}), dict(c.get("ma_sp") or {}), dict(c.get("ten_gio") or {})
+        tren = st.columns([1.6] + [1, 2.4] * len(ds_shop) + [1.6])
+        tren[0].markdown("**Sản phẩm**")
+        for i, sh in enumerate(ds_shop):
+            tren[1 + 2 * i].markdown(f"**{tu_dong.ten_ngan(sh)}**")
+            tren[2 + 2 * i].markdown(f"**Sản phẩm gắn ({tu_dong.ten_ngan(sh)})**")
+        tren[-1].markdown("**Tên giỏ trên video**")
+        chinh = {tu_dong.item_cua(S, x) for x in ("dam_ca", "tc01", "top_one")}
+        lan_dau = not chia
+        for it in items:
+            key = it["key"]
+            r = st.columns([1.6] + [1, 2.4] * len(ds_shop) + [1.6], vertical_alignment="center")
+            r[0].markdown(f"**{it['name']}**")
+            mac = 5 if lan_dau and key in chinh else 0   # lần đầu: 3 sp chủ lực, mỗi shop 5 video
+            for i, sh in enumerate(ds_shop):
+                n = r[1 + 2 * i].number_input(f"{key}_{sh}", 0, tu_dong.GIOI_HAN_NGAY,
+                                              int((chia.get(key) or {}).get(sh, mac)),
+                                              key=f"tda_n_{key}_{i}", label_visibility="collapsed")
+                chia.setdefault(key, {})[sh] = int(n)
+                ps = tu_dong.san_pham_shop(S, kenh, key, sh)
+                ids = [""] + [str(x["id"]) for x in ps]
+                lab = {str(x["id"]): prod.label(x) for x in ps}
+                cur = str((ma_sp.get(key) or {}).get(sh, ""))
+                v = r[2 + 2 * i].selectbox(f"sp_{key}_{sh}", ids, index=ids.index(cur) if cur in ids else 0,
+                                           key=f"tda_p_{key}_{i}", label_visibility="collapsed",
+                                           format_func=lambda x, lab=lab, ps=ps: lab.get(x, "") if x else
+                                           ("Tự chọn: " + prod.label(ps[0]) if ps else "⚠ Shop này chưa có sản phẩm"))
+                if v:
+                    ma_sp.setdefault(key, {})[sh] = v
+                else:
+                    (ma_sp.get(key) or {}).pop(sh, None)
+            gio_md = prod.resolve(S, kenh, key)[1]
+            t = r[-1].text_input(f"gio_{key}", ten_gio.get(key, "") or gio_md, max_chars=30, key=f"tda_g_{key}",
+                                 label_visibility="collapsed")
+            if t.strip() and t.strip() != gio_md:
+                ten_gio[key] = t.strip()
+            else:
+                ten_gio.pop(key, None)
+        tong_shop = {sh: sum((chia.get(k_) or {}).get(sh, 0) for k_ in chia) for sh in ds_shop}
+        tong = sum(tong_shop.values())
+        st.markdown("".join(_the(f"{tu_dong.ten_ngan(sh)}: {n} video", MAU_SHOP[i % 2])
+                            for i, (sh, n) in enumerate(tong_shop.items()))
+                    + _the(f"Tổng {tong}/{int(so_ngay)} video/ngày", "#7c3aed,#db2777"), unsafe_allow_html=True)
+        if tong > int(so_ngay):
+            st.warning(f"Tổng chia giỏ ({tong}) nhiều hơn số video/ngày ({int(so_ngay)}): phần dư xếp sang ngày sau.")
+        # so với lịch dựng
+        dung = {}
+        for pc, cd in tu_dong.lich_dung(S):
+            if cd.get("kenh") == kenh:
+                for sp, n in cd["sp"].items():
+                    dung[tu_dong.item_cua(S, sp)] = dung.get(tu_dong.item_cua(S, sp), 0) + int(n)
+        lech = [f"{next((x['name'] for x in items if x['key'] == k_), k_)}: dựng {dung.get(k_, 0)}, chia giỏ "
+                f"{sum((chia.get(k_) or {}).values())}" for k_ in set(dung) | {k_ for k_ in chia if sum(chia[k_].values())}
+                if dung.get(k_, 0) != sum((chia.get(k_) or {}).values()) and dung]
+        if lech:
+            st.caption("Số video dựng mỗi ngày (Edit Video → Tự động) khác số chia giỏ: " + " · ".join(lech)
+                       + ". Video dựng ra vẫn chia theo đúng tỉ lệ giỏ ở trên.")
+    moi = {**c, "kenh": kenh, "so_ngay": int(so_ngay), "nhac": nhac, "giu_am": bool(giu) or nhac == "none",
+           "nguoi_xem": vis, "khai_bao": disc, "ai": ai,
+           "chia": {k_: v for k_, v in chia.items() if sum(v.values())}, "ma_sp": ma_sp, "ten_gio": ten_gio}
+    if moi != c:
+        S["tu_dong"] = moi
+        save_settings(S)
+
+    lich = tu_dong.lich_dung(S)
+    with st.container(border=True):
+        st.markdown("**4. Lịch dựng hằng ngày** (cài ở Edit Video → Tự động)")
+        if lich:
+            st.markdown("".join(_the(f"{pc}: {cd['gio_dung']} · {sum(int(v) for v in cd['sp'].values())} video → "
+                                     f"{cd['kenh']}" + (" · tắt máy" if cd.get("tat_may") else ""), "#16a34a,#22c55e")
+                                for pc, cd in lich), unsafe_allow_html=True)
+        else:
+            st.caption("Chưa bật lịch dựng nào. Vào Edit Video → Tự động để bật.")
+        root = S.get("root_folder") or ""
+        san = []
+        if root:
+            dang = db.active_paths()
+            san = [v for v in chs.todo_videos(root, kenh) if str(v) not in dang]
+        if st.button(f"Đăng tự động {len(san)} video đang có trong CHƯA UP của {kenh}", disabled=not san,
+                     help="Video đã dựng sẵn: AI nhận sản phẩm + viết caption, rồi chia giỏ, xếp lịch, xác nhận đăng "
+                          "theo cài đặt trên"):
+            tu_dong.dua_vao_hang(S, kenh, [(v, "") for v in san])
+            from . import worker
+            worker.start()
+            st.rerun()
+    trang_thai(S, kenh)

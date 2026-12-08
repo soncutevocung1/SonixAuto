@@ -836,8 +836,6 @@ if _sec == SEC_HOME:
 if _sec == SEC_EDIT:
     from core import edit_ui, tg_ui
     edit_ui.render(S)
-    with st.expander("Báo lỗi với Admin (Sonix Edit Video)"):
-        tg_ui.render_bao_loi(S, "edit")
     st.stop()
 if _sec == SEC_YT:
     with st.container(border=True):
@@ -899,10 +897,11 @@ if _sec == SEC_TIKTOK:
         st.success(_lmsg)
 if _sec == SEC_TIKTOK:  # 6 tab con của TikTok (chỉ dựng tab đang mở -> nhẹ máy)
     warn_nocover()
-    _t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tổng hợp", "Kênh & sản phẩm", "Nhạc nền", "Tự động"],
+    _t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tổng hợp", "Kênh & sản phẩm", "Nhạc nền", "Tự động",
+                  "Báo lỗi Admin"],
                  key="tab_tiktok", on_change="rerun")
 else:
-    _t = [None] * 7
+    _t = [None] * 8
 
 
 def _show(tab):
@@ -920,7 +919,7 @@ if _sec == SEC_QL:  # Ban quản lý vườn: 3 tab con
     _ql = st.tabs(["Cài đặt", "Báo lỗi Admin"], key="tab_quanly", on_change="rerun")
 else:
     _ql = [None] * 2
-tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _ql[0], _sec_box(SEC_FB), None, _ql[1]]
+tabs = [_t[0], _t[1], _t[2], _t[4], _t[5], _ql[0], _sec_box(SEC_FB), None, _ql[1] or _t[7]]
 TAB_TONGHOP = _t[3]
 CHANNELS = [c for c in S.get("channels", []) if c.get("enabled", True)]
 ROOT = S.get("root_folder", "")

@@ -189,8 +189,13 @@ def main(argv):
             from core import edit_video, tu_dong
             cfg = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
             kenh, ds = cfg["kenh"], []
+            pc = cfg.get("phong_cach") or S.get("edit_phong_cach") or ""
+            if pc:  # dựng theo phong cách của lịch tự động (không đổi phong cách đang chọn trên app)
+                S["edit_phong_cach"] = pc
+                os.environ["SONIX_PHONG_CACH"] = pc
             tong = sum(int(v) for v in cfg["sp"].values())
-            log(f"Làm tự động {tong} video cho kênh {kenh}: " + ", ".join(f"{k} {v}" for k, v in cfg["sp"].items()))
+            log(f"Làm tự động {tong} video ({pc or 'phong cách đang chọn'}) cho kênh {kenh}: "
+                + ", ".join(f"{k} {v}" for k, v in cfg["sp"].items()))
             try:
                 for sp, n in cfg["sp"].items():
                     if int(n) <= 0:
@@ -205,6 +210,7 @@ def main(argv):
             finally:
                 if ds:
                     tu_dong.dua_vao_hang(S, kenh, ds, log=ghi)
+                tu_dong.ghi_moc(pc, dung_xong=time.strftime("%Y-%m-%d %H:%M"), so_dung=len(ds))
             log(f"Đã dựng {len(ds)}/{tong} video. App đang mở sẽ phân tích, gắn giỏ chia đều 2 shop, xếp lịch, đăng.")
         elif kind == "xoay":
             from core import xoay

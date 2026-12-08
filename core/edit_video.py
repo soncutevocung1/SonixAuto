@@ -1,5 +1,6 @@
 """Sonix Edit Video: nối cả quy trình kịch bản -> giọng -> chọn cảnh -> dự án CapCut."""
 import json
+import os
 import random
 import re
 import time
@@ -51,7 +52,8 @@ def _source_dirs(root: Path) -> list:
         return []
     try:
         S = load_settings()
-        src = phong_cach.bo(S["edit_phong_cach"])["source"] if S.get("edit_phong_cach") else ""
+        pc = os.environ.get("SONIX_PHONG_CACH") or S.get("edit_phong_cach")  # việc tự động dựng theo phong cách riêng
+        src = phong_cach.bo(pc)["source"] if pc else ""
     except Exception:
         src = ""
     if src:

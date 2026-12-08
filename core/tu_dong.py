@@ -1,12 +1,17 @@
-"""Làm tự động: dựng N video mỗi sản phẩm -> đưa vào hàng chờ TikTok -> AI viết caption -> tự gắn giỏ đúng shop
-(chia đều 2 shop), giữ âm thanh gốc, không gắn nhạc, xếp lịch (vd 30 video/ngày) -> tự xác nhận đăng.
+"""Làm tự động mỗi ngày: DỰNG (tab Edit Video > Tự động, cài riêng từng phong cách) -> ĐĂNG (tab TikTok > Tự động).
 
-Mục tiêu của anh Sơn: 30 video/ngày = 3 sản phẩm x 10 video; mỗi sản phẩm 5 video gắn giỏ Nông Dược Toàn Cầu (NDTC),
-5 video gắn giỏ Kỹ Thuật Nông Nghiệp Toàn Cầu (KTNNTC).
+Dựng: mỗi phong cách có lịch riêng (bật/tắt, giờ bắt đầu, số video mỗi sản phẩm, kênh nhận, nhạc trong video, tự tắt
+máy khi xong). Tới giờ, bộ đăng (chạy nền) chạy quy trình dựng của phong cách đó, xuất video vào CHƯA UP của kênh rồi đưa
+vào hàng chờ TikTok ở chế độ tự động.
 
-Video tự động có cột tu_dong = 1 trong hàng chờ. Luồng phân tích ngầm (worker) phân tích xong TẤT CẢ video tự động của
-1 kênh thì gọi hoan_tat(): xếp thứ tự xen kẽ sản phẩm, chia shop, gắn giỏ, xếp giờ rồi chuyển sang Chờ đăng.
+Đăng: AI viết caption -> app chia giỏ theo số video bác đặt cho từng sản phẩm ở từng shop (vd Đạm cá: 5 NDTC + 5
+KTNNTC), gắn đúng sản phẩm trưng bày bác chọn, nhạc / âm gốc theo cài đặt, xếp lịch tối đa 100 video/ngày, xác nhận đăng.
+Bộ đăng tải lên + hẹn giờ trên TikTok; tất cả đã lên TikTok thì (nếu bật) tự tắt máy.
+
+Video tự động có cột tu_dong = 1 trong hàng chờ. Luồng phân tích ngầm phân tích xong TẤT CẢ video tự động của 1 kênh
+thì gọi hoan_tat().
 """
+import json
 from datetime import datetime, timedelta
 
 from . import db
@@ -15,44 +20,145 @@ from . import schedule as sch
 
 SHOP_MAC_DINH = ["Nông Dược Toàn Cầu", "Kỹ Thuật Nông Nghiệp Toàn Cầu"]
 VIET_TAT = {"Nông Dược Toàn Cầu": "NDTC", "Kỹ Thuật Nông Nghiệp Toàn Cầu": "KTNNTC"}
+GIOI_HAN_NGAY = 100          # tối đa video / ngày
+CHO_TOI_DA_GIO = 4           # dựng xong quá 4 tiếng mà video vẫn chưa lên TikTok hết thì coi như xong (để còn tắt máy)
+FMT = "%Y-%m-%d %H:%M"
 
 
 def ten_ngan(shop: str) -> str:
     return VIET_TAT.get(shop, shop)
 
 
+# ------------------------------- cài đặt -------------------------------
 def cai(S: dict) -> dict:
-    """Cài đặt làm tự động (lưu trong settings['tu_dong'])."""
+    """Cài đặt ĐĂNG tự động (tab TikTok > Tự động), lưu ở settings['tu_dong']."""
     c = dict(S.get("tu_dong") or {})
     c.setdefault("kenh", (S.get("edit_kenh") or {}).get("reup", ""))
-    c.setdefault("sp", {"dam_ca": 10, "tc01": 10, "top_one": 10})  # mục tiêu anh Sơn: 3 sản phẩm x 10 video
-    c.setdefault("so_ngay", 30)        # số video đăng mỗi ngày của kênh
-    c.setdefault("nhac", "none")       # nhạc nền trong video CapCut: none = không nhạc
-    c.setdefault("bat", False)         # bật = mỗi ngày tự dựng + đăng theo cài đặt này (bộ đăng chạy nền lo)
-    c.setdefault("gio_dung", "21:00")  # giờ bắt đầu dựng mỗi ngày (dựng tối, đăng từ sáng hôm sau)
+    c.setdefault("so_ngay", 30)
+    c["so_ngay"] = max(1, min(GIOI_HAN_NGAY, int(c["so_ngay"] or 30)))
+    if c.get("nhac") in (None, "") or not (c["nhac"] == "none" or str(c["nhac"]).startswith("auto::")):    # bản trước: "nhac" là nhạc trong video CapCut ("" = ngẫu nhiên)
+        c["nhac"] = "none"
+    c.setdefault("giu_am", True)
+    c.setdefault("nguoi_xem", S.get("default_visibility", "public"))
+    c.setdefault("khai_bao", S.get("default_disclosure", "own_brand"))
+    c.setdefault("chia", {})           # {item_key: {tên shop: số video}}
+    c.setdefault("ma_sp", {})          # {item_key: {tên shop: mã sản phẩm trưng bày}}
+    c.setdefault("ten_gio", {})        # {item_key: tên giỏ hiện trên video}
     return c
 
 
-def _ngay_file():
+def cai_dung(S: dict, pc: str) -> dict:
+    """Cài đặt DỰNG tự động của 1 phong cách (tab Edit Video > Tự động), lưu ở settings['edit_tu_dong'][pc]."""
+    tat_ca = S.get("edit_tu_dong") or {}
+    c = dict(tat_ca.get(pc) or {})
+    cu = S.get("tu_dong") or {}
+    if not tat_ca and pc == "Reup Aff" and "sp" in cu:  # chuyển từ bản trước (lịch dựng nằm chung với đăng)
+        c = {"bat": cu.get("bat", False), "gio_dung": cu.get("gio_dung", "21:00"), "sp": cu.get("sp", {}),
+             "nhac": cu.get("nhac") if cu.get("nhac") in ("none", "") else "none"}
+    c.setdefault("bat", False)
+    c.setdefault("gio_dung", "21:00")
+    c.setdefault("sp", {"dam_ca": 10, "tc01": 10, "top_one": 10})
+    c.setdefault("nhac", "none")       # nhạc nền trong video CapCut: none = không nhạc, "" = ngẫu nhiên, hoặc đường dẫn
+    c.setdefault("kenh", cai(S)["kenh"])
+    c.setdefault("tat_may", False)     # xong hết (video đã lên TikTok hẹn giờ) thì tắt máy
+    return c
+
+
+def luu_cai_dung(S: dict, pc: str, c: dict):
+    from .config import save_settings
+    S.setdefault("edit_tu_dong", {})[pc] = c
+    save_settings(S)
+
+
+def lich_dung(S: dict) -> list:
+    """[(phong cách, cài đặt)] các phong cách đang BẬT dựng tự động."""
+    return [(pc, cai_dung(S, pc)) for pc in (S.get("edit_tu_dong") or {}) if cai_dung(S, pc).get("bat")]
+
+
+# ------------------------------- nhật ký các lần chạy -------------------------------
+def _file():
     from .config import DATA_DIR
     return DATA_DIR / "edit" / "tu_dong_ngay.json"
 
 
-def lan_cuoi() -> dict:
-    """{'ngay': 'YYYY-MM-DD', 'luc': 'HH:MM', 'ghi_chu': ...} của lần tự dựng gần nhất."""
-    import json
+def lich_su() -> list:
+    """Các lần chạy, mới nhất cuối: {pc, kenh, ngay, bat_dau, dung_xong, so_dung, so_muon, dang_xong, tat_may, ghi_chu}."""
     try:
-        return json.loads(_ngay_file().read_text(encoding="utf-8"))
+        d = json.loads(_file().read_text(encoding="utf-8"))
     except Exception:
-        return {}
+        return []
+    if isinstance(d, dict) and "lan" in d:
+        return d["lan"]
+    if isinstance(d, dict) and d.get("ngay"):  # bản trước chỉ lưu 1 lần
+        return [{"pc": "Reup Aff", "ngay": d["ngay"], "bat_dau": "", "ghi_chu": d.get("ghi_chu", ""),
+                 "bo_qua": "bỏ qua" in d.get("ghi_chu", "") or "bật sau" in d.get("ghi_chu", "")}]
+    return []
 
 
-def _ghi_lan(ghi_chu: str):
-    import json
-    f = _ngay_file()
+def _luu_ls(ds: list):
+    f = _file()
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"ngay": datetime.now().strftime("%Y-%m-%d"), "luc": datetime.now().strftime("%H:%M"),
-                             "ghi_chu": ghi_chu}, ensure_ascii=False), encoding="utf-8")
+    f.write_text(json.dumps({"lan": ds[-30:]}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def them_lan(pc: str, **f) -> dict:
+    ds = lich_su()
+    r = {"pc": pc, "ngay": datetime.now().strftime("%Y-%m-%d"), **f}
+    ds.append(r)
+    _luu_ls(ds)
+    return r
+
+
+def ghi_moc(pc: str, **f):
+    """Cập nhật lần chạy mới nhất của phong cách pc."""
+    ds = lich_su()
+    for r in reversed(ds):
+        if r.get("pc") == pc and not r.get("bo_qua"):
+            r.update(f)
+            break
+    else:
+        ds.append({"pc": pc, "ngay": datetime.now().strftime("%Y-%m-%d"), **f})
+    _luu_ls(ds)
+
+
+def lan_hom_nay(pc: str) -> dict:
+    hom_nay = datetime.now().strftime("%Y-%m-%d")
+    for r in reversed(lich_su()):
+        if r.get("pc") == pc and r.get("ngay") == hom_nay:
+            return r
+    return {}
+
+
+def bo_qua_hom_nay(pc: str, ly_do: str):
+    them_lan(pc, bo_qua=True, ghi_chu=ly_do, bat_dau=datetime.now().strftime(FMT))
+
+
+# ------------------------------- dựng -------------------------------
+def dang_dung() -> bool:
+    from . import edit_job
+    return edit_job.dang_chay("tu_dong_x")
+
+
+def bat_dau_dung(S: dict, pc: str, log=print, ly_do="") -> bool:
+    """Chạy việc dựng tự động (nền) theo cài đặt của phong cách pc."""
+    from . import desktop, edit_job
+    c = cai_dung(S, pc)
+    if dang_dung():
+        return False
+    sp = {k: int(v) for k, v in c["sp"].items() if int(v) > 0}
+    cfg = edit_job.JOB_DIR / "tu_dong_x.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps({"phong_cach": pc, "kenh": c["kenh"], "sp": sp, "nhac": c.get("nhac", "none"),
+                               "luoi": True}, ensure_ascii=False), encoding="utf-8")
+    try:
+        env, flags = desktop.env(), desktop.no_window_flags()
+    except Exception:
+        env, flags = None, 0
+    edit_job.chay_ngam("tu_dong_x", "tu_dong", "x", str(cfg), env=env, flags=flags)
+    them_lan(pc, kenh=c["kenh"], bat_dau=datetime.now().strftime(FMT), so_muon=sum(sp.values()),
+             tat_may_bat=bool(c.get("tat_may")), ghi_chu=ly_do)
+    log(f"Tự động: bắt đầu dựng {sum(sp.values())} video ({pc}) cho {c['kenh']} {ly_do}".strip())
+    return True
 
 
 def con_trong_hang(kenh: str) -> int:
@@ -62,63 +168,83 @@ def con_trong_hang(kenh: str) -> int:
                if j.get("tu_dong") and (j["status"] in ("analyzing", "draft") or (j.get("scheduled_at") or "") >= mai))
 
 
-def bat_dau_dung(S: dict, log=print, ly_do="") -> bool:
-    """Chạy việc dựng tự động (nền) theo cài đặt đã lưu."""
-    import json
-    from . import desktop, edit_job
-    c = cai(S)
-    if edit_job.dang_chay("tu_dong_x"):
-        return False
-    cfg = edit_job.JOB_DIR / "tu_dong_x.json"
-    cfg.parent.mkdir(parents=True, exist_ok=True)
-    cfg.write_text(json.dumps({"kenh": c["kenh"], "sp": {k: v for k, v in c["sp"].items() if int(v) > 0},
-                               "nhac": c.get("nhac", "none"), "luoi": True}, ensure_ascii=False), encoding="utf-8")
-    try:
-        env, flags = desktop.env(), desktop.no_window_flags()
-    except Exception:
-        env, flags = None, 0
-    edit_job.chay_ngam("tu_dong_x", "tu_dong", "x", str(cfg), env=env, flags=flags)
-    _ghi_lan(ly_do or "bắt đầu dựng")
-    log(f"Tự động: bắt đầu dựng {sum(int(v) for v in c['sp'].values())} video cho {c['kenh']} {ly_do}".strip())
-    return True
+def con_chua_len(kenh: str) -> int:
+    """Video tự động của kênh chưa lên TikTok (đang phân tích / chờ xếp / chờ đăng / đang tải lên)."""
+    return sum(1 for j in db.list_jobs(["analyzing", "draft", "pending", "running"], "tiktok", kenh) if j.get("tu_dong"))
+
+
+def tat_may(log=print):
+    """Tắt Windows sau 2 phút (Start > Power > Shut down). Muốn hủy: Win+R gõ  shutdown /a"""
+    import subprocess
+    import sys
+    if sys.platform != "win32":
+        return
+    log("Tự động: xong hết, TẮT MÁY sau 2 phút (hủy: Win+R gõ shutdown /a)")
+    subprocess.run(["shutdown", "/s", "/t", "120", "/c", "Sonix Auto: làm tự động xong, máy tắt sau 2 phút. "
+                    "Muốn hủy: Win+R gõ shutdown /a"], creationflags=0x08000000)
 
 
 def chu_ky(S: dict, log=print):
-    """Bộ đăng (chạy nền) gọi mỗi vòng: tới giờ thì tự dựng video của ngày, có video tự động chờ phân tích thì bật
-    luồng phân tích (app không mở cửa sổ vẫn chạy)."""
-    c = cai(S)
+    """Bộ đăng (chạy nền) gọi mỗi vòng: tới giờ thì dựng video của ngày; có video tự động chờ phân tích thì bật luồng
+    phân tích (không cần mở cửa sổ app); dựng xong + video đã lên TikTok hết thì ghi giờ xong, (nếu bật) tắt máy."""
     if db.list_jobs(["analyzing"], "tiktok"):
         from . import worker
         worker.start()
-    if not c.get("bat") or not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()):
-        return
+    _theo_doi(S, log)
     now = datetime.now()
-    hom_nay = now.strftime("%Y-%m-%d")
-    if lan_cuoi().get("ngay") == hom_nay:
-        return
-    try:
-        h, m = map(int, str(c.get("gio_dung") or "21:00").split(":"))
-    except ValueError:
-        h, m = 21, 0
-    if (now.hour, now.minute) < (h, m):
-        return
     from . import edit_job
     from .config import edit_co_ai
-    if any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")
-           if f.stem.startswith(("hang_loat", "lam_video", "xuat", "xoay", "cai_khuon"))):
-        return  # đang có việc dùng CapCut khác (bác bấm tay) -> đợi xong
-    if not edit_co_ai(S):
-        _ghi_lan("bỏ qua: chưa có AI viết lời")
-        log("Tự động: bỏ qua hôm nay vì chưa có AI viết lời (Gemini key / Claude)")
+    for pc, c in lich_dung(S):
+        if not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()) or lan_hom_nay(pc):
+            continue
+        try:
+            h, m = map(int, str(c.get("gio_dung") or "21:00").split(":"))
+        except ValueError:
+            h, m = 21, 0
+        if (now.hour, now.minute) < (h, m):
+            continue
+        if dang_dung() or any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")
+                              if f.stem.startswith(("hang_loat", "lam_video", "xuat", "xoay", "cai_khuon"))):
+            return  # đang có việc dùng CapCut khác -> đợi xong
+        if not edit_co_ai(S):
+            bo_qua_hom_nay(pc, "bỏ qua: chưa có AI viết lời")
+            log(f"Tự động ({pc}): bỏ qua hôm nay vì chưa có AI viết lời (Gemini key / Claude)")
+            continue
+        con = con_trong_hang(c["kenh"])
+        if con >= cai(S)["so_ngay"]:
+            bo_qua_hom_nay(pc, f"bỏ qua: hàng chờ còn {con} video từ ngày mai")
+            log(f"Tự động ({pc}): hàng chờ {c['kenh']} còn {con} video từ ngày mai, hôm nay không dựng thêm")
+            continue
+        bat_dau_dung(S, pc, log, f"lịch hằng ngày {c.get('gio_dung')}")
         return
-    con = con_trong_hang(c["kenh"])
-    if con >= int(c.get("so_ngay") or 30):
-        _ghi_lan(f"bỏ qua: hàng chờ còn {con} video từ ngày mai")
-        log(f"Tự động: hàng chờ {c['kenh']} còn {con} video từ ngày mai, hôm nay không dựng thêm")
-        return
-    bat_dau_dung(S, log, f"(lịch hằng ngày {c.get('gio_dung')})")
 
 
+def _theo_doi(S: dict, log=print):
+    """Lần chạy mới nhất: dựng xong rồi thì chờ video lên TikTok hết -> ghi 'đăng xong' -> tắt máy nếu bật."""
+    ds = [r for r in lich_su() if not r.get("bo_qua")]
+    if not ds:
+        return
+    r = ds[-1]
+    now = datetime.now()
+    if r.get("dung_xong") and not r.get("dang_xong"):
+        con = con_chua_len(r.get("kenh", ""))
+        qua_lau = now - datetime.strptime(r["dung_xong"], FMT) > timedelta(hours=CHO_TOI_DA_GIO)
+        if con == 0 or qua_lau:
+            ghi_moc(r["pc"], dang_xong=now.strftime(FMT),
+                    **({"ghi_chu": (r.get("ghi_chu", "") + f" · quá {CHO_TOI_DA_GIO} tiếng còn {con} video chưa lên "
+                                    "TikTok (lần mở máy sau đăng tiếp)").strip(" ·")} if con else {}))
+            r = [x for x in lich_su() if not x.get("bo_qua")][-1]
+            log(f"Tự động ({r['pc']}): video đã lên TikTok hẹn giờ hết" if not con else
+                f"Tự động ({r['pc']}): quá {CHO_TOI_DA_GIO} tiếng, còn {con} video chưa lên TikTok")
+    if r.get("dang_xong") and r.get("tat_may_bat") and not r.get("tat_may"):
+        if now - datetime.strptime(r["dang_xong"], FMT) <= timedelta(minutes=30):  # mở máy lại sau đó thì không tắt nữa
+            ghi_moc(r["pc"], tat_may=now.strftime(FMT))
+            tat_may(log)
+        else:
+            ghi_moc(r["pc"], tat_may="bỏ (đã quá 30 phút)")
+
+
+# ------------------------------- đăng -------------------------------
 def shops(S: dict, kenh: str) -> list:
     """2 shop để chia giỏ: theo tên shop bác ghi cho kênh (tab Kênh & sản phẩm), thiếu thì NDTC + KTNNTC."""
     ds = [x.strip() for x in (S.get("channel_shops") or {}).get(kenh, []) or [] if x.strip()]
@@ -128,7 +254,6 @@ def shops(S: dict, kenh: str) -> list:
             break
         if x not in ds:
             ds.append(x)
-    # thứ tự cố định NDTC trước cho dễ nhìn
     return sorted(ds[:2], key=lambda x: SHOP_MAC_DINH.index(x) if x in SHOP_MAC_DINH else 9)
 
 
@@ -152,33 +277,67 @@ def item_cua(S: dict, sp_key: str) -> str:
     return cung[0]
 
 
+def san_pham_shop(S: dict, kenh: str, key: str, shop: str) -> list:
+    """Sản phẩm trưng bày của `key` thuộc `shop` (để bác chọn)."""
+    tags, names = prod.shop_tags(kenh), prod.seller_names(kenh)
+    return [p for p in prod.candidates(S, kenh, key) if prod.shop_of(kenh, p, tags, names) == shop]
+
+
 def dua_vao_hang(S: dict, kenh: str, ds: list, log=print) -> int:
     """ds = [(đường dẫn video, item_key)] -> thêm vào hàng chờ TikTok ở chế độ tự động (phân tích ngầm)."""
     from .worker import default_model
-    model = default_model(S)
+    c = cai(S)
+    model = c.get("ai") or default_model(S)
+    mus = c.get("nhac") or "none"
     n = 0
     da_co = db.active_paths()
     for path, item in ds:
         if str(path) in da_co:
             continue
         db.add_job(platform="tiktok", channel=kenh, video_path=str(path), status="analyzing", ai_model=model,
-                   keep_audio=1, music_mode="none", music_ref="", music_by_user=1,  # giữ âm gốc, không gắn nhạc
-                   visibility=S.get("default_visibility", "public"),
-                   disclosure=S.get("default_disclosure", "own_brand"),
+                   keep_audio=1 if (c.get("giu_am", True) or mus == "none") else 0,
+                   music_mode=mus.partition("::")[0] if mus != "none" else "none", music_ref=mus.partition("::")[2],
+                   music_by_user=int(mus == "none"),
+                   visibility=c.get("nguoi_xem", "public"), disclosure=c.get("khai_bao", "own_brand"),
                    tu_dong=1, auto_item=item or "")
         n += 1
     log(f"Đã đưa {n} video vào hàng chờ đăng tự động của {kenh} (phân tích, gắn giỏ, xếp lịch tự làm)")
     return n
 
 
-def _chon_sp_shop(S, kenh, key, shop):
-    """Mã sản phẩm trưng bày của `key` thuộc đúng `shop`. Không có thì lấy mã ghép sẵn."""
-    tags, names = prod.shop_tags(kenh), prod.seller_names(kenh)
-    for p in prod.candidates(S, kenh, key):
-        if prod.shop_of(kenh, p, tags, names) == shop:
+def phan_shop(n: int, quota: dict, ds_shop: list) -> list:
+    """Chia n video cho các shop theo tỉ lệ số video bác đặt (5/5 -> xen kẽ A, B, A, B...)."""
+    q = {s: max(0, int(quota.get(s, 0) or 0)) for s in ds_shop}
+    if not sum(q.values()):
+        q = {s: 1 for s in ds_shop}
+    da = {s: 0 for s in ds_shop}
+    out = []
+    for _ in range(n):
+        s = min(ds_shop, key=lambda x: (da[x] / q[x] if q[x] else float("inf"), ds_shop.index(x)))
+        da[s] += 1
+        out.append(s)
+    return out
+
+
+def _sp_cho(S, kenh, key, shop, c):
+    """Sản phẩm gắn cho video: mã bác chọn cho (sản phẩm, shop) > sản phẩm đầu tiên của shop > mã ghép sẵn."""
+    pid = (c.get("ma_sp", {}).get(key) or {}).get(shop)
+    ds = san_pham_shop(S, kenh, key, shop)
+    if pid:
+        p = next((x for x in ds if str(x["id"]) == str(pid)), None) or \
+            next((x for x in prod.candidates(S, kenh, key) if str(x["id"]) == str(pid)), None)
+        if p:
             return [{"id": p["id"], "name": p.get("name", "")}], True
+    if ds:
+        return [{"id": ds[0]["id"], "name": ds[0].get("name", "")}], True
     products, _ = prod.resolve(S, kenh, key)
     return products, False
+
+
+def ten_gio(S, kenh, key, c=None) -> str:
+    c = c or cai(S)
+    t = (c.get("ten_gio") or {}).get(key, "").strip()
+    return (t or prod.resolve(S, kenh, key)[1] or "")[:30]
 
 
 def hoan_tat(S: dict, kenh: str, log=print) -> int:
@@ -203,30 +362,27 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
     c = cai(S)
     ds_shop = shops(S, kenh)
     ok = sch.order_jobs(ok, "mix")  # xen kẽ sản phẩm: đạm cá, kích rễ, bọ trĩ, đạm cá...
-    dem, nhom = {}, {}
+    nhom = {}
     for j in ok:
-        k = j["item_key"]
-        nhom.setdefault(k, len(nhom))
-        i = dem.get(k, 0)
-        dem[k] = i + 1
-        j["_shop"] = j.get("auto_shop") or ds_shop[(i + nhom[k]) % len(ds_shop)]  # mỗi sản phẩm chia đều 2 shop
+        nhom.setdefault(j["item_key"], []).append(j)
+    for key, js in nhom.items():  # mỗi sản phẩm chia shop theo số video bác đặt (mặc định chia đều)
+        for j, s in zip(js, phan_shop(len(js), (c.get("chia") or {}).get(key, {}), ds_shop)):
+            j["_shop"] = j.get("auto_shop") or s
     from .config import channel_plan
     p = channel_plan(S, kenh)
-    per_day = max(1, int(c.get("so_ngay") or 30))
+    per_day = c["so_ngay"]
     h0, m0 = map(int, str(p.get("start", "05:30")).split(":"))
     h1, m1 = map(int, str(p.get("end", "22:30")).split(":"))
     phut = max(60, (h1 * 60 + m1) - (h0 * 60 + m0))
-    gap = max(10, (phut // per_day) // 5 * 5)  # 30 video trong 5:30-18:00 -> cách nhau 25 phút
+    gap = max(5, (phut // per_day) // 5 * 5)  # 30 video trong 5:30-18:00 -> cách nhau 25 phút
     times = sch.plan(len(ok), datetime.now() + timedelta(minutes=30), S.get("golden_hours", []), per_day, gap,
                      p.get("start", "05:30"), p.get("end", "22:30"), False, 1, taken=db.taken_times(kenh))
     xong, thieu_shop = 0, 0
     for j, t in zip(ok, times):
-        products, dung_shop = _chon_sp_shop(S, kenh, j["item_key"], j["_shop"])
+        products, dung_shop = _sp_cho(S, kenh, j["item_key"], j["_shop"], c)
         thieu_shop += not dung_shop
-        _, cart = prod.resolve(S, kenh, j["item_key"])
-        db.update_job(j["id"], item_key=j["item_key"], products=products, cart_name=cart, reviewed=1,
-                      auto_shop=j["_shop"], scheduled_at=t.strftime(sch.FMT), status="pending",
-                      music_mode="none", music_ref="", keep_audio=1)
+        db.update_job(j["id"], item_key=j["item_key"], products=products, cart_name=ten_gio(S, kenh, j["item_key"], c),
+                      reviewed=1, auto_shop=j["_shop"], scheduled_at=t.strftime(sch.FMT), status="pending")
         xong += 1
     if xong:
         log(f"Tự động {kenh}: đã gắn giỏ, xếp lịch {xong} video ({per_day} video/ngày, cách {gap} phút), chờ đăng"
@@ -235,13 +391,13 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
 
 
 def thong_ke(kenh: str) -> dict:
-    """Số video tự động của kênh theo trạng thái và theo shop (để hiện trên app)."""
-    out = {"dang_phan_tich": 0, "cho_dang": 0, "da_hen": 0, "shop": {}}
+    """Số video tự động của kênh theo trạng thái, theo shop và theo (sản phẩm, shop)."""
+    out = {"dang_phan_tich": 0, "cho_dang": 0, "da_hen": 0, "shop": {}, "sp_shop": {}}
     for j in db.list_jobs(None, "tiktok", kenh):
         if not j.get("tu_dong"):
             continue
         st_ = j["status"]
-        if st_ == "analyzing":
+        if st_ in ("analyzing", "draft"):
             out["dang_phan_tich"] += 1
         elif st_ in ("pending", "running"):
             out["cho_dang"] += 1
@@ -249,4 +405,6 @@ def thong_ke(kenh: str) -> dict:
             out["da_hen"] += 1
         if st_ in ("pending", "running", "scheduled", "done") and j.get("auto_shop"):
             out["shop"][j["auto_shop"]] = out["shop"].get(j["auto_shop"], 0) + 1
+            k = (j.get("item_key") or "", j["auto_shop"])
+            out["sp_shop"][k] = out["sp_shop"].get(k, 0) + 1
     return out
