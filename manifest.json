@@ -1,7 +1,7 @@
 {
- "version": "2.13.18",
- "built_at": "2026-12-08T07:22:58Z",
- "notes": "- Facebook cá nhân: mục «Nhóm Facebook». Đọc danh sách nhóm đã tham gia, chấm điểm từng nhóm (tự cập nhật từ thông báo duyệt / từ chối bài), cảnh báo đỏ khi 3 bài liên tiếp chưa được duyệt và nút tạm dừng nhóm, đăng bài vào nhóm (soạn sẵn hoặc tự động), xin vào nhóm mới có giới hạn (5 nhóm/ngày, nghỉ giữa các nhóm, nhóm có câu hỏi thì dừng). Mỗi nhóm 1 bài/ngày, tối đa 4 bài nhóm/ngày/nick.",
+ "version": "2.13.19",
+ "built_at": "2026-12-08T07:30:39Z",
+ "notes": "- Sửa: AI viết bài Facebook không còn phụ thuộc ô «Không dùng AI» của phần video. Có Gemini API key là tự viết bằng AI (có ô chọn «AI viết bằng»), mỗi lần viết đổi cách mở bài nên không lặp 1 kiểu. Gợi ý trả lời tin nhắn cũng dùng AI này.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "e687e7ed98e97f7f4a7d119242b3984bee24790dc9a7c363a5a5fc8d915270ea",
-   "size": 61897
+   "sha256": "9e5f4b3c8384de92aaf343895ee750bab6180a4cc65cccc33062cd6111dc8931",
+   "size": 62261
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "465faee54ee8fc32b2ebcf4e9382f89b8cec23bee2735fb5b3b179cb8d672d41",
+   "sha256": "394862c14141d1911090f8451df020da226d649993ee6246ca8a18c3fcc9a0de",
    "size": 8
   },
   {
@@ -235,13 +235,13 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "e180425fdda732d0c38a71a512e42d1b0e80ce716985ef283a2f822c35ef0992",
-   "size": 13578
+   "sha256": "0355dfc8b275c4c4749e3b97dfea56e99a0db9a1f5aefcb0700f67c05e02f5da",
+   "size": 14523
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "41e286815c9ed3136208bcc82cbd3cf34f446818c244cec9f6d2a0916abe7dd8",
-   "size": 63286
+   "sha256": "8ac2acf0957aa716002e59f44663bff3343668ba1256740d99583487e938445f",
+   "size": 63820
   },
   {
    "path": "core/fbq.py",

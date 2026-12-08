@@ -33,13 +33,30 @@ MAU = ["Bà con ơi, mấy hôm nay trời thay đổi liên tục, vườn mìn
        "Em hay kiểm tra gốc buổi sáng, thấy đất khô mặt thì tưới nhẹ, đừng tưới dồn một lần.\\nBác nào có cách chăm khác thì chia sẻ giúp em với."]
 
 
+def fb_model(settings) -> str:
+    """AI dùng cho Facebook: không phụ thuộc mức AI của phần video. Có Gemini key thì dùng Gemini miễn phí."""
+    from .config import MODELS, NO_AI, ai_key
+    m = settings.get("fb_ai_model")
+    if m in MODELS and ai_key(settings, m):
+        return m
+    for k in MODELS:
+        if ai_key(settings, k):
+            return k
+    return NO_AI
+
+
+GOC = ["mở đầu bằng một tình huống thường gặp ngoài vườn", "mở đầu bằng một câu hỏi gần gũi", "kể ngắn một việc em vừa làm ở vườn",
+       "nêu một sai lầm hay gặp rồi nói cách tránh", "chia sẻ một mẹo nhỏ làm ngay được", "nhắc việc nên làm trong vài ngày tới"]
+
+
 def viet_bai(settings, chu_de, kieu, model="", gop_y=""):
     """(bài viết, ghi chú). Từ ngữ dễ vi phạm thì tự yêu cầu AI viết lại 1 lần, vẫn dính thì dùng câu mẫu."""
     from .config import NO_AI
     if not model or model == NO_AI:
-        return MAU[0].replace("\\n", "\n"), "Bài mẫu (chưa chọn AI ở Cài đặt)"
+        return MAU[0].replace("\\n", "\n"), "Bài mẫu: chưa có Gemini API key (vào ⚙️ Cài đặt nhập key) nên chưa viết bằng AI được"
     from . import analyze
     prompt = (f"Chủ đề: {chu_de or 'chăm sóc vườn theo mùa'}. Kiểu bài: {kieu} ({KIEU.get(kieu, '')}). "
+              f"Cách mở bài: {random.choice(GOC)}. Mỗi lần viết khác nhau, không lặp lại câu chữ quen thuộc. "
               + (f"Góp ý thêm: {gop_y}. " if gop_y else "") + "Viết 1 bài đăng.")
     bad = []
     for lan in range(2):

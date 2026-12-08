@@ -677,13 +677,25 @@ def _post_box(S, nm):
 4. **Đăng tự động**: tool gõ chậm như người thật rồi bấm Đăng. Phải tick ô xác nhận. Mỗi nick tối đa {fb_post.MAX_NGAY} bài/ngày.
 
 Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick phụ trước.""", "Hướng dẫn đăng bài")
-    a, b = st.columns([3, 2])
+    from .config import MODELS, ai_key
+    a, b, m_ = st.columns([3, 2, 2])
     de = a.text_input("Chủ đề bài", key=f"fbp_de_{k}", placeholder="ví dụ: chăm cà phê mùa mưa, kích rễ sầu riêng")
     kieu = b.selectbox("Kiểu bài", list(fb_post.KIEU), key=f"fbp_kieu_{k}")
+    opts = [x for x in MODELS if ai_key(S, x)]
+    cur = fb_post.fb_model(S)
+    if opts:
+        mdl = m_.selectbox("AI viết bằng", opts, index=opts.index(cur) if cur in opts else 0, key=f"fbp_mdl_{k}",
+                           format_func=lambda x: MODELS[x].split(" · ")[0])
+        if mdl != S.get("fb_ai_model"):
+            S["fb_ai_model"] = mdl
+            save_settings(S)
+    else:
+        mdl = cur
+        m_.caption("Chưa có Gemini API key (⚙️ Cài đặt) nên dùng bài mẫu.")
     c1, c2 = st.columns([1, 3])
     if c1.button("AI viết bài", key=f"fbp_ai_{k}", type="primary", width="stretch"):
         with st.spinner("AI đang viết..."):
-            txt, note = fb_post.viet_bai(S, de, kieu, S.get("ai_model", ""))
+            txt, note = fb_post.viet_bai(S, de, kieu, mdl)
         st.session_state[f"fbp_txt_{k}"] = txt
         st.session_state[f"fbp_note_{k}"] = note
         st.rerun()
@@ -1013,7 +1025,7 @@ def _inbox(S, nm, ov, ms_n=0):
         st.caption("Chưa có cuộc trò chuyện nào có nội dung (đã bỏ đoạn trống và tin quảng cáo của Trang).")
         return
     st.caption(f"{len(chats)} cuộc trò chuyện có nội dung. «Đọc nội dung» chạy ngầm, chữ hiện ngay trong app. Tool chưa tự gửi tin.")
-    model = S.get("ai_model", "")
+    model = fb_post.fb_model(S)
     seen = set(fb_nick.chat_da_xem(nm))
     for i, c in enumerate(chats):
         k = f"{fb_nick.key(nm)}_{i}"

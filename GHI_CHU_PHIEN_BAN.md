@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.19 (BẢN THỬ, chỉ nhánh thử riêng)
+- Sửa: AI viết bài Facebook không còn phụ thuộc ô «Không dùng AI» của phần video. Có Gemini API key là tự viết bằng AI (có ô chọn «AI viết bằng»), mỗi lần viết đổi cách mở bài nên không lặp 1 kiểu. Gợi ý trả lời tin nhắn cũng dùng AI này.
+
 ## 2.13.18 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook cá nhân: mục «Nhóm Facebook». Đọc danh sách nhóm đã tham gia, chấm điểm từng nhóm (tự cập nhật từ thông báo duyệt / từ chối bài), cảnh báo đỏ khi 3 bài liên tiếp chưa được duyệt và nút tạm dừng nhóm, đăng bài vào nhóm (soạn sẵn hoặc tự động), xin vào nhóm mới có giới hạn (5 nhóm/ngày, nghỉ giữa các nhóm, nhóm có câu hỏi thì dừng). Mỗi nhóm 1 bài/ngày, tối đa 4 bài nhóm/ngày/nick.
 
