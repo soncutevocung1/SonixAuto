@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.21 (BẢN THỬ, chỉ nhánh thử riêng)
+- Vá lỗi làm trang Facebook (và tab Fanpage) trống: thiếu 2 đoạn code (hàm chờ việc nền, nạp file đăng bài) khiến mục Messenger báo lỗi giữa chừng. Đã kiểm tra toàn bộ file không còn tên nào thiếu.
+
 ## 2.13.20 (BẢN THỬ, chỉ nhánh thử riêng)
 - AI viết bài Facebook: thêm kiểu «Giới thiệu sản phẩm chi tiết» (tên, quy cách, giá đúng như đề bài, cây dùng, cách dùng theo nhãn, cách đặt hàng), không còn hashtag, tự soát lại chính tả và chữ bị dính lượt 2, mặc định dùng Gemini 3.8 Flash (viết kỹ hơn).
 

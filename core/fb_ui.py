@@ -566,6 +566,20 @@ def _last_log(n=6):
         return ""
 
 
+def _wait_file(path, since, secs=80):
+    """Chờ việc nền ghi xong file (mới hơn mốc `since`). True nếu có."""
+    import time
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            if path.stat().st_mtime > since:
+                return True
+        except Exception:
+            pass
+        time.sleep(1.5)
+    return False
+
+
 def _posts_table(ov):
     import pandas as pd
     rows = ov.get("bai_viet", [])
@@ -1017,7 +1031,7 @@ def _fanpages(S):
 
 def _inbox(S, nm, ov, ms_n=0):
     """Messenger của 1 nick: chỉ đoạn chat có lời nhắn thật. Đọc nội dung ngay trong app, AI gợi ý, bác sửa rồi tự gửi."""
-    from . import fb_inbox_ai, fb_nick, fb_parse
+    from . import fb_inbox_ai, fb_nick, fb_parse, fb_post
     import time
     _head("Messenger", ms_n, "#1877f2", "#8b5cf6")
     chats = fb_parse.chat_that(ov.get("doan_chat", []))

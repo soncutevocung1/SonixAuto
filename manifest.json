@@ -1,7 +1,7 @@
 {
- "version": "2.13.20",
- "built_at": "2026-12-08T07:34:06Z",
- "notes": "- AI viết bài Facebook: thêm kiểu «Giới thiệu sản phẩm chi tiết» (tên, quy cách, giá đúng như đề bài, cây dùng, cách dùng theo nhãn, cách đặt hàng), không còn hashtag, tự soát lại chính tả và chữ bị dính lượt 2, mặc định dùng Gemini 3.8 Flash (viết kỹ hơn).",
+ "version": "2.13.21",
+ "built_at": "2026-12-08T07:41:23Z",
+ "notes": "- Vá lỗi làm trang Facebook (và tab Fanpage) trống: thiếu 2 đoạn code (hàm chờ việc nền, nạp file đăng bài) khiến mục Messenger báo lỗi giữa chừng. Đã kiểm tra toàn bộ file không còn tên nào thiếu.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "448ef79c5933c11e73647a3688386bc56211ec5d728cad7b24257c12a07f3df4",
-   "size": 62643
+   "sha256": "a25d4ecdf19d4fc90e86931fd1f896921bbf4a81951bfcaac61b6574ecc1f0c7",
+   "size": 62945
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "2f3de253fa0be266d7cb52c9063b6833340e2932f64d303dc506dddeb40f4fe4",
+   "sha256": "836d27d5ad9637c0bb0ad4c92b72466301a19fdec436afc5059f8616eaec0e34",
    "size": 8
   },
   {
@@ -240,8 +240,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "64fd718c36d0b2697acb90439041adf9265a09e543604798826411667928d47f",
-   "size": 63849
+   "sha256": "94973dae7483bf1739c57bdb04560a60d0b0a7bf0216493e3e8d1cd5807f23ce",
+   "size": 64229
   },
   {
    "path": "core/fbq.py",
