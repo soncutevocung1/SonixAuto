@@ -127,9 +127,16 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
         return ((f"{live['draft']} chờ duyệt · {today['hen_gio']['total']} hẹn giờ", "#4ade80") if alive
                 else ("Bộ đăng đang tắt", "#fbbf24"))
     if key == "facebook":
+        cho = 0
+        try:  # nhóm đang chờ duyệt (xin vào rồi) của các nick
+            from . import fb_nhom, fb_nick
+            cho = sum(len(fb_nhom.tom_tat(n["name"])["cho"]) for n in fb_nick.nicks(S))
+        except Exception:
+            pass
+        ex = f" · {cho} nhóm chờ duyệt" if cho else ""
         if fb_item:
-            return fb_item[1].split(": ", 1)[-1].capitalize(), ("#4ade80" if fb_item[0] else "#fbbf24")
-        return "Chưa nối trang", "#fbbf24"
+            return fb_item[1].split(": ", 1)[-1].capitalize() + ex, ("#4ade80" if fb_item[0] else "#fbbf24")
+        return ("Chưa nối trang" + ex) if not ex else ex.lstrip(" ·"), "#fbbf24"
     if key in ("shopee", "youtube"):
         return "Sắp khai trương", "#cbd5e1"
     if key == "edit":

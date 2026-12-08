@@ -791,26 +791,30 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
 
 
 def _groups_box(S, nm):
-    """Nhóm Facebook của nick: đọc danh sách, điểm từng nhóm, cảnh báo, xin vào nhóm (có giới hạn), đăng bài vào nhóm."""
+    """Quản lý nhóm: danh sách + điểm, thoát nhóm, đăng bài vào nhóm, tự tìm và xin vào nhóm theo mô tả."""
     import time
     import pandas as pd
     from . import fb_nhom, fb_post
     k = fb_nick_key(nm)
     gs = fb_nhom.nhom(nm)
     warns = fb_nhom.tat_ca_canh_bao(nm)
-    _head("Nhóm Facebook", len(warns), "#8b5cf6", "#ec4899")
+    _head("Quản lý nhóm", len(warns), "#8b5cf6", "#ec4899")
     ui.help_pop(f"""- **Đọc danh sách nhóm**: lấy các nhóm nick đã tham gia (chạy ẩn).
-- **Điểm nhóm** (0-100): bài được duyệt thì cộng, bị từ chối thì trừ nặng, chờ lâu trừ nhẹ. Điểm tự cập nhật từ thông báo
-  «bài viết đã được duyệt / bị từ chối» sau mỗi lần cập nhật.
+- **Điểm nhóm** (0-100): bài được duyệt thì cộng, bị từ chối thì trừ nặng, chờ lâu trừ nhẹ. Tự cập nhật từ thông báo duyệt / từ chối bài.
 - **Cảnh báo**: {fb_nhom.CANH_BAO_LIEN_TIEP} bài liên tiếp ở 1 nhóm chưa được duyệt thì báo đỏ, nên tạm dừng nhóm đó.
-- **Giới hạn an toàn**: xin vào tối đa {fb_nhom.JOIN_NGAY} nhóm/ngày, mỗi nhóm 1 bài/ngày, tổng {fb_nhom.NHOM_NGAY} bài nhóm/ngày cho 1 nick.
-- Bài đăng nhóm lấy từ ô **Nội dung bài** ở mục «Đăng bài lên tường» phía trên.""", "Hướng dẫn nhóm")
+- **Thoát nhóm**: tick nhóm muốn rời rồi bấm nút thoát (tối đa {fb_nhom.LEAVE_NGAY} nhóm/ngày, có nghỉ giữa các nhóm).
+- **Tự tìm và xin vào nhóm**: bác mô tả nhóm cần tham gia (ví dụ *trồng cà phê, rau màu*), tool tìm nhóm phù hợp và xin vào mỗi ngày vài nhóm.
+- **Giới hạn an toàn**: xin vào tối đa {fb_nhom.JOIN_NGAY} nhóm/ngày; mỗi nhóm 1 bài/ngày; tổng {fb_nhom.NHOM_NGAY} bài nhóm/ngày cho 1 nick.""", "Hướng dẫn quản lý nhóm")
     for g in warns:
         c1, c2 = st.columns([5, 1.3], vertical_alignment="center")
         c1.error(f"⚠ Nhóm «{g['ten']}»: {fb_nhom.CANH_BAO_LIEN_TIEP} bài liên tiếp chưa được duyệt. Nên dừng đăng nhóm này.")
         if c2.button("Tạm dừng nhóm", key=f"fbg_stop_{k}_{g['url']}", width="stretch"):
             fb_nhom.dat_tam_dung(nm, g["url"])
             st.rerun()
+    tt = fb_nhom.tom_tat(nm)
+    _tiles_raw([("Đã tham gia", tt["tham_gia"], "#10b981", "#06b6d4"), ("Đang chờ duyệt", len(tt["cho"]), "#f97316", "#ef4444"),
+                ("Xin vào hôm nay", f"{len(tt['hom_nay'])}/{fb_nhom.JOIN_NGAY}", "#1877f2", "#8b5cf6"),
+                ("Rời hôm nay", f"{fb_nhom.da_roi_hom_nay(nm)}/{fb_nhom.LEAVE_NGAY}", "#ec4899", "#f59e0b")])
     a, b = st.columns([4, 1.6], vertical_alignment="center")
     a.caption(f"{len(gs)} nhóm đã biết." if gs else "Chưa có danh sách nhóm. Bấm «Đọc danh sách nhóm».")
     if b.button("Đọc danh sách nhóm", key=f"fbg_doc_{k}", width="stretch"):
@@ -820,38 +824,60 @@ def _groups_box(S, nm):
             _wait_file(fb_nhom.FILE, t0, secs=100)
         st.rerun()
     if gs:
-        df = pd.DataFrame([{"Nhóm": g["ten"], "Điểm": fb_nhom.diem(g), "Tình trạng": fb_nhom.nhan(g), "Duyệt": g["ok"],
+        df = pd.DataFrame([{"Thoát": False, "Nhóm": g["ten"], "Điểm": fb_nhom.diem(g), "Tình trạng": fb_nhom.nhan(g), "Duyệt": g["ok"],
                             "Từ chối": g["tu_choi"], "Chờ": g["cho"], "Đăng lần cuối": g.get("lan_cuoi", "")} for g in gs])
-        st.dataframe(df, hide_index=True, width="stretch")
+        ed = st.data_editor(df, hide_index=True, width="stretch", key=f"fbg_tbl_{k}", disabled=[c for c in df.columns if c != "Thoát"],
+                            column_config={"Thoát": st.column_config.CheckboxColumn("Thoát nhóm", help="Tick nhóm muốn rời")})
+        chon = [gs[i] for i in range(len(gs)) if bool(ed.iloc[i]["Thoát"])]
+        da_roi = fb_nhom.da_roi_hom_nay(nm)
+        if chon:
+            st.warning(f"Đã chọn {len(chon)} nhóm để thoát (hôm nay còn được rời {max(0, fb_nhom.LEAVE_NGAY - da_roi)} nhóm). "
+                       "Thoát xong muốn vào lại phải xin tham gia lại.")
+            ok_r = st.checkbox("Em chắc chắn muốn thoát các nhóm đã chọn", key=f"fbg_roi_ok_{k}")
+            if st.button(f"Thoát {len(chon)} nhóm đã chọn", key=f"fbg_roi_{k}", type="primary", disabled=not ok_r or da_roi >= fb_nhom.LEAVE_NGAY):
+                fb_post.VIEC_DIR.mkdir(parents=True, exist_ok=True)
+                vid = fb_post.datetime.now().strftime("%Y%m%d%H%M%S") + "r"
+                lst = [{"url": g["url"], "ten": g["ten"]} for g in chon][: fb_nhom.LEAVE_NGAY - da_roi]
+                (fb_post.VIEC_DIR / f"{vid}.json").write_text(json.dumps({"nick": nm, "nhom": lst}, ensure_ascii=False), encoding="utf-8")
+                _spawn(["--fb-nhom-roi", vid])
+                with st.spinner("Đang thoát nhóm (ẩn, có nghỉ giữa các nhóm)..."):
+                    done = _wait_file(fb_post.ket_qua_file(vid), 0, secs=70 * len(lst) + 60)
+                st.session_state[f"fbg_roi_res_{k}"] = (json.loads(fb_post.ket_qua_file(vid).read_text(encoding="utf-8")).get("kq", []) if done else
+                                                        [{"ten": "", "kq": "Quá lâu chưa có kết quả. Xem Nhật ký việc nền."}])
+                st.rerun()
+        for x in st.session_state.get(f"fbg_roi_res_{k}", []):
+            st.caption(f"{x['ten'][:50]} → {x['kq']}")
         usable = [g for g in gs if not g.get("tam_dung")]
         tong, per = fb_nhom.hom_nay_nhom(nm)
         st.caption(f"Hôm nay nick đã đăng {tong}/{fb_nhom.NHOM_NGAY} bài nhóm.")
         if usable:
-            pick = st.selectbox("Đăng bài vào nhóm", [g["ten"] for g in usable], key=f"fbg_pick_{k}")
-            g = next(x for x in usable if x["ten"] == pick)
-            txt = st.session_state.get(f"fbp_txt_{k}", "")
-            ok = st.checkbox("Em đã đọc lại bài (ô «Nội dung bài» ở trên) và nội quy nhóm này", key=f"fbg_ok_{k}")
-            x, y = st.columns(2)
-            go = None
-            if x.button("Soạn sẵn trong nhóm (bác tự bấm Đăng)", key=f"fbg_soan_{k}", width="stretch", disabled=not txt.strip()):
-                go = "soan"
-            if y.button("Đăng vào nhóm (tự động)", key=f"fbg_dang_{k}", width="stretch",
-                        disabled=not (txt.strip() and ok and tong < fb_nhom.NHOM_NGAY)):
-                go = "dang"
-            if go:
-                vid = fb_post.tao_viec(nm, txt, [], go, g["url"], g["ten"])
-                _spawn(["--fb-post", vid])
-                with st.spinner("Đang làm việc với nhóm..."):
-                    done = _wait_file(fb_post.ket_qua_file(vid), 0, secs=240)
-                st.session_state[f"fbg_res_{k}"] = (json.loads(fb_post.ket_qua_file(vid).read_text(encoding="utf-8")) if done
-                                                    else {"ok": False, "loi": "Quá lâu chưa có kết quả. Xem Nhật ký việc nền."})
-                st.rerun()
-            r = st.session_state.get(f"fbg_res_{k}")
-            if r:
-                if r.get("ok"):
-                    st.success("Đã gõ sẵn trong Chrome của nick, bác bấm Đăng." if r.get("che_do") == "soan" else "Đã đăng, đang chờ nhóm duyệt.")
-                else:
-                    st.error(r.get("loi") or "Chưa làm được.")
+            with st.expander("✍️ Đăng bài vào nhóm"):
+                pick = st.selectbox("Chọn nhóm", [g["ten"] for g in usable], key=f"fbg_pick_{k}")
+                g = next(x for x in usable if x["ten"] == pick)
+                txt = st.session_state.get(f"fbp_txt_{k}", "")
+                st.caption("Bài lấy từ ô «Nội dung bài» ở tab Đăng bài." + ("" if txt.strip() else " Hiện chưa có bài, sang tab Đăng bài viết trước."))
+                ok = st.checkbox("Em đã đọc lại bài và nội quy nhóm này", key=f"fbg_ok_{k}")
+                x, y = st.columns(2)
+                go = None
+                if x.button("Soạn sẵn trong nhóm (bác tự bấm Đăng)", key=f"fbg_soan_{k}", width="stretch", disabled=not txt.strip()):
+                    go = "soan"
+                if y.button("Đăng vào nhóm (tự động)", key=f"fbg_dang_{k}", width="stretch",
+                            disabled=not (txt.strip() and ok and tong < fb_nhom.NHOM_NGAY)):
+                    go = "dang"
+                if go:
+                    vid = fb_post.tao_viec(nm, txt, [], go, g["url"], g["ten"])
+                    _spawn(["--fb-post", vid])
+                    with st.spinner("Đang làm việc với nhóm..."):
+                        done = _wait_file(fb_post.ket_qua_file(vid), 0, secs=240)
+                    st.session_state[f"fbg_res_{k}"] = (json.loads(fb_post.ket_qua_file(vid).read_text(encoding="utf-8")) if done
+                                                        else {"ok": False, "loi": "Quá lâu chưa có kết quả. Xem Nhật ký việc nền."})
+                    st.rerun()
+                r = st.session_state.get(f"fbg_res_{k}")
+                if r:
+                    if r.get("ok"):
+                        st.success("Đã gõ sẵn trong Chrome của nick, bác bấm Đăng." if r.get("che_do") == "soan" else "Đã đăng, đang chờ nhóm duyệt.")
+                    else:
+                        st.error(r.get("loi") or "Chưa làm được.")
         paused = [g for g in gs if g.get("tam_dung")]
         if paused:
             with st.expander(f"Nhóm đang tạm dừng ({len(paused)})"):
@@ -861,9 +887,45 @@ def _groups_box(S, nm):
                     if c2.button("Cho đăng lại", key=f"fbg_resume_{k}_{g['url']}", width="stretch"):
                         fb_nhom.dat_tam_dung(nm, g["url"], False)
                         st.rerun()
-    with st.expander("➕ Xin vào nhóm mới"):
+    # ---- tự tìm và xin vào nhóm theo mô tả
+    kh = fb_nhom.ke_hoach(nm)
+    with st.expander("🔎 Tự tìm và xin vào nhóm theo mô tả", expanded=bool(kh.get("bat"))):
+        mo_ta = st.text_area("Mô tả nhóm cần tham gia", value=kh.get("mo_ta", ""), key=f"fbg_mota_{k}", height=80,
+                             placeholder="ví dụ: trồng cà phê, rau màu, sầu riêng ở Tây Nguyên")
+        c1, c2 = st.columns(2)
+        moi = c1.number_input("Xin vào tối đa mấy nhóm mỗi ngày", 1, fb_nhom.JOIN_NGAY, int(kh.get("moi_ngay", 3)), key=f"fbg_moi_{k}")
+        bat = c2.toggle("Bật tự xin vào nhóm (khi bộ đăng tự động đang chạy)", value=bool(kh.get("bat")), key=f"fbg_bat_{k}")
+        x, y = st.columns(2)
+        if x.button("Lưu kế hoạch", key=f"fbg_save_{k}", width="stretch", disabled=not mo_ta.strip()):
+            with st.spinner("AI đang lập từ khóa tìm nhóm..."):
+                tk = fb_nhom.tao_tu_khoa(S, mo_ta)
+            fb_nhom.luu_ke_hoach(nm, mo_ta=mo_ta, tu_khoa=tk, bat=bat, moi_ngay=int(moi), ung_vien=[], sau=0)
+            st.success("Đã lưu. Từ khóa tìm nhóm: " + ", ".join(tk))
+        if y.button("Tìm nhóm gợi ý ngay", key=f"fbg_tim_{k}", width="stretch", disabled=not kh.get("tu_khoa")):
+            t0 = time.time()
+            _spawn(["--fb-nhom-tim", nm])
+            with st.spinner("Đang tìm nhóm (ẩn), khoảng 1-2 phút..."):
+                _wait_file(fb_nhom.FILE, t0, secs=240)
+            st.rerun()
+        if kh.get("tu_khoa"):
+            st.caption("Từ khóa đang dùng: " + ", ".join(kh["tu_khoa"]))
+        uv = kh.get("ung_vien", [])
+        if uv:
+            st.markdown(f"**{len(uv)} nhóm gợi ý sắp xin vào** (nhiều thành viên xếp trước):")
+            for g in uv[:12]:
+                st.caption(f"• {g['ten']} · {g.get('thanh_vien', 0):,} thành viên · từ khóa «{g.get('tu_khoa', '')}»")
+        st.caption("Tool xin vào mỗi lần 1 nhóm, cách nhau 40-120 phút, từ 7h đến 21h. Nhóm có câu hỏi thì dừng ở đó, bác mở Chrome nick trả lời.")
+    # ---- trạng thái các nhóm đã xin
+    xin = fb_nhom.tom_tat(nm)
+    if xin["cho"] or xin["da_vao"]:
+        with st.expander(f"📋 Nhóm đã xin vào ({len(xin['cho'])} chờ duyệt)"):
+            for x in xin["cho"][::-1]:
+                st.markdown(("⏳ " if x["tt"] == "chờ duyệt" else "❓ ") + f"**{x.get('ten') or x['url']}** · {x['tt']} · {x['luc']}")
+            for x in xin["da_vao"][::-1]:
+                st.markdown(f"✅ **{x.get('ten') or x['url']}** · đã tham gia · {x['luc']}")
+    with st.expander("➕ Xin vào nhóm thủ công"):
         da = fb_nhom.da_xin_hom_nay(nm)
-        st.caption(f"Hôm nay đã xin {da}/{fb_nhom.JOIN_NGAY} nhóm. Dán đường dẫn nhóm (mỗi dòng 1 nhóm). Nhóm có câu hỏi thì tool dừng, bác tự trả lời.")
+        st.caption(f"Hôm nay đã xin {da}/{fb_nhom.JOIN_NGAY} nhóm. Dán đường dẫn nhóm (mỗi dòng 1 nhóm).")
         urls = st.text_area("Đường dẫn nhóm", key=f"fbg_urls_{k}", height=90, placeholder="https://www.facebook.com/groups/...")
         if st.button("Xin vào các nhóm này", key=f"fbg_join_{k}", disabled=not urls.strip() or da >= fb_nhom.JOIN_NGAY):
             lst = [u.strip() for u in urls.splitlines() if u.strip()][: fb_nhom.JOIN_NGAY - da]
@@ -914,50 +976,96 @@ def _nick_head(S, n):
             "bị Facebook chặn/xác minh, đã dừng" if "_dung" in doc else f"{len(doc)} trang đã đọc"))
 
 
-@st.fragment(run_every=40)
-def _live(S, nm):
-    """Phần số liệu của nick: tự đọc lại file mỗi 40 giây (bộ đăng tự động cập nhật nhanh mỗi ~10 phút), có tin mới thì báo."""
-    import time
+_PICK_CSS = """<style>
+.fbc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:8px 0 20px}
+.fbc{position:relative;display:block;border-radius:20px;padding:16px;color:#fff!important;overflow:hidden;text-decoration:none!important;
+  background:linear-gradient(145deg,var(--a),var(--b));box-shadow:0 12px 26px -10px var(--a);transition:transform .18s ease,box-shadow .18s ease;min-height:130px}
+.fbc:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 18px 32px -10px var(--a)}
+.fbc::after{content:'';position:absolute;right:-30px;bottom:-40px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.16)}
+.fbc .av{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.4);display:grid;place-items:center;
+  font:800 20px Montserrat,sans-serif;margin-bottom:10px}
+.fbc .n{font:800 16px/1.2 Montserrat,sans-serif;color:#fff}.fbc .d{font-size:12px;opacity:.92;margin-top:3px;color:#fff}
+.fbc .go{position:absolute;right:14px;top:16px;font-size:18px;font-weight:800;opacity:.85;color:#fff}
+.fbc .bd{position:absolute;right:14px;bottom:12px;display:flex;gap:6px;z-index:1}
+.fbc .bd b{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#ef4444;color:#fff;
+  font:800 13px/1 Montserrat,sans-serif;border:2px solid #fff}
+</style>"""
+_PAL = [("#1877f2", "#38bdf8"), ("#8b5cf6", "#ec4899"), ("#10b981", "#06b6d4"), ("#f97316", "#ef4444"), ("#ec4899", "#f59e0b"), ("#6366f1", "#06b6d4")]
+
+
+def _card(href, i, title, sub, badges=()):
+    from html import escape
+    a, b = _PAL[i % len(_PAL)]
+    bd = "".join(f'<b title="{escape(t)}">{n}</b>' for n, t in badges if n)
+    return (f'<a class="fbc" href="{href}" target="_self" style="--a:{a};--b:{b}"><div class="go">→</div>'
+            f'<div class="av">{escape((title or "?")[:1].upper())}</div><div class="n">{escape(title)}</div>'
+            f'<div class="d">{sub}</div><div class="bd">{bd}</div></a>')
+
+
+def _found_pages(S):
+    """[(tên Trang, nick đọc được, số liệu)] từ lần đọc của các nick."""
+    from . import fb_nick
+    found = []
+    for n in fb_nick.nicks(S):
+        ov = fb_nick.overview(n["name"])
+        pf = ov.get("trang_fanpage", {})
+        if pf.get("page") and all(pf["page"] != f[0] for f in found):
+            found.append((pf["page"], n["name"], ov))
+        for x in ov.get("trang_khac", []):
+            if x.get("name") and all(x["name"] != f[0] for f in found):
+                found.append((x["name"], n["name"], x))
+    return found
+
+
+def _counts(nm):
+    """(thông báo liên quan chưa đọc, tin nhắn chưa đọc) của 1 nick."""
     from . import fb_nick as _fn, fb_parse as _fp
     ov = _fn.overview(nm)
     if not ov:
-        st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
-        return
+        return 0, 0
     done = set(_fn.read_state(nm).get("tb", []))
-    tb_n = len([x for x in _fp.lien_quan(ov.get("thongbao", [])) if x.get("unread") and _fn.tb_key(x) not in done])
-    ms_n = max(0, ov.get("tin_nhan_chua_doc", 0) - len(_fn.chat_da_xem(nm)))
-    prev = st.session_state.get(f"_live_{nm}")
-    if prev is not None:
-        if ms_n > prev[1]:
-            st.toast(f"💬 Có tin nhắn mới ở nick «{nm}»")
-        if tb_n > prev[0]:
-            st.toast(f"🔔 Có thông báo mới ở nick «{nm}»")
-    st.session_state[f"_live_{nm}"] = (tb_n, ms_n)
-    a, b = st.columns([4, 1.4], vertical_alignment="center")
-    a.caption("Cập nhật lần cuối: " + (ov.get("cap_nhat_nhanh") or _fn.last_read(nm).get("luc", "?"))
-              + " · bộ đăng tự động đang bật thì tự cập nhật mỗi ~10 phút")
-    if b.button("Làm mới ngay", key=f"fbn_nhanh_{nm}", width="stretch", help="Đọc ẩn thông báo + tin nhắn, khoảng 40 giây"):
-        f = _fn.OUT_DIR / _fn.slug(nm) / "tong_quan.json"
-        t0 = time.time()
-        _spawn(["--fb-doc", nm, "--fb-nhanh"])
-        with st.spinner("Đang cập nhật thông báo và tin nhắn (ẩn)..."):
-            _wait_file(f, t0, secs=120)
-        st.rerun()
-    _tiles(ov, tb_n, ms_n)
-    L, R = st.columns(2)
-    with L:
-        _notif_box(nm, ov)
-    with R:
-        _inbox(S, nm, ov, ms_n)
+    tb = len([x for x in _fp.lien_quan(ov.get("thongbao", [])) if x.get("unread") and _fn.tb_key(x) not in done])
+    return tb, max(0, ov.get("tin_nhan_chua_doc", 0) - len(_fn.chat_da_xem(nm)))
 
 
-def _personal(S):
-    """Facebook cá nhân: mỗi nick là 1 tab mang tên nick."""
+def _nhom_tong_quan(S):
+    """Báo cáo nhóm của mọi nick: đã tham gia, đang chờ duyệt, mới vào hôm nay."""
+    from . import fb_nhom, fb_nick
+    rows = []
+    tong = {"tg": 0, "cho": 0, "hn": 0}
+    for n in fb_nick.nicks(S):
+        t = fb_nhom.tom_tat(n["name"])
+        tong["tg"] += t["tham_gia"]
+        tong["cho"] += len(t["cho"])
+        tong["hn"] += len(t["hom_nay"])
+        for x in t["cho"]:
+            rows.append((n["name"], x))
+    _head("Nhóm", tong["cho"], "#8b5cf6", "#ec4899")
+    _tiles_raw([("Đã tham gia", tong["tg"], "#10b981", "#06b6d4"), ("Đang chờ duyệt", tong["cho"], "#f97316", "#ef4444"),
+                ("Xin vào hôm nay", tong["hn"], "#1877f2", "#8b5cf6"), ("Số nick", len(fb_nick.nicks(S)), "#ec4899", "#f59e0b")])
+    if rows:
+        with st.expander(f"Nhóm đang chờ duyệt ({len(rows)})"):
+            for nick, x in rows[::-1][:30]:
+                st.markdown(("⏳ " if x["tt"] == "chờ duyệt" else "❓ ") + f"**{x.get('ten') or x['url']}** · {x['tt']} · nick «{nick}» · {x['luc']}")
+
+
+def _picker(S):
+    """Màn chọn: các tài khoản cá nhân và các Fanpage hiện thành thẻ như Trang chủ, bấm thẻ nào vào đúng tài khoản đó."""
     from . import fb_nick
+    from urllib.parse import quote
     if st.session_state.pop("_fbn_clear", False):
-        st.session_state["fbn_new"] = ""  # xoá ô nhập sau khi thêm (phải làm trước khi ô được dựng)
+        st.session_state["fbn_new"] = ""
+    st.markdown(_PICK_CSS, unsafe_allow_html=True)
     ui.help_pop(NICK_HELP, "Hướng dẫn")
+    _head("Facebook cá nhân", 0, "#1877f2", "#38bdf8")
     items = fb_nick.nicks(S)
+    cards = ""
+    for i, n in enumerate(items):
+        tb, ms = _counts(n["name"])
+        sub = ("✅ Đã đăng nhập" if n.get("logged_in") else "⚪ Chưa đăng nhập") + (f" · mã {n['uid']}" if n.get("uid") else "")
+        cards += _card(f"?go=facebook&fb={quote('n:' + n['name'])}", i, n["name"], sub, [(tb, "Thông báo chưa đọc"), (ms, "Tin nhắn chưa đọc")])
+    if cards:
+        st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
     with st.expander("➕ Thêm nick Facebook", expanded=not items):
         a, b = st.columns([4, 1.3], vertical_alignment="bottom")
         new = a.text_input("Tên nick mới (tự đặt)", key="fbn_new", placeholder="ví dụ: Nick phụ")
@@ -968,64 +1076,155 @@ def _personal(S):
             else:
                 st.session_state["_fbn_clear"] = True
                 st.rerun()
-    if not items:
-        st.info("Chưa có nick nào. Gõ tên nick ở ô trên rồi bấm **Thêm nick**.")
-        return
-    tabs = st.tabs([n["name"] for n in items], key="tab_fb_nick", on_change="rerun")
-    for t, n in zip(tabs, items):
-        with t:
-            _nick_head(S, n)
-            _live(S, n["name"])
-            _post_box(S, n["name"])
-            _groups_box(S, n["name"])
+    _head("Fanpage", 0, "#10b981", "#06b6d4")
+    found = _found_pages(S)
+    if found:
+        cards = ""
+        for i, (pg, nick, ov) in enumerate(found):
+            pf = ov.get("trang_fanpage", {})
+            cards += _card(f"?go=facebook&fb={quote('p:' + pg)}", i + 2, pg,
+                           f"{pf.get('followers', '–')} người theo dõi · đọc qua «{nick}»", [(pf.get("binh_luan_moi", 0), "Bình luận mới")])
+        st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
+    else:
+        st.info("Chưa thấy Fanpage nào. Vào 1 tài khoản có quản lý Trang, bấm **Đọc thử** là Trang hiện ở đây.")
+    if items:
+        _nhom_tong_quan(S)
     tail = _last_log()
     if tail:
         with st.expander("Nhật ký việc nền gần nhất"):
             st.code(tail, language=None)
 
 
-def _fanpages(S):
-    """Fanpage: mỗi Trang là 1 tab mang tên Trang. Số liệu đọc từ Meta Business Suite qua các nick đã đăng nhập."""
-    from . import fb_nick
-    found = []  # (tên Trang, nick đọc được, số liệu)
-    for n in fb_nick.nicks(S):
-        ov = fb_nick.overview(n["name"])
-        pf = ov.get("trang_fanpage", {})
-        if pf.get("page"):
-            found.append((pf["page"], n["name"], ov))
-        for x in ov.get("trang_khac", []):
-            if x.get("name") and all(x["name"] != f[0] for f in found):
-                found.append((x["name"], n["name"], x))
-    if found:
-        tabs = st.tabs([f[0] for f in found], key="tab_fb_page", on_change="rerun")
-        for t, (pg, nick, ov) in zip(tabs, found):
-            with t:
-                pf = ov.get("trang_fanpage", {})
-                ts = ov.get("thong_ke", {})
-                tot = lambda k: sum(ts.get(k, {}).get("so", [])) if ts.get(k) else "–"
-                st.caption(f"Số liệu đọc qua nick «{nick}» (Meta Business Suite). Cập nhật bằng nút **Đọc thử** ở tab Facebook cá nhân.")
-                _tiles_raw([("Người theo dõi Trang", pf.get("followers", "–"), "#10b981", "#06b6d4"),
-                            ("Lượt xem (28 ngày)", tot("Lượt xem"), "#1877f2", "#8b5cf6"),
-                            ("Tương tác (28 ngày)", tot("Lượt tương tác với nội dung"), "#ec4899", "#f59e0b"),
-                            ("Số bài (90 ngày)", len(ov.get("bai_viet", [])), "#f97316", "#ef4444")])
-                L, R = st.columns([3, 2])
-                with L:
-                    _head("Bài viết gần đây", 0, "#1877f2", "#38bdf8")
-                    _posts_table(ov)
-                with R:
-                    _head("Bình luận mới", pf.get("binh_luan_moi", 0), "#f97316", "#ef4444")
-                    cms = pf.get("binh_luan", [])
-                    if pf.get("tin_nhan_moi"):
-                        st.caption(f"Tin nhắn Trang chưa đọc: {pf['tin_nhan_moi']}")
-                    if not cms:
-                        st.caption("Chưa có bình luận mới." if pf else "Chưa đọc được. Bấm Đọc thử lại.")
-                    for c in cms:
-                        st.markdown(f"**{c['name']}** · {c['when']}  \n{c['text'][:160]}")
-                _head("Biểu đồ 28 ngày", 0, "#8b5cf6", "#ec4899")
-                _chart28(ov)
+def _back(label="Chọn tài khoản khác"):
+    if st.button(label, icon=":material/arrow_back:", key="fb_back"):
+        st.session_state["fb_view"] = ""
+        st.rerun()
+
+
+@st.fragment(run_every=40)
+def _watch(nm):
+    """Không hiện gì: mỗi 40 giây đọc lại số liệu đã lưu, có thông báo / tin nhắn mới thì báo góc màn hình."""
+    cur = _counts(nm)
+    prev = st.session_state.get(f"_live_{nm}")
+    if prev is not None:
+        if cur[1] > prev[1]:
+            st.toast(f"💬 Có tin nhắn mới ở nick «{nm}»")
+        if cur[0] > prev[0]:
+            st.toast(f"🔔 Có thông báo mới ở nick «{nm}»")
+    st.session_state[f"_live_{nm}"] = cur
+
+
+@st.fragment(run_every=40)
+def _frag_msg(S, nm):
+    from . import fb_nick as _fn
+    ov = _fn.overview(nm)
+    if not ov:
+        st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+        return
+    _inbox(S, nm, ov, _counts(nm)[1])
+
+
+@st.fragment(run_every=40)
+def _frag_notif(S, nm):
+    from . import fb_nick as _fn
+    ov = _fn.overview(nm)
+    if not ov:
+        st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+        return
+    _notif_box(nm, ov)
+
+
+def _tong_quan_tab(S, nm):
+    import time
+    from . import fb_nick as _fn, fb_nhom, fb_post
+    ov = _fn.overview(nm)
+    tb, ms = _counts(nm)
+    a, b = st.columns([4, 1.4], vertical_alignment="center")
+    a.caption("Cập nhật lần cuối: " + ((ov or {}).get("cap_nhat_nhanh") or _fn.last_read(nm).get("luc", "chưa đọc"))
+              + " · bộ đăng tự động đang bật thì tự cập nhật mỗi ~10 phút")
+    if b.button("Làm mới ngay", key=f"fbn_nhanh_{nm}", width="stretch", help="Đọc ẩn thông báo + tin nhắn, khoảng 40 giây"):
+        f = _fn.OUT_DIR / _fn.slug(nm) / "tong_quan.json"
+        t0 = time.time()
+        _spawn(["--fb-doc", nm, "--fb-nhanh"])
+        with st.spinner("Đang cập nhật thông báo và tin nhắn (ẩn)..."):
+            _wait_file(f, t0, secs=120)
+        st.rerun()
+    if ov:
+        _tiles(ov, tb, ms)
     else:
-        st.info("Chưa thấy Fanpage nào. Đăng nhập 1 nick Facebook có quản lý Trang (tab Facebook cá nhân), bấm **Đọc thử** là Trang hiện ở đây.")
-    with st.expander("Đăng bài Fanpage bằng mã kết nối (cách cũ)"):
+        st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+    t = fb_nhom.tom_tat(nm)
+    _head("Nhóm", len(t["cho"]), "#8b5cf6", "#ec4899")
+    _tiles_raw([("Đã tham gia", t["tham_gia"], "#10b981", "#06b6d4"), ("Đang chờ duyệt", len(t["cho"]), "#f97316", "#ef4444"),
+                ("Xin vào hôm nay", len(t["hom_nay"]), "#1877f2", "#8b5cf6"), ("Bài nhóm hôm nay", fb_nhom.hom_nay_nhom(nm)[0], "#ec4899", "#f59e0b")])
+    for x in t["cho"][::-1][:8]:
+        st.markdown(("⏳ " if x["tt"] == "chờ duyệt" else "❓ ") + f"**{x.get('ten') or x['url']}** · {x['tt']} · {x['luc']}")
+    hs = [h for h in fb_post.lich_su() if h.get("nick") == nm][-5:][::-1]
+    if hs:
+        _head("Bài đăng gần đây", 0, "#10b981", "#06b6d4")
+        for h in hs:
+            st.markdown(f"**{h['luc']}** · {h['trang_thai']}" + (f" · nhóm {h['nhom']}" if h.get("nhom") else "") + f"  \n{h['text'][:120]}")
+
+
+def _account(S, nm):
+    """Bên trong 1 tài khoản: các tab riêng cho từng việc."""
+    from . import fb_nick
+    n = fb_nick.find(S, nm)
+    _back()
+    _nick_head(S, n)
+    _watch(nm)
+    tb, ms = _counts(nm)
+    tabs = st.tabs(["📊 Tổng quan", "✍️ Đăng bài", "💬 Messenger" + (f" ({ms})" if ms else ""), "🔔 Thông báo" + (f" ({tb})" if tb else ""),
+                    "👥 Quản lý nhóm", "🛒 Marketplace"], key=f"tab_fb_acc_{nm}", on_change="rerun")
+    with tabs[0]:
+        _tong_quan_tab(S, nm)
+    with tabs[1]:
+        _post_box(S, nm)
+    with tabs[2]:
+        _frag_msg(S, nm)
+    with tabs[3]:
+        _frag_notif(S, nm)
+    with tabs[4]:
+        _groups_box(S, nm)
+    with tabs[5]:
+        _head("Marketplace", 0, "#f97316", "#facc15")
+        st.info("Đang làm ở giai đoạn sau: đăng sản phẩm phân bón lên Marketplace (chỉ phân bón), có giới hạn bài mỗi ngày và duyệt từng bài.")
+
+
+def _page_view(S, name):
+    found = {f[0]: f for f in _found_pages(S)}
+    _back("Chọn Fanpage khác")
+    if name not in found:
+        st.info("Chưa có số liệu của Trang này. Vào tài khoản quản lý Trang và bấm **Đọc thử**.")
+        return
+    pg, nick, ov = found[name]
+    pf = ov.get("trang_fanpage", {})
+    ts = ov.get("thong_ke", {})
+    tot = lambda k: sum(ts.get(k, {}).get("so", [])) if ts.get(k) else "–"
+    st.markdown(f"## {pg}")
+    st.caption(f"Số liệu đọc qua nick «{nick}» (Meta Business Suite). Cập nhật bằng nút **Đọc thử** trong tài khoản đó.")
+    tabs = st.tabs(["📊 Tổng quan", "📝 Bài viết", "💬 Bình luận" + (f" ({pf.get('binh_luan_moi')})" if pf.get("binh_luan_moi") else ""),
+                    "📈 Biểu đồ", "🔧 Đăng bài (mã kết nối)"], key=f"tab_fb_page_{name}", on_change="rerun")
+    with tabs[0]:
+        _tiles_raw([("Người theo dõi Trang", pf.get("followers", "–"), "#10b981", "#06b6d4"),
+                    ("Lượt xem (28 ngày)", tot("Lượt xem"), "#1877f2", "#8b5cf6"),
+                    ("Tương tác (28 ngày)", tot("Lượt tương tác với nội dung"), "#ec4899", "#f59e0b"),
+                    ("Số bài (90 ngày)", len(ov.get("bai_viet", [])), "#f97316", "#ef4444")])
+    with tabs[1]:
+        _head("Bài viết gần đây", 0, "#1877f2", "#38bdf8")
+        _posts_table(ov)
+    with tabs[2]:
+        _head("Bình luận mới", pf.get("binh_luan_moi", 0), "#f97316", "#ef4444")
+        if pf.get("tin_nhan_moi"):
+            st.caption(f"Tin nhắn Trang chưa đọc: {pf['tin_nhan_moi']}")
+        for c in pf.get("binh_luan", []) or []:
+            st.markdown(f"**{c['name']}** · {c['when']}  \n{c['text'][:160]}")
+        if not pf.get("binh_luan"):
+            st.caption("Chưa có bình luận mới." if pf else "Chưa đọc được. Bấm Đọc thử lại.")
+    with tabs[3]:
+        _head("Biểu đồ 28 ngày", 0, "#8b5cf6", "#ec4899")
+        _chart28(ov)
+    with tabs[4]:
         _render_pages(S)
 
 
@@ -1083,11 +1282,14 @@ def _inbox(S, nm, ov, ms_n=0):
 
 
 def render(S):
-    t = st.tabs(["Facebook cá nhân", "Fanpage"], key="tab_fb_main", on_change="rerun")
-    with t[0]:
-        _personal(S)
-    with t[1]:
-        _fanpages(S)
+    from . import fb_nick
+    v = st.session_state.get("fb_view", "")
+    if v.startswith("n:") and fb_nick.find(S, v[2:]):
+        _account(S, v[2:])
+    elif v.startswith("p:"):
+        _page_view(S, v[2:])
+    else:
+        _picker(S)
 
 
 def _render_pages(S):

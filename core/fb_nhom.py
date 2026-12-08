@@ -32,15 +32,31 @@ def _luu(d):
     FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def _chuan(ten) -> str:
+    """Tên nhóm đã bỏ ký hiệu/emoji, hạ chữ thường: để nhận ra cùng 1 nhóm bị đọc nhiều lần."""
+    return re.sub(r"[^\w]+", "", (ten or "").lower(), flags=re.UNICODE)
+
+
 def nhom(nick) -> list:
-    return _tai().get(nick, {}).get("groups", [])
+    out, seen = [], set()
+    for g in _tai().get(nick, {}).get("groups", []):
+        k = _chuan(g["ten"]) or g["url"]
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(g)
+    return out
 
 
 def _gop(nick, found):
     d = _tai()
     cur = d.setdefault(nick, {"groups": [], "xin_vao": [], "da_tinh": []})
     by = {g["url"]: g for g in cur["groups"]}
+    names = {_chuan(g["ten"]) for g in cur["groups"]}
     for f in found:
+        if f["url"] not in by and _chuan(f["ten"]) in names:
+            continue
+        names.add(_chuan(f["ten"]))
         if f["url"] not in by:
             cur["groups"].append({"ten": f["ten"], "url": f["url"], "ok": 0, "tu_choi": 0, "cho": 0, "chuoi": [], "lan_cuoi": "", "tam_dung": False})
         else:
@@ -184,8 +200,39 @@ def da_xin_hom_nay(nick) -> int:
     return sum(1 for x in _tai().get(nick, {}).get("xin_vao", []) if x.get("luc", "")[:10] == hom)
 
 
+def _ghi_xin(nick, url, ten, tt):
+    d = _tai()
+    cur = d.setdefault(nick, {"groups": [], "xin_vao": [], "da_tinh": []})
+    cur["xin_vao"].append({"url": url, "ten": ten, "luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "tt": tt})
+    cur["xin_vao"] = cur["xin_vao"][-300:]
+    _luu(d)
+
+
+def _xin_mot(page, url, ten, nick):
+    """Mở 1 nhóm và bấm Tham gia. Trả (trạng thái, ghi chú). Trạng thái: đã tham gia | chờ duyệt | cần trả lời | không có nút | xác minh."""
+    from . import fb_nick
+    page.goto(url, wait_until="domcontentloaded", timeout=45000)
+    fb_nick._human_pause(4, 8)
+    if fb_nick._blocked(page):
+        return "xác minh", "Facebook đòi xác minh"
+    btn = page.get_by_role("button", name=re.compile(r"^(Tham gia nhóm|Join group|Tham gia)$", re.I)).first
+    if btn.count() == 0:
+        if page.get_by_role("button", name=re.compile(r"Hủy yêu cầu|Cancel request|Đã gửi yêu cầu", re.I)).count():
+            return "chờ duyệt", "đã gửi yêu cầu từ trước"
+        return "không có nút", "đã vào nhóm hoặc không xin vào được"
+    btn.click(timeout=10000)
+    fb_nick._human_pause(3, 6)
+    if page.locator('[role="dialog"]').count() > 0:
+        return "cần trả lời", "nhóm có câu hỏi/nội quy, bác mở Chrome nick trả lời để được duyệt"
+    if page.get_by_role("button", name=re.compile(r"Hủy yêu cầu|Cancel request|Đã gửi yêu cầu", re.I)).count():
+        return "chờ duyệt", "chờ quản trị viên duyệt"
+    if page.get_by_role("button", name=re.compile(r"Đã tham gia|Joined", re.I)).count():
+        return "đã tham gia", "vào nhóm ngay"
+    return "chờ duyệt", "đã bấm tham gia"
+
+
 def xin_vao(settings, vid, log=print) -> dict:
-    """Xin vào các nhóm trong file việc (mỗi nick tối đa JOIN_NGAY nhóm/ngày). Gặp câu hỏi của nhóm thì dừng, bác tự trả lời."""
+    """Xin vào các nhóm trong file việc (mỗi nick tối đa JOIN_NGAY nhóm/ngày). Gặp câu hỏi của nhóm thì ghi lại, bác tự trả lời."""
     from playwright.sync_api import sync_playwright
     from . import fb_nick, fb_post, tiktok
     job = json.loads((fb_post.VIEC_DIR / f"{vid}.json").read_text(encoding="utf-8"))
@@ -203,23 +250,13 @@ def xin_vao(settings, vid, log=print) -> dict:
                     kq.append({"url": u, "kq": "bỏ qua: không phải đường dẫn nhóm Facebook"})
                     continue
                 try:
-                    page.goto(u, wait_until="domcontentloaded", timeout=45000)
-                    fb_nick._human_pause(4, 8)
-                    if fb_nick._blocked(page):
-                        kq.append({"url": u, "kq": "Facebook đòi xác minh, dừng"})
+                    tt, gc = _xin_mot(page, u, u.rstrip("/").split("/")[-1], nick)
+                    if tt == "xác minh":
+                        kq.append({"url": u, "kq": gc})
                         break
-                    btn = page.get_by_role("button", name=re.compile(r"^(Tham gia nhóm|Join group|Tham gia)$", re.I)).first
-                    if btn.count() == 0:
-                        kq.append({"url": u, "kq": "không thấy nút Tham gia (đã vào hoặc đã gửi yêu cầu)"})
-                        continue
-                    btn.click(timeout=10000)
-                    fb_nick._human_pause(3, 6)
-                    cau_hoi = page.locator('[role="dialog"]').count() > 0
-                    d = _tai()
-                    d.setdefault(nick, {"groups": [], "xin_vao": [], "da_tinh": []})["xin_vao"].append(
-                        {"url": u, "luc": datetime.now().strftime("%Y-%m-%d %H:%M")})
-                    _luu(d)
-                    kq.append({"url": u, "kq": "đã bấm tham gia" + (" (nhóm có câu hỏi/nội quy, bác mở Chrome nick trả lời để được duyệt)" if cau_hoi else "")})
+                    if tt != "không có nút":
+                        _ghi_xin(nick, u, u.rstrip("/").split("/")[-1], tt)
+                    kq.append({"url": u, "kq": f"{tt} ({gc})"})
                     fb_nick._human_pause(25, 60)  # nghỉ giữa các nhóm
                 except Exception as e:
                     kq.append({"url": u, "kq": f"lỗi: {str(e)[:80]}"})
@@ -228,3 +265,201 @@ def xin_vao(settings, vid, log=print) -> dict:
             fb_nick._close_chrome(nick)
     (fb_post.VIEC_DIR / f"{vid}.kq.json").write_text(json.dumps({"ok": True, "kq": kq}, ensure_ascii=False), encoding="utf-8")
     return {"kq": kq}
+
+
+# ---------------- thoát nhóm ----------------
+LEAVE_NGAY = 5
+
+
+def da_roi_hom_nay(nick) -> int:
+    hom = datetime.now().strftime("%Y-%m-%d")
+    return sum(1 for x in _tai().get(nick, {}).get("roi", []) if x.get("luc", "")[:10] == hom)
+
+
+def roi_nhom(settings, vid, log=print) -> dict:
+    """Rời các nhóm trong file việc (mỗi nick tối đa LEAVE_NGAY nhóm/ngày, nghỉ giữa các nhóm). Rời được thì xóa khỏi danh sách."""
+    from playwright.sync_api import sync_playwright
+    from . import fb_nick, fb_post, tiktok
+    job = json.loads((fb_post.VIEC_DIR / f"{vid}.json").read_text(encoding="utf-8"))
+    nick, items = job["nick"], job.get("nhom", [])
+    kq = []
+    with tiktok.ProfileLock(fb_nick.key(nick)), sync_playwright() as p:
+        ctx = fb_nick._launch(p, settings, nick, hidden=True)
+        page = fb_nick._page(ctx)
+        try:
+            for it in items:
+                u, ten = it["url"], it.get("ten", "")
+                if da_roi_hom_nay(nick) >= LEAVE_NGAY:
+                    kq.append({"ten": ten, "kq": f"bỏ qua: đủ {LEAVE_NGAY} nhóm rời hôm nay"})
+                    continue
+                try:
+                    page.goto(u, wait_until="domcontentloaded", timeout=45000)
+                    fb_nick._human_pause(4, 8)
+                    if fb_nick._blocked(page):
+                        kq.append({"ten": ten, "kq": "Facebook đòi xác minh, dừng"})
+                        break
+                    page.get_by_role("button", name=re.compile(r"^(Đã tham gia|Joined)$", re.I)).first.click(timeout=10000)
+                    fb_nick._human_pause(1.5, 3)
+                    page.get_by_role("menuitem", name=re.compile(r"Rời khỏi nhóm|Rời nhóm|Leave group", re.I)).first.click(timeout=8000)
+                    fb_nick._human_pause(1.5, 3)
+                    dlg = page.locator('[role="dialog"]').last
+                    dlg.get_by_role("button", name=re.compile(r"^(Rời khỏi nhóm|Rời nhóm|Leave group)$", re.I)).last.click(timeout=8000)
+                    fb_nick._human_pause(3, 6)
+                    d = _tai()
+                    cur = d.setdefault(nick, {"groups": [], "xin_vao": [], "da_tinh": []})
+                    cur["groups"] = [g for g in cur["groups"] if g["url"] != u]
+                    cur.setdefault("roi", []).append({"url": u, "ten": ten, "luc": datetime.now().strftime("%Y-%m-%d %H:%M")})
+                    _luu(d)
+                    kq.append({"ten": ten, "kq": "đã rời nhóm"})
+                    fb_nick._human_pause(20, 50)
+                except Exception as e:
+                    kq.append({"ten": ten, "kq": f"không rời được ({str(e)[:70]}). Bác rời bằng tay."})
+        finally:
+            ctx.close()
+            fb_nick._close_chrome(nick)
+    (fb_post.VIEC_DIR / f"{vid}.kq.json").write_text(json.dumps({"ok": True, "kq": kq}, ensure_ascii=False), encoding="utf-8")
+    return {"kq": kq}
+
+
+# ---------------- tự tìm và xin vào nhóm theo mô tả ----------------
+def ke_hoach(nick) -> dict:
+    return _tai().get(nick, {}).get("ke_hoach", {"mo_ta": "", "tu_khoa": [], "bat": False, "moi_ngay": 3, "ung_vien": [], "sau": 0})
+
+
+def luu_ke_hoach(nick, **kw):
+    d = _tai()
+    cur = d.setdefault(nick, {"groups": [], "xin_vao": [], "da_tinh": []})
+    kh = cur.get("ke_hoach") or {"mo_ta": "", "tu_khoa": [], "bat": False, "moi_ngay": 3, "ung_vien": [], "sau": 0}
+    kh.update(kw)
+    cur["ke_hoach"] = kh
+    _luu(d)
+
+
+def tao_tu_khoa(settings, mo_ta) -> list:
+    """Biến mô tả thành vài cụm từ khóa tìm nhóm. Không có AI thì tách theo dấu phẩy."""
+    from . import fb_post
+    base = [x.strip() for x in re.split(r"[,;\n]+", mo_ta or "") if x.strip()]
+    model = fb_post.fb_model(settings)
+    from .config import NO_AI
+    if model == NO_AI or not base:
+        return base[:8]
+    from . import analyze
+    schema = {"type": "object", "properties": {"tu_khoa": {"type": "array", "items": {"type": "string"}}}, "required": ["tu_khoa"],
+              "additionalProperties": False}
+    content = [{"type": "text", "text": f"Người bán phân bón / thuốc BVTV ở Việt Nam muốn tìm nhóm Facebook của nông dân. Mô tả: «{mo_ta}». "
+                "Đưa ra 5-8 cụm từ khóa ngắn (2-5 từ, tiếng Việt có dấu) để tìm nhóm trên Facebook: nhóm nông dân, kỹ thuật trồng, chợ nông sản, "
+                "theo đúng cây trồng và vùng trong mô tả. Không trùng lặp."}]
+    try:
+        r = analyze._gemini(content, schema, settings, model, system="Bạn giúp tìm nhóm Facebook nông nghiệp ở Việt Nam.")
+        kw = [x.strip() for x in r.get("tu_khoa", []) if x.strip()]
+        return (kw or base)[:8]
+    except Exception:
+        return base[:8]
+
+
+def _so(txt):
+    m = re.search(r"([\d.,]+)\s*([KkMm]?)\s*thành viên", txt or "")
+    if not m:
+        return 0
+    n = float(m.group(1).replace(".", "").replace(",", ".") if m.group(2) == "" else m.group(1).replace(",", "."))
+    return int(n * {"": 1, "k": 1e3, "m": 1e6}[m.group(2).lower()])
+
+
+def tim_nhom(settings, nick, tu_khoa, log=print) -> list:
+    """Tìm nhóm theo từ khóa (đọc ẩn trang tìm kiếm). Trả [{ten, url, thanh_vien}] chưa tham gia / chưa xin."""
+    from urllib.parse import quote, urlparse
+    from playwright.sync_api import sync_playwright
+    from . import fb_nick, tiktok
+    biet = {g["url"] for g in nhom(nick)} | {x["url"] for x in _tai().get(nick, {}).get("xin_vao", [])}
+    names = {_chuan(g["ten"]) for g in nhom(nick)}
+    out, seen = [], set()
+    with tiktok.ProfileLock(fb_nick.key(nick)), sync_playwright() as p:
+        ctx = fb_nick._launch(p, settings, nick, hidden=True)
+        page = fb_nick._page(ctx)
+        try:
+            for kw in tu_khoa[:6]:
+                page.goto("https://www.facebook.com/search/groups/?q=" + quote(kw), wait_until="domcontentloaded", timeout=45000)
+                fb_nick._human_pause(4, 7)
+                if fb_nick._blocked(page):
+                    log("✖ Facebook đòi xác minh, dừng tìm nhóm.")
+                    break
+                for _ in range(2):
+                    page.mouse.wheel(0, 900)
+                    fb_nick._human_pause(1.2, 2.2)
+                try:
+                    cards = page.evaluate("""() => [...document.querySelectorAll('a[href*="/groups/"]')].map(a => {
+                        let c = a; for (let i = 0; i < 5 && c.parentElement; i++) { c = c.parentElement; if ((c.innerText||'').includes('thành viên')) break; }
+                        return {h: a.href, t: (a.innerText || '').split('\\n')[0].trim(), c: (c.innerText || '').slice(0, 300)};
+                    }).filter(x => x.t)""")
+                except Exception:
+                    cards = []
+                for c in cards:
+                    parts = [x for x in urlparse(c["h"]).path.split("/") if x]
+                    if len(parts) < 2 or parts[0] != "groups" or parts[1] in _BO or parts[1] == "search":
+                        continue
+                    url = f"https://www.facebook.com/groups/{parts[1]}/"
+                    if url in seen or url in biet or _chuan(c["t"]) in names or len(c["t"]) < 3:
+                        continue
+                    seen.add(url)
+                    out.append({"ten": c["t"][:90], "url": url, "thanh_vien": _so(c["c"]), "tu_khoa": kw})
+                fb_nick._human_pause(4, 9)
+        finally:
+            ctx.close()
+            fb_nick._close_chrome(nick)
+    out.sort(key=lambda x: -x["thanh_vien"])
+    return out
+
+
+def tu_dong_xin_vao(settings, log=print):
+    """Bộ đăng tự động gọi mỗi vòng: nick nào bật kế hoạch thì mỗi lần xin vào 1 nhóm (đủ số nhóm/ngày thì nghỉ), cách nhau 40-120 phút."""
+    from playwright.sync_api import sync_playwright
+    from . import fb_nick, tiktok
+    now = time.time()
+    h = datetime.now().hour
+    if not (7 <= h < 21):
+        return
+    for n in fb_nick.nicks(settings):
+        nm = n["name"]
+        kh = ke_hoach(nm)
+        if not (kh.get("bat") and n.get("logged_in") and kh.get("tu_khoa")):
+            continue
+        if now < kh.get("sau", 0) or da_xin_hom_nay(nm) >= min(kh.get("moi_ngay", 3), JOIN_NGAY):
+            continue
+        luu_ke_hoach(nm, sau=now + random.uniform(40, 120) * 60)
+        uv = kh.get("ung_vien") or []
+        if not uv:
+            log(f"Tìm nhóm mới cho nick «{nm}»...")
+            uv = tim_nhom(settings, nm, kh["tu_khoa"], log)[:30]
+            luu_ke_hoach(nm, ung_vien=uv)
+        if not uv:
+            continue
+        pick, rest = uv[0], uv[1:]
+        luu_ke_hoach(nm, ung_vien=rest)
+        log(f"Xin vào nhóm «{pick['ten']}» (nick «{nm}»)...")
+        with tiktok.ProfileLock(fb_nick.key(nm)), sync_playwright() as p:
+            ctx = fb_nick._launch(p, settings, nm, hidden=True)
+            page = fb_nick._page(ctx)
+            try:
+                tt, gc = _xin_mot(page, pick["url"], pick["ten"], nm)
+            except Exception as e:
+                tt, gc = "lỗi", str(e)[:80]
+            finally:
+                ctx.close()
+                fb_nick._close_chrome(nm)
+        if tt not in ("không có nút", "lỗi", "xác minh"):
+            _ghi_xin(nm, pick["url"], pick["ten"], tt)
+        if tt == "xác minh":
+            luu_ke_hoach(nm, sau=now + 6 * 3600)
+        log(f"  → {tt}: {gc}")
+        return
+
+
+def tom_tat(nick) -> dict:
+    """Cho trang tổng quan: số nhóm đã tham gia, nhóm đang chờ duyệt / cần trả lời, nhóm mới vào hôm nay."""
+    d = _tai().get(nick, {})
+    hom = datetime.now().strftime("%Y-%m-%d")
+    xin = d.get("xin_vao", [])
+    return {"tham_gia": len(nhom(nick)),
+            "cho": [x for x in xin if x.get("tt") in ("chờ duyệt", "cần trả lời")][-30:],
+            "hom_nay": [x for x in xin if x.get("luc", "")[:10] == hom],
+            "da_vao": [x for x in xin if x.get("tt") == "đã tham gia"][-10:]}

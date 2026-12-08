@@ -1,7 +1,7 @@
 {
- "version": "2.13.21",
- "built_at": "2026-12-08T07:41:23Z",
- "notes": "- Vá lỗi làm trang Facebook (và tab Fanpage) trống: thiếu 2 đoạn code (hàm chờ việc nền, nạp file đăng bài) khiến mục Messenger báo lỗi giữa chừng. Đã kiểm tra toàn bộ file không còn tên nào thiếu.",
+ "version": "2.13.22",
+ "built_at": "2026-12-08T07:45:29Z",
+ "notes": "- Facebook làm lại kiểu Trang chủ: màn chọn hiện thẻ cho từng tài khoản cá nhân và từng Fanpage (có hình tròn đỏ báo số chưa đọc), bấm thẻ nào vào đúng tài khoản đó. Trong tài khoản có tab riêng: Tổng quan, Đăng bài, Messenger, Thông báo, Quản lý nhóm, Marketplace (chỗ giữ chỗ). Fanpage có tab Tổng quan, Bài viết, Bình luận, Biểu đồ.\n- Quản lý nhóm: tick nhóm để tự thoát (tối đa 5 nhóm/ngày); mô tả nhóm cần tham gia (ví dụ trồng cà phê, rau màu) thì tool tự tìm và xin vào mỗi ngày vài nhóm; nhóm chờ duyệt báo ở màn chọn và ở thẻ Facebook trên Trang chủ; bỏ nhóm trùng tên.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "a25d4ecdf19d4fc90e86931fd1f896921bbf4a81951bfcaac61b6574ecc1f0c7",
-   "size": 62945
+   "sha256": "69a22cdfc96644ebf093645e33767c6a164e76fb3f1ff7e3d33fa60deda0a9da",
+   "size": 63732
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "836d27d5ad9637c0bb0ad4c92b72466301a19fdec436afc5059f8616eaec0e34",
+   "sha256": "25626344ac51b121343ec6269ea4e835686349a6f101210c18e613f5c90fe796",
    "size": 8
   },
   {
    "path": "app.py",
-   "sha256": "75c98195a687c483b04db663c0d526ed6304a045a92219db102ecc5918a9c834",
-   "size": 152233
+   "sha256": "8b74aedc8b579b9850e8b292874d4a6e4be8432bb630db4720085861013dbd5b",
+   "size": 152526
   },
   {
    "path": "assets/icons/capcut.png",
@@ -220,8 +220,8 @@
   },
   {
    "path": "core/fb_nhom.py",
-   "sha256": "141f84c308b21ec688b5661f9195e049346420b46eb6fefd121a59828eb4d850",
-   "size": 9754
+   "sha256": "47f21ceda98560665767355b074694ef61662cb47d7d74ab0d1a556e7cd16bf4",
+   "size": 21266
   },
   {
    "path": "core/fb_nick.py",
@@ -240,8 +240,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "94973dae7483bf1739c57bdb04560a60d0b0a7bf0216493e3e8d1cd5807f23ce",
-   "size": 64229
+   "sha256": "f977d4a735f4c219abbe0094294af21d9b313323ecbf9d5d02c3737858038587",
+   "size": 76300
   },
   {
    "path": "core/fbq.py",
@@ -265,8 +265,8 @@
   },
   {
    "path": "core/home_ui.py",
-   "sha256": "983acc9e64847fc1e8c70eb394abf978b7ee4d6b2967fd40b56b25e98f970639",
-   "size": 23812
+   "sha256": "f8936e7cf29464f1f800f8f03a23d3b50df77c0a788594080c418f6a06b3b285",
+   "size": 24182
   },
   {
    "path": "core/khuon.py",
@@ -430,8 +430,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "0dc57fe3efd30dbf900ebe2e52af2ec648db83ef5ba755d542963750facf4090",
-   "size": 34844
+   "sha256": "0ad2467cf8db5642c08d83e0b839bfd059ce20fe97083136b899d6e491b911c5",
+   "size": 36142
   },
   {
    "path": "tao_manifest.py",

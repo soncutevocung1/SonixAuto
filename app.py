@@ -763,10 +763,16 @@ st.markdown("<style>[data-testid=\"stSidebar\"],[data-testid=\"stSidebarCollapse
             ".st-key-back_home button{font-weight:700}</style>", unsafe_allow_html=True)
 if "sx_nav" not in st.session_state:  # phiên mới: nếu vừa đổi sáng/tối (trang tự tải lại) thì về đúng mục đang làm, không về Trang chủ
     _rs = S.pop("ui_nav_resume", None)
+    _rf = S.pop("ui_fb_resume", "")
     if _rs:
         save_settings(S)
+        if _rf:
+            st.session_state["fb_view"] = _rf
     st.session_state["sx_nav"] = _rs if _rs in SEC_TITLES else SEC_HOME
 _qg = st.query_params.get("go")  # bấm thẻ khu ở Trang chủ
+_qf = st.query_params.get("fb")  # bấm thẻ tài khoản / Fanpage trong khu Facebook
+if _qf:
+    st.session_state["fb_view"] = _qf
 if _qg:
     if _qg in SEC_TITLES:
         st.session_state["sx_nav"] = _qg
@@ -803,6 +809,7 @@ if _tc.button("Sáng" if _dk else "Tối", key="top_theme", width="stretch",
               icon=":material/light_mode:" if _dk else ":material/dark_mode:", help="Chuyển giao diện sáng / tối"):
     S["ui_theme"] = "light" if _dk else "dark"
     S["ui_nav_resume"] = _sec  # trang sẽ tự tải lại để đổi màu: nhớ mục đang mở
+    S["ui_fb_resume"] = st.session_state.get("fb_view", "")
     save_settings(S)
     st.rerun()
 components.html("""<script>(function(){var P=window.parent;if(P.__sxEsc)return;P.__sxEsc=true;
