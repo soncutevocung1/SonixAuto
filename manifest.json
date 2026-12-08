@@ -1,7 +1,7 @@
 {
- "version": "2.13.12",
- "built_at": "2026-12-08T03:38:26Z",
- "notes": "- Facebook cá nhân: Thông báo và Messenger nằm cạnh nhau, ô màu đồng bộ trang chủ. Số chưa đọc hiện trong hình tròn đỏ chữ trắng, bấm vào là mất.\n- Thông báo chỉ giữ tin liên quan bài viết của mình (bình luận, cảm xúc, gắn thẻ, duyệt bài), bỏ nhóm/kết bạn/quảng cáo. Bấm vào thông báo là mở đúng chỗ trong Chrome của nick (cần bấm «Đọc thử» lại 1 lần để lấy đường dẫn).\n- Messenger chỉ hiện cuộc trò chuyện có lời nhắn thật, bỏ đoạn trống và tin quảng cáo của Trang.",
+ "version": "2.13.13",
+ "built_at": "2026-12-08T03:59:02Z",
+ "notes": "- Facebook: «Đọc thử» tự tìm và đọc thêm các Fanpage khác mà nick quản lý (mỗi Trang 1 tab ở mục Fanpage), không chỉ Trang mặc định.\n- Edit video: thêm Giọng của tôi (lồng tiếng bằng giọng chủ kênh qua OmniVoice, miễn phí, lỗi thì tự chuyển Vbee); nút Tạm dừng / Chạy tiếp / Hủy / Buộc dừng cho việc chạy ngầm; ô chọn Sản phẩm và Giọng đọc thành ô to có màu kiểu trang chủ.",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "fd09d3325bb1c8a2c4e4f20e5fe311645f903987607af4dcffbb4bd4afe9ea38",
-   "size": 59175
+   "sha256": "5f120066c26c142286ad5a2e9f07af70100ead32e238c5f48df75cfeb258f786",
+   "size": 59710
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "347e480bf83edeb2e798dc5fd305984071c1dd83758554d4f498bfe20471e778",
+   "sha256": "2e3a99b0a7a204f99be5d2ce66ea52962c46380efa655eb51da51509378a7e50",
    "size": 8
   },
   {
@@ -190,18 +190,18 @@
   },
   {
    "path": "core/edit_job.py",
-   "sha256": "280d135c832de3407b771742ff8609919f7c733e830a5a3a50800f7a83f91bdd",
-   "size": 6855
+   "sha256": "674b6e0caf95db33a4c7ec266221c1cc85d00d353f85e00d9b7a932f7661ceb1",
+   "size": 9400
   },
   {
    "path": "core/edit_ui.py",
-   "sha256": "6ebc10d83c07340738b7989e6d93d7db2917caf05e90257dbd1a973d408126f5",
-   "size": 53431
+   "sha256": "63e63cb51ab6503402b93f69a6f149b5505dd26c8cef1498386afd893caa44f6",
+   "size": 58624
   },
   {
    "path": "core/edit_video.py",
-   "sha256": "5ad3b0aa594ba933622f5923b0dfaeae643b3f2d5e138828cb11027adc069bcb",
-   "size": 14983
+   "sha256": "6260ea162bddd602ba7148927683255fb453169dac07e1d7deab6d3c475b0ea1",
+   "size": 15508
   },
   {
    "path": "core/elevenlabs.py",
@@ -220,8 +220,8 @@
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "a0fc5a27f949b547b4f7b129da994b8f76ddd1c01b9e877014df96e4be7592c9",
-   "size": 15508
+   "sha256": "8f0d20b18aa6db6b8c4d2abe82451287929e3f1fa4c1a9084089d8c5c52fe78e",
+   "size": 20995
   },
   {
    "path": "core/fb_parse.py",
@@ -230,8 +230,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "87c89764cdb602db4ef57bb531761e9154bc4e103cf7822d227d7e0b0f71a47d",
-   "size": 47849
+   "sha256": "2d0c16335fcd8f616a74c77e4ed8f9958f1419160e56c39df30c9e31e90f1bde",
+   "size": 48020
   },
   {
    "path": "core/fbq.py",
@@ -242,6 +242,16 @@
    "path": "core/giong.py",
    "sha256": "01d0486c342acfe01616f5b6a82d2147ed49b960545aa51f5acd6a2faabfd31a",
    "size": 2798
+  },
+  {
+   "path": "core/giong_cua_toi.py",
+   "sha256": "90eb32eab7b12fa5024c092d2e2535d7c24b376eaa3d3df86043ad638c9fa7e1",
+   "size": 4085
+  },
+  {
+   "path": "core/giong_cua_toi_doc.py",
+   "sha256": "18a52ba5797a58fb37328a76d112833d3adc25f95d9d0893e3b405ca466af832",
+   "size": 8905
   },
   {
    "path": "core/home_ui.py",

@@ -1,5 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.13 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook: «Đọc thử» tự tìm và đọc thêm các Fanpage khác mà nick quản lý (mỗi Trang 1 tab ở mục Fanpage), không chỉ Trang mặc định.
+- Edit video: thêm Giọng của tôi (lồng tiếng bằng giọng chủ kênh qua OmniVoice, miễn phí, lỗi thì tự chuyển Vbee); nút Tạm dừng / Chạy tiếp / Hủy / Buộc dừng cho việc chạy ngầm; ô chọn Sản phẩm và Giọng đọc thành ô to có màu kiểu trang chủ.
+
 ## 2.13.12 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook cá nhân: Thông báo và Messenger nằm cạnh nhau, ô màu đồng bộ trang chủ. Số chưa đọc hiện trong hình tròn đỏ chữ trắng, bấm vào là mất.
 - Thông báo chỉ giữ tin liên quan bài viết của mình (bình luận, cảm xúc, gắn thẻ, duyệt bài), bỏ nhóm/kết bạn/quảng cáo. Bấm vào thông báo là mở đúng chỗ trong Chrome của nick (cần bấm «Đọc thử» lại 1 lần để lấy đường dẫn).

@@ -149,6 +149,97 @@ READ_PAGES = [
 ]
 
 
+_NAV_BO = {"pages", "bookmarks", "groups", "watch", "marketplace", "gaming", "friends", "notifications", "messages", "me", "events",
+           "help", "policies", "settings", "login", "home.php", "reel", "reels", "stories", "saved", "privacy", "business", "ads",
+           "profile.php", "photo", "photos", "videos", "hashtag", "search", "login.php", "recover", "fundraisers", "feeds", "memories"}
+
+
+def _discover_pages(page, log, skip_ids=()):
+    """Tìm các Fanpage mình quản lý (trang «Trang của bạn»). Lưu thô vào pages_links.json để kiểm lại. Trả [{name, id}]."""
+    import re
+    from urllib.parse import urlparse, parse_qs
+    try:
+        page.goto(FB_HOME + "pages/?category=your_pages&ref=bookmarks", wait_until="domcontentloaded", timeout=45000)
+    except Exception as e:
+        log(f"  ! Mở danh sách Trang lỗi: {str(e)[:100]}")
+        return []
+    _human_pause(4, 7)
+    if _blocked(page):
+        return []
+    for _ in range(3):
+        page.mouse.wheel(0, 700)
+        _human_pause(1, 2)
+    try:
+        links = page.evaluate("""() => [...document.querySelectorAll('[role="main"] a[href], a[href]')]
+            .map(a => ({h: a.href, t: (a.innerText || '').replace(/\\s+/g, ' ').trim()})).filter(x => x.t && x.h.includes('facebook.com'))""")
+    except Exception:
+        links = []
+    found, seen = [], set()
+    for l in links:
+        u = urlparse(l["h"])
+        parts = [x for x in u.path.split("/") if x]
+        q = parse_qs(u.query)
+        if not (3 <= len(l["t"]) <= 80) or l["t"] in ("Xem thêm", "Tạo Trang mới", "Thích", "Chuyển"):
+            continue
+        if u.path.startswith("/profile.php") and q.get("id"):
+            key_ = q["id"][0]
+        elif len(parts) == 1 and parts[0] not in _NAV_BO and not parts[0].startswith("pages"):
+            key_ = parts[0]
+        else:
+            continue
+        if key_ in seen:
+            continue
+        seen.add(key_)
+        found.append({"name": l["t"], "ref": key_, "href": l["h"]})
+    pages = []
+    for f in found[:8]:
+        pid = f["ref"] if f["ref"].isdigit() else ""
+        if not pid:  # trang dùng tên ngắn: mở lên lấy mã số từ mã nguồn
+            try:
+                page.goto(f["href"], wait_until="domcontentloaded", timeout=45000)
+                _human_pause(3, 5)
+                m = re.search(r'"(?:pageID|page_id|delegate_page_id)":"(\d{6,})"', page.content())
+                pid = m.group(1) if m else ""
+            except Exception:
+                pid = ""
+        f["id"] = pid
+        if pid and pid not in skip_ids:
+            pages.append({"name": f["name"], "id": pid})
+    try:
+        _save = {"links": links[:200], "found": found}
+        (OUT_DIR / "_pages_links.json").write_text(json.dumps(_save, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    return pages
+
+
+_BS_PAGES = [("bizsuite", "https://business.facebook.com/latest/home?asset_id={id}"),
+             ("bs_noidung", "https://business.facebook.com/latest/posts/published_posts?asset_id={id}"),
+             ("bs_thongke", "https://business.facebook.com/latest/insights/results?asset_id={id}")]
+
+
+def _read_other_page(page, pid, log) -> dict:
+    texts = {}
+    for code, url in _BS_PAGES:
+        try:
+            page.goto(url.format(id=pid), wait_until="domcontentloaded", timeout=45000)
+        except Exception as e:
+            log(f"  ! Mở trang lỗi: {str(e)[:100]}")
+            continue
+        _human_pause(4, 7)
+        if _blocked(page):
+            break
+        for _ in range(random.randint(2, 3)):
+            page.mouse.wheel(0, random.randint(500, 900))
+            _human_pause(1.2, 2.4)
+        try:
+            texts[code] = page.evaluate("() => document.body ? document.body.innerText : ''") or ""
+        except Exception:
+            texts[code] = ""
+        _human_pause(2, 4)
+    return texts
+
+
 def read_pages(settings, name, log=print, only=None) -> dict:
     """Mở lần lượt các trang, lưu chữ + ảnh chụp vào data/logs/fb_doc/<nick>/. Trả về {mã: số ký tự đọc được}."""
     from playwright.sync_api import sync_playwright
@@ -160,6 +251,8 @@ def read_pages(settings, name, log=print, only=None) -> dict:
         ctx = _launch(p, settings, name)
         page = _page(ctx)
         texts = {}
+        default_id = ""
+        extra = []
         try:
             for code, url, note in READ_PAGES:
                 if only and code not in only:
@@ -184,6 +277,10 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                 except Exception:
                     text = ""
                 texts[code] = text
+                if code == "bizsuite":
+                    import re as _re
+                    m_ = _re.search(r"asset_id=(\d+)", page.url)
+                    default_id = m_.group(1) if m_ else ""
                 if code == "thongbao":  # đường dẫn từng thông báo để sau bấm vào mở đúng bài
                     try:
                         links = page.evaluate("""() => [...document.querySelectorAll('a[href]')]
@@ -207,6 +304,17 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                 got[code] = len(text)
                 log(f"  ✔ {note}: {len(text)} ký tự")
                 _human_pause(3, 7)
+            if "_dung" not in got and (not only or "trang_khac" in only):
+                log("Tìm các Fanpage khác của nick...")
+                try:
+                    for pg in _discover_pages(page, log, skip_ids={default_id} if default_id else ()):
+                        log(f"Đọc Fanpage «{pg['name']}»...")
+                        tx = _read_other_page(page, pg["id"], log)
+                        if tx:
+                            extra.append({"id": pg["id"], "name": pg["name"], "texts": tx})
+                            got["trang_" + pg["id"]] = sum(len(v) for v in tx.values())
+                except Exception as e:
+                    log(f"  ! Đọc Fanpage khác lỗi: {str(e)[:120]}")
             uid = _uid(ctx)
             state = {"luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "uid": uid, "doc": got}
             (out / "ket_qua.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -227,6 +335,15 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                         n["url"] = next((l["href"] for l in tl if head and head in l["text"]), "")
                 except Exception:
                     pass
+                sm["trang_khac"] = []
+                for e_ in extra:
+                    try:
+                        x = fb_parse.summary(e_["texts"])
+                        sm["trang_khac"].append({"id": e_["id"], "name": (x.get("trang_fanpage") or {}).get("page") or e_["name"],
+                                                 "trang_fanpage": x.get("trang_fanpage", {}), "bai_viet": x.get("bai_viet", []),
+                                                 "thong_ke": x.get("thong_ke", {})})
+                    except Exception as ex:
+                        log(f"  ! Tách số liệu Trang {e_['name']} lỗi: {ex}")
                 (out / "tong_quan.json").write_text(json.dumps(sm, ensure_ascii=False, indent=1), encoding="utf-8")
             except Exception as e:
                 log(f"  ! Tách số liệu lỗi: {e}")

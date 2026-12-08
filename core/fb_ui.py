@@ -735,6 +735,9 @@ def _fanpages(S):
         pf = ov.get("trang_fanpage", {})
         if pf.get("page"):
             found.append((pf["page"], n["name"], ov))
+        for x in ov.get("trang_khac", []):
+            if x.get("name") and all(x["name"] != f[0] for f in found):
+                found.append((x["name"], n["name"], x))
     if found:
         tabs = st.tabs([f[0] for f in found], key="tab_fb_page", on_change="rerun")
         for t, (pg, nick, ov) in zip(tabs, found):
