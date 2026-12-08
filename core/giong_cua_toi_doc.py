@@ -64,7 +64,7 @@ DV = {"kg": "ký", "g": "gam", "gr": "gam", "ml": "mi li", "l": "lít", "lit": "
 
 
 def chuan_hoa(s):
-    s = s.replace(" ", " ")
+    s = s.replace("\u00a0", " ")
     s = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", s)        # 10.000 -> 10000
 
     def so_don_vi(m):
@@ -137,7 +137,7 @@ def doc_cau(c, speed=1.0, log=print):
     for lan in range(3):
         torch.manual_seed(7 + lan * 101)
         a = m.generate(text=c, language="vi", voice_clone_prompt=p, speed=speed)[0]
-        toc = n / max(len(a) / 24000, 0.1) * speed          # âm tiết/giây (quy về tốc độ 1.0)
+        toc = n / max(len(a) / 24000, 0.1) / speed          # âm tiết/giây (quy về tốc độ 1.0)
         if best is None or abs(toc - 4.3) < best[1]:
             best = (a, abs(toc - 4.3))
         if 2.2 <= toc <= 6.8:
@@ -162,7 +162,7 @@ def doc_lo(cau, speed=1.0, log=print, lo=4):
             auds = [None] * len(nhom)
         for c, a in zip(nhom, auds):
             if a is not None:
-                toc = am_tiet(c) / max(len(a) / 24000, 0.1) * speed
+                toc = am_tiet(c) / max(len(a) / 24000, 0.1) / speed
                 if not 2.2 <= toc <= 6.8:
                     log("  doc lai: %.1f am tiet/giay - %s" % (toc, c[:40]))
                     a = None
@@ -198,6 +198,7 @@ def gon_lai(a, sr=24000, nghi_toi_da=0.12):
         out.append(seg)
         i = j
     return np.concatenate(out)
+
 
 def doc(loi, out, speed=1.0, log=print):
     import numpy as np

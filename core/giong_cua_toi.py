@@ -13,6 +13,7 @@ from pathlib import Path
 from core.video_utils import _ffmpeg, probe
 
 THU_MUC_MAC_DINH = r"D:\OmniVoice"
+TOC_DO_MAC_DINH = 1.15  # nói tự nhiên, nhanh hơn kiểu đọc
 SCRIPT = Path(__file__).with_name("giong_cua_toi_doc.py")
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
@@ -57,19 +58,23 @@ def tao_giong(loi: str, out, S: dict, log=print) -> dict:
             env.pop(k, None)
         cmd = [str(_python(d)), "-I", "-X", "utf8", "-u", str(SCRIPT), "--giong", str(d / "giong_son"),
                "--text-file", str(txt), "--out", str(wav),
-               "--speed", str(float(S.get("omni_speed") or 1.0))]
+               "--speed", str(float(S.get("omni_speed") or TOC_DO_MAC_DINH))]
         p = subprocess.Popen(cmd, cwd=str(d), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, encoding="utf-8", errors="ignore", creationflags=_NO_WINDOW)
         kq, duoi = None, []
-        for ln in p.stdout:
-            ln = ln.rstrip()
-            if ln.startswith("KETQUA "):
-                kq = json.loads(ln[7:])
-            elif ln.strip().startswith(("cau ", "doc lai")):
-                log("Giọng của tôi: " + ln.strip())
-            if ln.strip():
-                duoi = (duoi + [ln])[-8:]
-        p.wait()
+        try:
+            for ln in p.stdout:
+                ln = ln.rstrip()
+                if ln.startswith("KETQUA "):
+                    kq = json.loads(ln[7:])
+                elif ln.strip().startswith(("cau ", "doc lai")):
+                    log("Giọng của tôi: " + ln.strip())  # bấm Hủy thì dừng ở đây
+                if ln.strip():
+                    duoi = (duoi + [ln])[-8:]
+            p.wait()
+        finally:
+            if p.poll() is None:  # bị Hủy giữa chừng: tắt luôn tiến trình đọc, nhả card đồ họa
+                p.kill()
         if p.returncode or not kq or not wav.exists():
             raise OmniError("OmniVoice lỗi: " + " | ".join(duoi)[-600:])
         if out.suffix.lower() == ".wav":
