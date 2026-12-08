@@ -11,11 +11,11 @@ from . import db, fbq, lich, stats, tong_quan, ui
 
 # key mục -> (tên khu, mô tả ngắn, màu 1, màu 2, biểu tượng emoji)
 ROOMS = [
-    ("tiktok", "Vườn TikTok", "Duyệt video, hẹn giờ, kênh, sản phẩm", "#ec4899", "#f97316", "🎬"),
-    ("facebook", "Vườn Facebook", "Bài viết, Reels, nhóm, hộp thư khách", "#1877f2", "#06b6d4", "👍"),
-    ("shopee", "Vườn Shopee", "Sắp khai trương", "#f97316", "#facc15", "🛍️"),
-    ("youtube", "Vườn YouTube", "Shorts kênh Nhật Ký Sinh Tồn (sắp khai trương)", "#ef4444", "#f97316", "▶️"),
-    ("edit", "Xưởng Dựng Phim", "Dựng video CapCut, lồng tiếng", "#7c3aed", "#6366f1", "✂️"),
+    ("tiktok", "Vườn TikTok", "Duyệt video, hẹn giờ, kênh, sản phẩm", "#ec4899", "#f97316", "tiktok"),
+    ("facebook", "Vườn Facebook", "Bài viết, Reels, nhóm, hộp thư khách", "#1877f2", "#06b6d4", "facebook"),
+    ("shopee", "Vườn Shopee", "Sắp khai trương", "#f97316", "#facc15", "shopee"),
+    ("youtube", "Vườn YouTube", "Shorts kênh Nhật Ký Sinh Tồn (sắp khai trương)", "#ef4444", "#f97316", "youtube"),
+    ("edit", "Xưởng Dựng Phim", "Dựng video CapCut, lồng tiếng", "#7c3aed", "#6366f1", "capcut"),
     ("quanly", "Ban quản lý vườn", "Cài đặt, nhật ký, báo lỗi Admin", "#475569", "#64748b", "🧰"),
 ]
 
@@ -137,7 +137,35 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
     return (f"{n_err} lỗi cần xem", "#f87171") if n_err else ("Mọi thứ ổn", "#4ade80")
 
 
-PF_META = {"tiktok": ("TikTok", "🎬"), "facebook": ("Facebook", "👍"), "edit": ("Edit video", "✂️"), "shopee": ("Shopee", "🛍️"), "youtube": ("YouTube", "▶️")}
+PF_META = {"tiktok": ("TikTok", "tiktok"), "facebook": ("Facebook", "facebook"), "edit": ("Edit video", "capcut"),
+           "shopee": ("Shopee", "shopee"), "youtube": ("YouTube", "youtube")}
+
+# biểu tượng thương hiệu (assets/icons/*.png) nhúng 1 lần vào CSS, mỗi chỗ chỉ dùng class
+_ICON_KEYS = ("tiktok", "facebook", "shopee", "youtube", "capcut")
+_ICON_CSS = None
+
+
+def _icon_css() -> str:
+    global _ICON_CSS
+    if _ICON_CSS is None:
+        import base64
+        from .config import BASE_DIR
+        rules = ""
+        for k in _ICON_KEYS:
+            f = BASE_DIR / "assets" / "icons" / f"{k}.png"
+            if f.exists():
+                b64 = base64.b64encode(f.read_bytes()).decode()
+                rules += f".ico-{k}{{background-image:url(data:image/png;base64,{b64})}}"
+        _ICON_CSS = ("<style>.ico{display:block;width:100%;height:100%;background-size:contain;background-repeat:no-repeat;"
+                     "background-position:center}.hv-pf .h i:has(.ico),.hv-zone .ic:has(.ico){background:none}"
+                     ".hv-pf .h i:has(.ico){width:30px;height:30px}.hv-zone .ic:has(.ico){box-shadow:0 4px 12px rgba(0,0,0,.18);border:0;"
+                     "border-radius:14px}" + rules + "</style>")
+    return _ICON_CSS
+
+
+def _ic(key) -> str:
+    """Biểu tượng: thương hiệu có ảnh thì dùng ảnh, còn lại dùng emoji."""
+    return f'<span class="ico ico-{key}"></span>' if key in _ICON_KEYS else key
 
 
 def _slide(c, title, done, plan, target, hint):
@@ -162,7 +190,7 @@ def _slide(c, title, done, plan, target, hint):
 
 def _pf_card(c, S):
     name, ico = PF_META[c["key"]]
-    head = f'<div class="h"><i>{ico}</i>{name}</div>'
+    head = f'<div class="h"><i>{_ic(ico)}</i>{name}</div>'
     rows = c["rows"]
     if not c.get("connected", True):
         return (f'<div class="hv-pf">{head}<div class="big">–</div><div class="u">Vào Vườn Facebook để kết nối trang</div>'
@@ -196,7 +224,7 @@ def _pf_card(c, S):
 
 
 def _soon_card(ico, name, note):
-    return (f'<div class="hv-pf"><div class="h"><i>{ico}</i>{name}</div><div class="big">–</div><div class="u">{note}</div>'
+    return (f'<div class="hv-pf"><div class="h"><i>{_ic(ico)}</i>{name}</div><div class="big">–</div><div class="u">{note}</div>'
             '<div class="pb"><b style="width:0"></b></div><span class="hv-badge off">Sắp khai trương</span></div>')
 
 
@@ -296,9 +324,9 @@ def render(S, alive, goto, start, avatar, render_log=None):
     img = f'<img class="hv-av" src="{avatar}" alt="">' if avatar else '<div class="hv-av"></div>'
     cards = tong_quan.today_cards(S)
     by = {c["key"]: _pf_card(c, S) for c in cards}  # thứ tự: TikTok, Facebook, Shopee, YouTube, Edit video
-    pf_html = (by["tiktok"] + by["facebook"] + _soon_card("🛍️", "Shopee", "Sẽ mở sau khi Facebook xong")
-               + _soon_card("▶️", "YouTube", "Shorts kênh Nhật Ký Sinh Tồn") + by["edit"])
-    st.markdown(CSS + f"""<div class="hv-hero"><div class="hv-top">{img}
+    pf_html = (by["tiktok"] + by["facebook"] + _soon_card("shopee", "Shopee", "Sẽ mở sau khi Facebook xong")
+               + _soon_card("youtube", "YouTube", "Shorts kênh Nhật Ký Sinh Tồn") + by["edit"])
+    st.markdown(CSS + _icon_css() + f"""<div class="hv-hero"><div class="hv-top">{img}
 <div class="hv-hi"><div class="hv-date">{wd}, {now:%d/%m/%Y}</div>
 <div class="hv-h1">Chào {name}, buổi {part} nhé!</div><div class="hv-sub">{sub}</div></div>
 <div class="hv-ring" style="--p:{pct}%"><div><span>{done_n}/{len(items)}<small>việc xong</small></span></div></div></div>
@@ -308,7 +336,7 @@ def render(S, alive, goto, start, avatar, render_log=None):
     for key, title, desc, c1, c2, ico in ROOMS:
         txt, dot = _zone_status(key, S, alive, live, today, n_err, fb_item)
         zones += (f'<a class="hv-zone" href="?go={key}" target="_self" style="--a:{c1};--b:{c2};--c:{dot}">'
-                  f'<div class="go">→</div><div class="ic">{ico}</div><div class="n">{title}</div>'
+                  f'<div class="go">→</div><div class="ic">{_ic(ico)}</div><div class="n">{title}</div>'
                   f'<div class="d">{desc}</div><div class="st"><i></i>{txt}</div></a>')
     st.markdown(f'<div class="hv-zones">{zones}</div>', unsafe_allow_html=True)
 

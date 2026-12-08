@@ -1,7 +1,7 @@
 {
- "version": "2.13.3",
- "built_at": "2026-12-08T01:03:59Z",
- "notes": "- Vá: máy chủ giao diện chạy từ trước cũng nạp lại file giao diện mới ngay lần đầu.",
+ "version": "2.13.4",
+ "built_at": "2026-12-08T01:14:58Z",
+ "notes": "- Trang chủ dùng biểu tượng thật của TikTok, Facebook, Shopee, YouTube, CapCut (thẻ hôm nay và thẻ khu).",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "1b2b09bc524362eeab2222b70e7dc5dbd26c30c99359b32d6e68117b020a13ee",
-   "size": 56040
+   "sha256": "4250b9302b8e7e57acf011f2159e564685ddde34ce2b2eec7db24b1d3572b891",
+   "size": 56230
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,13 +65,38 @@
   },
   {
    "path": "VERSION",
-   "sha256": "808341fc237d64c03d2f7869f6fb65a70d651c2f7c0d6407b925656cc14e210a",
+   "sha256": "a921837d0107e3b90e151ef6fcf9936212e640416cc56b108e0b9f36c3cda312",
    "size": 7
   },
   {
    "path": "app.py",
    "sha256": "db988a4c92cddfaaf415f8f6b86d7c229e7ab35638aed853a4e97a813632c302",
    "size": 151755
+  },
+  {
+   "path": "assets/icons/capcut.png",
+   "sha256": "cee53bb018a33a02bf2bac1cb7f9bfd33b4df0bd4f6825851c3faf06ec769973",
+   "size": 3417
+  },
+  {
+   "path": "assets/icons/facebook.png",
+   "sha256": "7606e5c6d887d11258346a11da36d178415f3650393fedce84adafaef030f32e",
+   "size": 5146
+  },
+  {
+   "path": "assets/icons/shopee.png",
+   "sha256": "90440cdd15cba0d58eaabde72435688f97f4388e2e5363fd76f2b75017890ccb",
+   "size": 12122
+  },
+  {
+   "path": "assets/icons/tiktok.png",
+   "sha256": "4882c2d667551a7a5d2d7284866cb9e98ba70878eb072f807ac75b5f196cd0d5",
+   "size": 7559
+  },
+  {
+   "path": "assets/icons/youtube.png",
+   "sha256": "cf6bc6bdd02bd32ee81b075f8ba7b92ec64349775d7b2cd409fc7af175afd0a0",
+   "size": 6103
   },
   {
    "path": "assets/sonix.ico",
@@ -205,8 +230,8 @@
   },
   {
    "path": "core/home_ui.py",
-   "sha256": "01d5fd2e11898316bc5d248053ae41f8414c2480c95a8441eaf3d9c86605dbf8",
-   "size": 22485
+   "sha256": "983acc9e64847fc1e8c70eb394abf978b7ee4d6b2967fd40b56b25e98f970639",
+   "size": 23812
   },
   {
    "path": "core/khuon.py",

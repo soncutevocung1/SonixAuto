@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.4 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
+- Trang chủ dùng biểu tượng thật của TikTok, Facebook, Shopee, YouTube, CapCut (thẻ hôm nay và thẻ khu).
+
 ## 2.13.3 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
 - Vá: máy chủ giao diện chạy từ trước cũng nạp lại file giao diện mới ngay lần đầu.
 
