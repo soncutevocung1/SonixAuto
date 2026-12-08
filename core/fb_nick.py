@@ -1,0 +1,189 @@
+"""Nick Facebook cá nhân: mỗi nick 1 hồ sơ Chrome riêng (giống kênh TikTok). Giai đoạn này chỉ ĐỌC, không đăng gì.
+
+- Đăng nhập do bác tự làm trong cửa sổ Chrome của nick (tool không bao giờ thấy hay lưu mật khẩu).
+- Đọc số liệu như người thật: mở vài trang, đợi, cuộn nhẹ; gặp trang xác minh (checkpoint) thì dừng ngay.
+"""
+import json
+import random
+import time
+from datetime import datetime
+
+from .config import LOG_DIR, PROFILES_DIR, load_settings, save_settings, slug
+
+FB_HOME = "https://www.facebook.com/"
+OUT_DIR = LOG_DIR / "fb_doc"          # nơi lưu những gì đọc được (chữ + ảnh chụp) để xem lại
+STATE_FILE = OUT_DIR / "trang_thai.json"
+
+
+class FbError(Exception):
+    pass
+
+
+def key(name) -> str:
+    """Tên nội bộ của nick (khác tên kênh TikTok để hồ sơ và cổng Chrome không trùng)."""
+    return "fb_" + slug(name)
+
+
+def nicks(S) -> list:
+    return [n for n in S.get("facebook_nicks", []) if n.get("name")]
+
+
+def find(S, name):
+    return next((n for n in nicks(S) if n["name"] == name), None)
+
+
+def add(S, name) -> str:
+    """Thêm nick. Trả về thông báo lỗi (rỗng = ổn)."""
+    name = " ".join((name or "").split())
+    if not name:
+        return "Bác nhập tên nick (tự đặt, ví dụ: Nick phụ) rồi bấm Thêm."
+    if find(S, name) or any(key(n["name"]) == key(name) for n in nicks(S)):
+        return f"Đã có nick tên «{name}»."
+    S.setdefault("facebook_nicks", []).append({"name": name, "enabled": True, "uid": "", "logged_in": False,
+                                               "added_at": datetime.now().strftime("%Y-%m-%d %H:%M")})
+    save_settings(S)
+    return ""
+
+
+def remove(S, name, delete_profile=False):
+    """Xóa nick khỏi tool. delete_profile: xóa luôn hồ sơ Chrome (mất đăng nhập của nick đó)."""
+    S["facebook_nicks"] = [n for n in S.get("facebook_nicks", []) if n.get("name") != name]
+    save_settings(S)
+    try:
+        from . import chrome_kenh
+        chrome_kenh.close_chrome(key(name))
+    except Exception:
+        pass
+    if delete_profile:
+        import shutil
+        shutil.rmtree(PROFILES_DIR / slug(key(name)), ignore_errors=True)
+
+
+def profile_exists(name) -> bool:
+    p = PROFILES_DIR / slug(key(name))
+    return p.exists() and any(p.iterdir())
+
+
+def _launch(p, settings, name, hidden=False):
+    from . import chrome_kenh, tiktok
+    k = key(name)
+    chrome = tiktok.chrome_exe()
+    if not chrome:
+        raise FbError("Máy chưa có Google Chrome.")
+    chrome_kenh.open_chrome(settings, k, chrome, url=FB_HOME, hidden=hidden)
+    return tiktok.launch(p, settings, k, headless=hidden)
+
+
+def _uid(ctx) -> str:
+    try:
+        for c in ctx.cookies("https://www.facebook.com"):
+            if c.get("name") == "c_user":
+                return c.get("value", "")
+    except Exception:
+        pass
+    return ""
+
+
+def _human_pause(a=2.5, b=6.0):
+    time.sleep(random.uniform(a, b))
+
+
+def _blocked(page) -> bool:
+    u = page.url.lower()
+    return "checkpoint" in u or "/login" in u or "two_step" in u or "recover" in u
+
+
+def login(settings, name):
+    """Mở Chrome của nick tới Facebook; bác tự đăng nhập, xong bấm nút vàng. Trả về (ok, uid)."""
+    from playwright.sync_api import sync_playwright
+    from . import tiktok
+    with tiktok.ProfileLock(key(name)) as lock, sync_playwright() as p:
+        ctx = _launch(p, settings, name)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        try:
+            page.goto(FB_HOME)
+            tiktok.ask_user(page, f"Đăng nhập Facebook cho nick «{name}». Bác tự gõ tài khoản và mật khẩu trong cửa sổ này "
+                                  f"(tool không thấy mật khẩu). Đăng nhập xong bấm nút vàng →",
+                            "✅ ĐĂNG NHẬP XONG", timeout_min=30, lock=lock)
+            time.sleep(2)
+            uid = _uid(ctx)
+            return bool(uid), uid
+        finally:
+            ctx.close()
+
+
+# Các trang chỉ ĐỌC. (mã trang, địa chỉ, ghi chú)
+READ_PAGES = [
+    ("trangchu", FB_HOME, "bảng tin"),
+    ("thongbao", FB_HOME + "notifications", "thông báo"),
+    ("canhan", FB_HOME + "me", "trang cá nhân"),
+    ("hopthu", FB_HOME + "messages/", "tin nhắn Messenger"),
+    ("bizsuite", "https://business.facebook.com/latest/home", "Meta Business Suite (số liệu Fanpage)"),
+]
+
+
+def read_pages(settings, name, log=print, only=None) -> dict:
+    """Mở lần lượt các trang, lưu chữ + ảnh chụp vào data/logs/fb_doc/<nick>/. Trả về {mã: số ký tự đọc được}."""
+    from playwright.sync_api import sync_playwright
+    from . import tiktok
+    out = OUT_DIR / slug(name)
+    out.mkdir(parents=True, exist_ok=True)
+    got = {}
+    with tiktok.ProfileLock(key(name)), sync_playwright() as p:
+        ctx = _launch(p, settings, name)
+        page = ctx.new_page()
+        try:
+            for code, url, note in READ_PAGES:
+                if only and code not in only:
+                    continue
+                log(f"Đọc «{note}»...")
+                try:
+                    page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                except Exception as e:
+                    log(f"  ! Mở trang lỗi: {str(e)[:120]}")
+                    continue
+                _human_pause(4, 8)
+                if _blocked(page):
+                    log(f"  ✖ Facebook đưa ra trang đăng nhập/xác minh ({page.url[:80]}). Dừng để an toàn, "
+                        f"bác mở Chrome nick «{name}» kiểm tra rồi thử lại sau.")
+                    got["_dung"] = page.url
+                    break
+                for _ in range(random.randint(2, 4)):  # cuộn nhẹ như người đọc
+                    page.mouse.wheel(0, random.randint(500, 900))
+                    _human_pause(1.2, 2.6)
+                try:
+                    text = page.evaluate("() => document.body ? document.body.innerText : ''") or ""
+                except Exception:
+                    text = ""
+                (out / f"{code}.txt").write_text(text[:80000], encoding="utf-8")
+                try:
+                    page.screenshot(path=str(out / f"{code}.png"))
+                except Exception:
+                    pass
+                got[code] = len(text)
+                log(f"  ✔ {note}: {len(text)} ký tự")
+                _human_pause(3, 7)
+            uid = _uid(ctx)
+            state = {"luc": datetime.now().strftime("%Y-%m-%d %H:%M"), "uid": uid, "doc": got}
+            (out / "ket_qua.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+        finally:
+            ctx.close()
+    return got
+
+
+def mark_login(name, ok, uid=""):
+    S = load_settings()
+    n = find(S, name)
+    if n is not None:
+        n["logged_in"] = bool(ok)
+        if uid:
+            n["uid"] = uid
+        n["login_at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        save_settings(S)
+
+
+def last_read(name) -> dict:
+    try:
+        return json.loads((OUT_DIR / slug(name) / "ket_qua.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}

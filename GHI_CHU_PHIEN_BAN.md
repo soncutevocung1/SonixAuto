@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.6 (BẢN THỬ, chỉ nhánh thử riêng)
+- Vườn Facebook: thêm tab «Nick Facebook» (thêm/xóa nick cá nhân, mỗi nick 1 cửa sổ Chrome riêng, đăng nhập do bác tự gõ, nút «Đọc thử» chỉ đọc không đăng gì).
+
 ## 2.13.5 (BẢN THỬ GIAO DIỆN, chỉ nhánh thử riêng)
 - Bên trong từng khu (TikTok, Facebook, Shopee, YouTube, Edit, Quản lý) có tông màu riêng giống Trang chủ: biển tiêu đề màu kèm logo, thanh tab, tiêu đề bước, khung và hộp mở rộng cùng màu khu.
 

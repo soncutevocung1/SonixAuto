@@ -1,7 +1,7 @@
 {
- "version": "2.13.5",
- "built_at": "2026-12-08T01:23:57Z",
- "notes": "- Bên trong từng khu (TikTok, Facebook, Shopee, YouTube, Edit, Quản lý) có tông màu riêng giống Trang chủ: biển tiêu đề màu kèm logo, thanh tab, tiêu đề bước, khung và hộp mở rộng cùng màu khu.",
+ "version": "2.13.6",
+ "built_at": "2026-12-08T01:47:24Z",
+ "notes": "- Vườn Facebook: thêm tab «Nick Facebook» (thêm/xóa nick cá nhân, mỗi nick 1 cửa sổ Chrome riêng, đăng nhập do bác tự gõ, nút «Đọc thử» chỉ đọc không đăng gì).",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,8 +40,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "ac2f6b06f368d184362c3eeeacc38706fda8ff50f94bd87b627ab44ccf5fb40c",
-   "size": 56529
+   "sha256": "22acb65f38fe806a4cfe176e0a5d918732a92595311aa09ec395e0795f61b75b",
+   "size": 56786
   },
   {
    "path": "HUONG_DAN.md",
@@ -65,7 +65,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "bb926f3769039d9630f0bff92dd8cbf3e905e21187025b4a4c403c5aa0a89c53",
+   "sha256": "d6a3acb20f86662e001a140067dec6d0b364bbe60068d3503812d023f9fb5380",
    "size": 7
   },
   {
@@ -155,8 +155,8 @@
   },
   {
    "path": "core/config.py",
-   "sha256": "c49570272aa209c7ac15074d9d0aa3f45f25e84d7a434f4736191a31150d59b5",
-   "size": 11315
+   "sha256": "847e8d64c7241a0db2b213c04fa034d403185b314df532bb289e77bfca0d874d",
+   "size": 11439
   },
   {
    "path": "core/covers.py",
@@ -214,9 +214,14 @@
    "size": 11521
   },
   {
+   "path": "core/fb_nick.py",
+   "sha256": "3fd059065d433af47b7c96b40aec5483ec805420e0a4dd62588785ec1f19d960",
+   "size": 7247
+  },
+  {
    "path": "core/fb_ui.py",
-   "sha256": "4beab9be609c9257dd4d10d768b1270d5f0bfb96886bc166b8f2b0f66fe15bf0",
-   "size": 32341
+   "sha256": "3b15f3f3ca272e240b092dd5524b5c1769d9e59b0dc80fa72eff2f2be4c4c308",
+   "size": 37329
   },
   {
    "path": "core/fbq.py",
@@ -395,8 +400,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "1178f3468cb1ba7f82a26f5658402e71e42ce712e473f9f8a4f095fed4acb6a6",
-   "size": 30560
+   "sha256": "7f3562753af314fb7ae55a7f2b500567469a200d02596a11f649c759bc912633",
+   "size": 31888
   },
   {
    "path": "tao_manifest.py",

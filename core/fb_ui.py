@@ -523,7 +523,108 @@ def _queue(pg):
                 st.rerun()
 
 
+def _spawn(args):
+    """Chạy việc phụ của nick Facebook ở nền (không bật cửa sổ đen); lỗi khởi động ghi vào data/logs/viec_phu.log."""
+    import time
+    from . import desktop
+    from .config import BASE_DIR, LOG_DIR
+    out = subprocess.DEVNULL
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        out = open(LOG_DIR / "viec_phu.log", "a", encoding="utf-8")
+        out.write(f"\n=== {time.strftime('%d/%m %H:%M:%S')} {' '.join(map(str, args))}\n")
+        out.flush()
+    except Exception:
+        out = subprocess.DEVNULL
+    subprocess.Popen([sys.executable, str(BASE_DIR / "runner.py"), *args], cwd=str(BASE_DIR), env=desktop.env(),
+                     creationflags=desktop.no_window_flags(), stdout=out, stderr=out)
+    if out is not subprocess.DEVNULL:
+        out.close()
+
+
+NICK_HELP = """
+**Nick Facebook cá nhân** là tài khoản Facebook của bác (không phải Fanpage). Mỗi nick có **một cửa sổ Chrome riêng**,
+giống mỗi kênh TikTok, nên các nick không lẫn vào nhau.
+
+1. Gõ tên nick (tự đặt, ví dụ *Nick phụ*) rồi bấm **Thêm nick**.
+2. Bấm **Đăng nhập**: Chrome mở ra, bác **tự gõ tài khoản và mật khẩu** trong cửa sổ đó (tool không thấy mật khẩu).
+   Xong bấm nút vàng ở đầu trang.
+3. Bấm **Đọc thử**: tool mở vài trang (bảng tin, thông báo, tin nhắn, Business Suite) như người thật, **chỉ đọc, không đăng,
+   không bấm gì**. Gặp trang xác minh của Facebook là dừng ngay.
+
+Tool giữ tốc độ chậm và ngẫu nhiên để tài khoản an toàn. Nên dùng nick phụ để thử trước.
+"""
+
+
+def _last_log(n=6):
+    from .config import LOG_DIR
+    try:
+        lines = (LOG_DIR / "viec_phu.log").read_text(encoding="utf-8", errors="replace").splitlines()
+        return "\n".join(lines[-n:])
+    except Exception:
+        return ""
+
+
+def _nicks(S):
+    from . import fb_nick
+    if st.session_state.pop("_fbn_clear", False):
+        st.session_state["fbn_new"] = ""  # xoá ô nhập sau khi thêm (phải làm trước khi ô được dựng)
+    st.markdown("## Nick Facebook cá nhân")
+    ui.help_pop(NICK_HELP, "Hướng dẫn")
+    items = fb_nick.nicks(S)
+    if not items:
+        st.info("Chưa có nick nào. Gõ tên nick ở ô bên dưới rồi bấm **Thêm nick**.")
+    for n in items:
+        nm = n["name"]
+        with st.container(border=True):
+            c = st.columns([3, 2.2, 1.5, 1.5, 1.2], vertical_alignment="center")
+            c[0].markdown(f"**{nm}**" + (f" · mã {n['uid']}" if n.get("uid") else ""))
+            if n.get("logged_in"):
+                c[1].markdown(f"✅ Đã đăng nhập ({n.get('login_at', '')})")
+            else:
+                c[1].markdown("⚪ Chưa đăng nhập")
+            if c[2].button("Đăng nhập" if not n.get("logged_in") else "Đăng nhập lại", key=f"fbn_login_{nm}", width="stretch"):
+                _spawn(["--fb-login", nm])
+                st.toast("Đã mở Chrome của nick. Bác đăng nhập trong cửa sổ đó rồi bấm nút vàng.")
+            if c[3].button("Đọc thử", key=f"fbn_doc_{nm}", width="stretch", disabled=not n.get("logged_in"),
+                           help="Chỉ đọc vài trang, không đăng gì" if n.get("logged_in") else "Đăng nhập nick trước"):
+                _spawn(["--fb-doc", nm])
+                st.toast("Đang đọc số liệu ở nền, khoảng 1-2 phút. Bác không cần làm gì.")
+            with c[4].popover("Xóa", width="stretch"):
+                st.caption(f"Xóa nick «{nm}» khỏi tool?")
+                dele = st.checkbox("Xóa luôn hồ sơ Chrome (mất đăng nhập)", key=f"fbn_dp_{nm}")
+                if st.button("Xóa nick", key=f"fbn_rm_{nm}", type="primary"):
+                    fb_nick.remove(S, nm, delete_profile=dele)
+                    st.rerun()
+            lr = fb_nick.last_read(nm)
+            if lr:
+                doc = lr.get("doc", {})
+                st.caption(f"Lần đọc gần nhất: {lr.get('luc', '')} · " + (
+                    "bị Facebook chặn/xác minh, đã dừng" if "_dung" in doc else f"{len(doc)} trang đã đọc"))
+    a, b = st.columns([4, 1.3], vertical_alignment="bottom")
+    new = a.text_input("Tên nick mới (tự đặt)", key="fbn_new", placeholder="ví dụ: Nick phụ")
+    if b.button("Thêm nick", key="fbn_add", type="primary", width="stretch"):
+        err = fb_nick.add(S, new)
+        if err:
+            st.warning(err)
+        else:
+            st.session_state["_fbn_clear"] = True
+            st.rerun()
+    tail = _last_log()
+    if tail:
+        with st.expander("Nhật ký việc nền gần nhất"):
+            st.code(tail, language=None)
+
+
 def render(S):
+    t = st.tabs(["Nick Facebook", "Trang & bài đăng"], key="tab_fb_main", on_change="rerun")
+    with t[0]:
+        _nicks(S)
+    with t[1]:
+        _render_pages(S)
+
+
+def _render_pages(S):
     pages = fbq.pages(S)
     ready = [p for p in pages if p.get("token") and str(p.get("page_id", "")).isdigit()]
     if not ready:

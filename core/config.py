@@ -120,6 +120,7 @@ DEFAULTS = {
     "music_keywords": ["nhạc vui tươi", "nhạc quê hương", "nhạc sôi động"],
     # Facebook (giữ nguyên như bản cũ)
     "facebook_pages": [],
+    "facebook_nicks": [],                 # nick Facebook cá nhân: mỗi nick 1 hồ sơ Chrome riêng (core/fb_nick.py)
     "fb_graph_version": "v23.0",
     "fb_max_ahead_days": 2,               # đẩy video lên FB trước giờ đăng tối đa 2 ngày
     "fb_last_folder": "",

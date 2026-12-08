@@ -527,10 +527,36 @@ def run_task(args):
         time.sleep(8)
 
 
+def run_fb_task(args):
+    """Việc phụ cho nick Facebook cá nhân (chạy ngoài bộ đăng, mở Chrome riêng của nick)."""
+    from core import fb_nick
+    settings = load_settings()
+    name = args.fb_login or args.fb_doc
+    if not fb_nick.find(settings, name):
+        log(f"✖ Không có nick Facebook «{name}» trong tool")
+        return
+    try:
+        if args.fb_login:
+            ok, uid = fb_nick.login(settings, name)
+            fb_nick.mark_login(name, ok, uid)
+            log(f"Nick Facebook «{name}»: " + ("đã đăng nhập ✔" if ok else "chưa đăng nhập được"))
+        else:
+            got = fb_nick.read_pages(settings, name, log)
+            if "_dung" in got:
+                log("✖ Đã dừng vì Facebook đòi đăng nhập/xác minh lại.")
+            else:
+                log(f"✔ Đã đọc {len(got)} trang của nick «{name}»")
+    except Exception as e:
+        log(f"✖ Lỗi nick Facebook: {type(e).__name__}: {e}")
+        time.sleep(8)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--login")
+    ap.add_argument("--fb-login")      # đăng nhập nick Facebook cá nhân (mở Chrome của nick)
+    ap.add_argument("--fb-doc")        # đọc số liệu nick Facebook (chỉ đọc, không đăng)
     ap.add_argument("--sync-showcase")
     ap.add_argument("--sync-sounds")
     ap.add_argument("--label-sounds")
@@ -538,6 +564,9 @@ def main():
     args = ap.parse_args()
     db.init_db()
     stats.init()
+    if args.fb_login or args.fb_doc:
+        run_fb_task(args)
+        return
     if args.login or args.sync_showcase or args.sync_sounds or args.label_sounds or args.inspect:
         run_task(args)
         return
