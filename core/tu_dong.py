@@ -419,6 +419,24 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
     return xong
 
 
+def doi_gio(S: dict, job: dict, log=print) -> str:
+    """Video tự động lỡ giờ (máy tắt / lỗi) -> tự dời sang khung trống kế tiếp, vẫn giữ đúng số video mỗi ngày."""
+    from .config import channel_plan
+    c, kenh = cai(S), job["channel"]
+    p = channel_plan(S, kenh)
+    h0, m0 = map(int, str(p.get("start", "05:30")).split(":"))
+    h1, m1 = map(int, str(p.get("end", "22:30")).split(":"))
+    gap = max(5, (max(60, (h1 * 60 + m1) - (h0 * 60 + m0)) // c["so_ngay"]) // 5 * 5)
+    taken = db.taken_times(kenh) - {job.get("scheduled_at")}
+    t = sch.plan(1, datetime.now() + timedelta(minutes=20), S.get("golden_hours", []), c["so_ngay"], gap,
+                 p.get("start", "05:30"), p.get("end", "22:30"), False, 1, taken=taken)[0]
+    moi = t.strftime(sch.FMT)
+    db.update_job(job["id"], status="pending", scheduled_at=moi,
+                  result=f"Lỡ giờ {job.get('scheduled_at')} → tự dời sang {moi}")
+    log(f"  ↻ #{job['id']} tự động lỡ giờ {job.get('scheduled_at')} → dời sang {moi}")
+    return moi
+
+
 def thong_ke(kenh: str) -> dict:
     """Số video tự động của kênh theo trạng thái, theo shop và theo (sản phẩm, shop)."""
     out = {"dang_phan_tich": 0, "cho_dang": 0, "da_hen": 0, "shop": {}, "sp_shop": {}}

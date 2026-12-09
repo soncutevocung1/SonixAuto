@@ -22,6 +22,7 @@ os.environ.setdefault("PYTHONUTF8", "1")
 
 from core import channels as chs  # noqa: E402
 from core import db, facebook, fbq, lich, progress, sounds, stats, telegram, tiktok  # noqa: E402
+from core import tu_dong  # noqa: E402
 from core.caption import build_text  # noqa: E402
 from core.config import (DATA_DIR, FOLDER_DONE, FOLDER_ERR, FOLDER_TODO, HEARTBEAT_FILE, RUNNER_LOG, WORK_DIR,  # noqa: E402
                          ensure_dirs, get_channel, load_settings, save_settings, slug)
@@ -269,6 +270,20 @@ def fail_facebook(job, settings, err):
     tg_su_co({**job, "platform": "facebook"}, "Đăng Facebook lỗi", msg)
 
 
+def _thu_lai_tu_dong(job, err, lan_toi_da=3, phut=15) -> bool:
+    """Video tự động lỗi (chưa bấm đăng) -> giữ ở CHƯA UP, 15 phút sau tự thử lại, tối đa 3 lần."""
+    if not int(job.get("tu_dong") or 0):
+        return False
+    n = int(job.get("attempts") or 0)
+    if n >= lan_toi_da or "chưa có sản phẩm" in str(err):  # thiếu giỏ thì thử lại cũng vô ích
+        return False
+    msg = f"{type(err).__name__}: {str(err)[:300]}"
+    db.update_job(job["id"], status="pending", result=f"Lỗi lần {n}/{lan_toi_da}, {phut} phút sau tự thử lại: {msg}")
+    _RETRY_AFTER[job["id"]] = time.time() + phut * 60
+    log(f"  ! Lỗi lần {n}/{lan_toi_da} → {phut} phút sau tự đăng lại: {msg[:150]}")
+    return True
+
+
 _LAST_COVER_CHECK = {}
 _RETRY_AFTER = {}  # job id -> lúc được thử lại (ảnh bìa chưa lên)
 
@@ -417,6 +432,12 @@ def _run_once():
                 fail_facebook(db.get_job(job["id"]), settings, e)
             continue
 
+        if lich.is_late(job, now) and int(job.get("tu_dong") or 0):  # video tự động: tự dời sang khung trống kế tiếp
+            try:
+                tu_dong.doi_gio(settings, job, log)
+                continue
+            except Exception as e:
+                log(f"  ! Không tự dời giờ được #{job['id']}: {str(e)[:150]}")
         if lich.is_late(job, now):  # quá giờ hẹn (máy tắt / bộ đăng dừng) -> không tự đăng, hỏi bác
             db.update_job(job["id"], status="lo_gio",
                           result=f"Lỡ giờ đăng {job['scheduled_at']} → chờ bác chọn dời giờ hoặc đăng bù")
@@ -464,10 +485,11 @@ def _run_once():
                                   scheduled_at=job.get("scheduled_at") or t.strftime(db.TIME_FMT))
                     _RETRY_AFTER[job["id"]] = time.time() + 600
                     log(f"  ! Ảnh bìa chưa lên → chưa đăng, 10 phút sau thử lại ({n}/3)")
-            else:
+            elif not _thu_lai_tu_dong(job, e):
                 fail_tiktok(job, settings, e)
         except Exception as e:
-            fail_tiktok(job, settings, e)
+            if not _thu_lai_tu_dong(job, e):
+                fail_tiktok(job, settings, e)
         did_tt = True
     if late:
         log(f"  ! {len(late)} video lỡ giờ đăng → chờ bác chọn trong app (dời sang khung sau / đăng bù)")
