@@ -430,7 +430,7 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
         xong += 1
     if xong:
         try:
-            xep_lai(S, kenh, log)  # chia lại từng ngày cho đúng phần chia từng (sản phẩm, shop)
+            xep_lai(S, kenh, log, bu_hom_nay=True)  # chia lại từng ngày cho đúng phần chia từng (sản phẩm, shop)
         except Exception as e:
             log(f"Tự động {kenh}: xếp lại theo phần chia lỗi: {str(e)[:150]}")
         log(f"Tự động {kenh}: đã gắn giỏ, xếp lịch {xong} video ({per_day} video/ngày, cách {gap} phút), chờ đăng"
@@ -438,7 +438,7 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
     return xong
 
 
-def xep_lai(S: dict, kenh: str, log=print) -> int:
+def xep_lai(S: dict, kenh: str, log=print, bu_hom_nay: bool = False) -> int:
     """Xếp lại lịch các video tự động CHƯA lên TikTok của kênh, TỪNG NGÀY đúng số video bác chia cho từng
     (sản phẩm, shop); ngày nào thiếu loại nào thì lấy video loại khác bù cho đủ số video/ngày. Từ ngày bắt đầu."""
     from .config import channel_plan
@@ -487,9 +487,9 @@ def xep_lai(S: dict, kenh: str, log=print) -> int:
             chon += hop
         chon = chon[:cho]
         # Bù cho đủ số video/ngày: video sản phẩm KHÔNG có trong bảng chia thì luôn được bù; video sản phẩm khác
-        # chỉ bù cho HÔM NAY (ngày mai trở đi để trống chỗ đó, lần dựng sau có video đúng loại thì lấp vào,
-        # không để 1 sản phẩm dư 11 video còn sản phẩm khác thiếu).
-        hom_nay = ngay == datetime.now().date()
+        # chỉ bù cho HÔM NAY và chỉ khi vừa dựng xong cả lô (bu_hom_nay, không còn video nào sắp tới); còn lại để
+        # trống chỗ đó, lần dựng sau có video đúng loại thì lấp vào (không để 1 sản phẩm dư còn sản phẩm khác thiếu).
+        hom_nay = bu_hom_nay and ngay == datetime.now().date()
         bu = [j for j in con if j not in chon
               and (hom_nay or not quota or (j.get("item_key"), j.get("auto_shop")) not in quota)][:cho - len(chon)]
         chon = sch.order_jobs(chon + bu, "mix")
