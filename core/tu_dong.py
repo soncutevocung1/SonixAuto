@@ -486,7 +486,12 @@ def xep_lai(S: dict, kenh: str, log=print) -> int:
             hop = [j for j in con if (j.get("item_key"), j.get("auto_shop")) == kk and j not in chon][:can]
             chon += hop
         chon = chon[:cho]
-        bu = [j for j in con if j not in chon][:cho - len(chon)]  # thiếu loại nào -> lấy video khác bù cho đủ
+        # Bù cho đủ số video/ngày: video sản phẩm KHÔNG có trong bảng chia thì luôn được bù; video sản phẩm khác
+        # chỉ bù cho HÔM NAY (ngày mai trở đi để trống chỗ đó, lần dựng sau có video đúng loại thì lấp vào,
+        # không để 1 sản phẩm dư 11 video còn sản phẩm khác thiếu).
+        hom_nay = ngay == datetime.now().date()
+        bu = [j for j in con if j not in chon
+              and (hom_nay or not quota or (j.get("item_key"), j.get("auto_shop")) not in quota)][:cho - len(chon)]
         chon = sch.order_jobs(chon + bu, "mix")
         if not chon:
             break
