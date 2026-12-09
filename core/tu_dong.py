@@ -11,6 +11,7 @@ Bộ đăng tải lên + hẹn giờ trên TikTok; tất cả đã lên TikTok t
 Video tự động có cột tu_dong = 1 trong hàng chờ. Luồng phân tích ngầm phân tích xong TẤT CẢ video tự động của 1 kênh
 thì gọi hoan_tat().
 """
+import copy
 import json
 import re
 from datetime import datetime, timedelta
@@ -31,10 +32,15 @@ def ten_ngan(shop: str) -> str:
 
 
 # ------------------------------- cài đặt -------------------------------
-def cai(S: dict) -> dict:
-    """Cài đặt ĐĂNG tự động (tab TikTok > Tự động), lưu ở settings['tu_dong']."""
-    c = dict(S.get("tu_dong") or {})
-    c.setdefault("kenh", (S.get("edit_kenh") or {}).get("reup", ""))
+def cai(S: dict, kenh: str = "") -> dict:
+    """Luật ĐĂNG tự động của 1 kênh (tab TikTok > Tự động), lưu ở settings['tu_dong_kenh'][kênh].
+    Kênh chưa có luật riêng -> lấy luật chung cũ (settings['tu_dong']) làm mẫu. kenh='' -> kênh đang chọn trên tab."""
+    goc = S.get("tu_dong") or {}
+    kenh = kenh or goc.get("kenh") or (S.get("edit_kenh") or {}).get("reup", "")
+    rieng = (S.get("tu_dong_kenh") or {}).get(kenh)
+    c = copy.deepcopy(rieng if rieng is not None else {k: v for k, v in goc.items() if k != "xac_nhan"})
+    c["kenh"] = kenh
+    c.setdefault("xac_nhan", "")       # "YYYY-MM-DD HH:MM" lúc bác bấm Xác nhận lệnh đăng cho kênh này
     c.setdefault("so_ngay", 30)
     c["so_ngay"] = max(1, min(GIOI_HAN_NGAY, int(c["so_ngay"] or 30)))
     if c.get("nhac") in (None, "") or not (c["nhac"] == "none" or str(c["nhac"]).startswith("auto::")):    # bản trước: "nhac" là nhạc trong video CapCut ("" = ngẫu nhiên)
@@ -46,6 +52,19 @@ def cai(S: dict) -> dict:
     c.setdefault("ma_sp", {})          # {item_key: {tên shop: mã sản phẩm trưng bày}}
     c.setdefault("ten_gio", {})        # {item_key: tên giỏ hiện trên video}
     return c
+
+
+def da_xac_nhan(S: dict, kenh: str) -> bool:
+    """Kênh đã có luật đăng riêng và bác đã bấm Xác nhận lệnh đăng -> video tự động của kênh được tự đăng."""
+    return bool(((S.get("tu_dong_kenh") or {}).get(kenh) or {}).get("xac_nhan"))
+
+
+def luu_cai(S: dict, kenh: str, c: dict):
+    """Lưu luật đăng riêng của kênh (không đụng kênh khác) + nhớ kênh đang chọn trên tab."""
+    from .config import save_settings
+    S.setdefault("tu_dong_kenh", {})[kenh] = {k: v for k, v in c.items() if k != "kenh"}
+    S.setdefault("tu_dong", {})["kenh"] = kenh
+    save_settings(S)
 
 
 def cai_dung(S: dict, pc: str) -> dict:
@@ -335,6 +354,13 @@ def chu_ky(S: dict, log=print):
         from . import worker
         worker.start()
     _theo_doi(S, log)
+    # video đã phân tích xong đang chờ (kênh vừa được xác nhận lệnh đăng) -> chia giỏ, xếp lịch, đăng
+    for kenh in {j["channel"] for j in db.list_jobs(["draft"], "tiktok") if j.get("tu_dong")}:
+        if da_xac_nhan(S, kenh):
+            try:
+                hoan_tat(S, kenh, log)
+            except Exception as e:
+                log(f"Tự động {kenh}: xếp lịch lỗi {str(e)[:150]}")
     now = datetime.now()
     from . import edit_job
     ban = lambda: dang_dung() or any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")  # noqa: E731
@@ -359,7 +385,7 @@ def chu_ky(S: dict, log=print):
             log(f"Tự động ({kenh}): hôm nay đã dựng đủ {TOI_DA_KENH} kênh, không dựng thêm")
             continue
         con = con_trong_hang(kenh)
-        if kieu == "ngay" and con >= cai(S)["so_ngay"]:
+        if kieu == "ngay" and con >= cai(S, kenh)["so_ngay"]:
             bo_qua_hom_nay(kenh, pc, f"bỏ qua: hàng chờ còn {con} video từ ngày mai")
             log(f"Tự động ({kenh}): hàng chờ còn {con} video từ ngày mai, hôm nay không dựng thêm")
             continue
@@ -469,7 +495,7 @@ def san_pham_shop(S: dict, kenh: str, key: str, shop: str) -> list:
 def dua_vao_hang(S: dict, kenh: str, ds: list, log=print) -> int:
     """ds = [(đường dẫn video, item_key)] -> thêm vào hàng chờ TikTok ở chế độ tự động (phân tích ngầm)."""
     from .worker import default_model
-    c = cai(S)
+    c = cai(S, kenh)
     model = c.get("ai") or default_model(S)
     mus = c.get("nhac") or "none"
     n = 0
@@ -518,7 +544,7 @@ def _sp_cho(S, kenh, key, shop, c):
 
 
 def ten_gio(S, kenh, key, c=None) -> str:
-    c = c or cai(S)
+    c = c or cai(S, kenh)
     t = (c.get("ten_gio") or {}).get(key, "").strip()
     return (t or prod.resolve(S, kenh, key)[1] or "")[:30]
 
@@ -529,6 +555,9 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
         return 0  # còn video đang phân tích -> đợi đủ rồi xếp 1 lần (xen kẽ sản phẩm cho đều)
     jobs = [j for j in db.list_jobs(["draft"], "tiktok", kenh) if j.get("tu_dong")]
     if not jobs:
+        return 0
+    if not da_xac_nhan(S, kenh):
+        log(f"Tự động {kenh}: {len(jobs)} video đã phân tích xong, CHỜ bác xác nhận lệnh đăng (TikTok → Tự động)")
         return 0
     ok = []
     for j in jobs:
@@ -548,7 +577,7 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
         ok.append(j)
     if not ok:
         return 0
-    c = cai(S)
+    c = cai(S, kenh)
     ds_shop = shops(S, kenh)
     ok = sch.order_jobs(ok, "mix")  # xen kẽ sản phẩm: đạm cá, kích rễ, bọ trĩ, đạm cá...
     nhom = {}
@@ -609,7 +638,9 @@ def xep_lai(S: dict, kenh: str, log=print, bu_hom_nay: bool = False) -> int:
     """Xếp lại lịch các video tự động CHƯA lên TikTok của kênh, TỪNG NGÀY đúng số video bác chia cho từng
     (sản phẩm, shop); ngày nào thiếu loại nào thì lấy video loại khác bù cho đủ số video/ngày. Từ ngày bắt đầu."""
     from .config import channel_plan
-    c = cai(S)
+    if not da_xac_nhan(S, kenh):
+        return 0
+    c = cai(S, kenh)
     js = sorted([j for j in db.list_jobs(["pending", "paused"], "tiktok", kenh) if j.get("tu_dong")],
                 key=lambda j: (j.get("scheduled_at") or "", j["id"]))
     if not js:
@@ -713,7 +744,8 @@ def xep_lai(S: dict, kenh: str, log=print, bu_hom_nay: bool = False) -> int:
 def doi_gio(S: dict, job: dict, log=print) -> str:
     """Video tự động lỡ giờ (máy tắt / lỗi) -> tự dời sang khung trống kế tiếp, vẫn giữ đúng số video mỗi ngày."""
     from .config import channel_plan
-    c, kenh = cai(S), job["channel"]
+    kenh = job["channel"]
+    c = cai(S, kenh)
     p = channel_plan(S, kenh)
     h0, m0 = map(int, str(p.get("start", "05:30")).split(":"))
     h1, m1 = map(int, str(p.get("end", "22:30")).split(":"))
@@ -751,7 +783,7 @@ def thong_ke(kenh: str) -> dict:
 def bang_lich(S: dict, kenh: str, them_ngay: int = 2) -> dict:
     """Số liệu cho bảng trạng thái ĐĂNG tự động: từng ngày bao nhiêu video, đủ / thiếu theo từng (sản phẩm, shop),
     bao nhiêu đã lên TikTok, video chờ duyệt tay, video còn trong CHƯA UP chưa đưa vào, gợi ý số video dựng lần tới."""
-    c = cai(S)
+    c = cai(S, kenh)
     per = c["so_ngay"]
     quota = {(k, sh): int(n or 0) for k, v in (c.get("chia") or {}).items() for sh, n in v.items() if int(n or 0)}
     now = datetime.now()

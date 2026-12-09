@@ -381,6 +381,12 @@ def tab_dung(S):
                              _the(f"~{tong * tu_dong.phut_moi_video(pc):.0f} phút", "#f59e0b,#ef4444"),
                              _the("Tắt máy khi xong" if tat else "Không tắt máy", "#475569,#6366f1")]),
                     unsafe_allow_html=True)
+        if tu_dong.da_xac_nhan(S, kenh):
+            st.markdown(_the(f"✅ Đăng: đã xác nhận lệnh đăng {kenh} → dựng xong tự gắn giỏ, xếp lịch, đăng",
+                             "#16a34a,#22c55e", nho=True), unsafe_allow_html=True)
+        else:
+            st.warning(f"**{kenh}** chưa xác nhận lệnh đăng: video dựng xong sẽ nằm chờ, chưa đăng. Vào **TikTok → Tự "
+                       "động**, chọn kênh này, cài chia giỏ rồi bấm **Xác nhận lệnh đăng** (chưa cần có video).")
         st.caption("Gắn giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc TikTok, giờ đăng: cài ở **TikTok → Tự động**.")
     from .config import edit_co_ai
     co_ai = edit_co_ai(S) or xoay_pc  # Xoay + minh hoạ giữ tiếng gốc, không cần AI viết lời
@@ -489,40 +495,91 @@ def _auto_music(S):
     return opts
 
 
+def _xac_nhan(S, kenh, moi):
+    """Nút xác nhận lệnh đăng (không cần có video) + nối với lệnh dựng của kênh: dựng xong là tự đăng."""
+    from . import db
+    ok = tu_dong.da_xac_nhan(S, kenh)
+    ld = tu_dong.ds_lenh(S).get(kenh)
+    td = tu_dong.tien_do()
+    cho = [j for j in db.list_jobs(["draft", "analyzing"], "tiktok", kenh) if j.get("tu_dong")]
+    if ok:
+        st.markdown(_the(f"✅ ĐÃ XÁC NHẬN · {tu_dong.cai(S, kenh)['xac_nhan'][11:]} "
+                         f"{tu_dong.cai(S, kenh)['xac_nhan'][8:10]}/{tu_dong.cai(S, kenh)['xac_nhan'][5:7]}",
+                         "#16a34a,#22c55e") + _the("sửa ở trên là tự lưu", "#475569,#64748b", nho=True),
+                    unsafe_allow_html=True)
+    else:
+        st.markdown(_the("CHƯA XÁC NHẬN", "#f59e0b,#ef4444"), unsafe_allow_html=True)
+    # chuỗi liên kết: lệnh dựng -> đang dựng -> phân tích -> đăng
+    buoc = []
+    if ld and (ld.get("bat") or ld.get("mot_lan")):
+        buoc.append(f"Lệnh dựng: **{ld['pc']} · {_mo_ta_lich(ld)} · {sum(int(v) for v in ld['sp'].values())} video**")
+    elif ld:
+        buoc.append("Lệnh dựng: đã cài nhưng **chưa lên lịch** (Edit Video → Tự động)")
+    else:
+        buoc.append("Lệnh dựng: **chưa có** (Edit Video → Tự động → chọn kênh này)")
+    if td and td.get("kenh") == kenh:
+        buoc.append(f"▶ **Đang dựng {td.get('xong', 0)}/{td.get('tong', '?')} video**, xong ~"
+                    f"{tu_dong.du_kien_xong(td).strftime('%H:%M')}")
+    if cho:
+        buoc.append(f"**{len(cho)} video** đã dựng, " + ("đang phân tích → xong tự xếp lịch, đăng" if ok
+                                                        else "đang CHỜ bác xác nhận"))
+    st.markdown(" → ".join(buoc) + (" → **tự phân tích, gắn giỏ, xếp lịch, đăng** theo luật ở trên." if ok else ""))
+    if not ok:
+        st.caption("Bấm xác nhận 1 lần (chưa cần có video): từ giờ mỗi lần bộ dựng làm xong video cho kênh này, app "
+                   "tự phân tích, gắn giỏ, xếp lịch rồi đăng đúng luật ở trên. Chưa xác nhận thì video dựng xong nằm "
+                   "chờ, không đăng.")
+        if st.button(f"✅ XÁC NHẬN LỆNH ĐĂNG cho {kenh}", type="primary", width="stretch", key=f"tda_xn_{kenh}"):
+            tu_dong.luu_cai(S, kenh, {**moi, "xac_nhan": datetime.now().strftime(tu_dong.FMT)})
+            st.rerun()
+    else:
+        with st.expander("Tạm dừng đăng tự động kênh này"):
+            st.caption("Video dựng xong vẫn phân tích nhưng nằm chờ, không tự xếp lịch / đăng tới khi xác nhận lại. "
+                       "Video đã lên TikTok hẹn giờ thì giữ nguyên.")
+            if st.button("⏸ Tạm dừng (bỏ xác nhận)", key=f"tda_bo_xn_{kenh}"):
+                tu_dong.luu_cai(S, kenh, {**moi, "xac_nhan": ""})
+                st.rerun()
+
+
 def tab_dang(S):
     """Luật ĐĂNG tự động: kênh, số video/ngày (≤100), khung giờ, nhạc / âm gốc, chia giỏ từng sản phẩm theo shop."""
     from . import channels as chs
     from . import db
     from .config import MODELS, NO_AI, NO_AI_LABEL, ai_key, channel_plan
-    c = copy.deepcopy(tu_dong.cai(S))  # bản sao sâu: sửa số không đụng bản gốc -> so sánh thấy khác -> lưu
     kenhs = [x["name"] for x in S.get("channels", []) if x.get("enabled", True)]
     st.header("Đăng tự động: phân tích → gắn giỏ → lên lịch → đăng")
+    nho = tu_dong.cai(S)["kenh"]
     with st.container(border=True):
-        st.markdown("**1. Kênh & lịch đăng**")
+        st.markdown("**1. Kênh & lịch đăng** · mỗi kênh 1 luật đăng riêng, cài 1 lần là nhớ")
         h = st.columns([2, 1.2, 1.2, 1, 1], vertical_alignment="bottom")
-        kenh = h[0].selectbox("Kênh đăng", [""] + kenhs, index=([""] + kenhs).index(c["kenh"]) if c["kenh"] in kenhs
-                              else 0, format_func=lambda x: x or "Chọn kênh", key="tda_kenh")
+        kenh = h[0].selectbox("Kênh đăng", [""] + kenhs, index=([""] + kenhs).index(nho) if nho in kenhs else 0,
+                              format_func=lambda x: (x + ("  ✅ đã xác nhận" if tu_dong.da_xac_nhan(S, x) else ""))
+                              if x else "Chọn kênh", key="tda_kenh")
+        if kenh and kenh != nho:  # nhớ kênh đang xem (không đổi luật của kênh nào)
+            S.setdefault("tu_dong", {})["kenh"] = kenh
+            save_settings(S)
+        co_luat = kenh in (S.get("tu_dong_kenh") or {})
+        c = copy.deepcopy(tu_dong.cai(S, kenh))  # bản sao sâu: sửa số không đụng bản gốc -> so sánh thấy khác -> lưu
         so_ngay = h[1].number_input(f"Video / ngày (tối đa {tu_dong.GIOI_HAN_NGAY})", 1, tu_dong.GIOI_HAN_NGAY,
-                                    c["so_ngay"], key="tda_ngay")
+                                    c["so_ngay"], key=f"tda_ngay_{kenh}")
         hom_nay = date.today()
         try:
             tn0 = max(hom_nay, datetime.strptime(c.get("tu_ngay") or "", "%Y-%m-%d").date())
         except ValueError:
             tn0 = hom_nay
         tu_ngay = h[2].date_input("Bắt đầu đăng từ ngày", tn0, min_value=hom_nay,
-                                  max_value=hom_nay + timedelta(days=9), format="DD/MM/YYYY", key="tda_tungay",
+                                  max_value=hom_nay + timedelta(days=9), format="DD/MM/YYYY", key=f"tda_tungay_{kenh}",
                                   help="Hôm nay bác đăng tay / đăng mẫu thì chọn ngày mai: video tự động xếp lịch từ "
                                        "ngày này (TikTok hẹn giờ tối đa 10 ngày)")
         p = channel_plan(S, kenh) if kenh else S.get("plan", {})
-        d0 = h[3].time_input("Đăng từ", _gio(p.get("start"), dtime(5, 30)), step=900, key="tda_tu")
-        d1 = h[4].time_input("Đăng tới", _gio(p.get("end"), dtime(18, 0)), step=900, key="tda_toi")
+        d0 = h[3].time_input("Đăng từ", _gio(p.get("start"), dtime(5, 30)), step=900, key=f"tda_tu_{kenh}")
+        d1 = h[4].time_input("Đăng tới", _gio(p.get("end"), dtime(18, 0)), step=900, key=f"tda_toi_{kenh}")
         if kenh and d1 > d0 and (p.get("start"), p.get("end")) != (d0.strftime("%H:%M"), d1.strftime("%H:%M")):
             S.setdefault("plan_by_channel", {}).setdefault(kenh, dict(S.get("plan", {})))
             S["plan_by_channel"][kenh].update(start=d0.strftime("%H:%M"), end=d1.strftime("%H:%M"))
             save_settings(S)
         phut = (d1.hour * 60 + d1.minute) - (d0.hour * 60 + d0.minute)
         gap = max(5, (max(60, phut) // int(so_ngay)) // 5 * 5)
-        st.caption(f"{int(so_ngay)} video trong {d0.strftime('%H:%M')}–{d1.strftime('%H:%M')} → cách nhau ~{gap} phút, "
+        st.caption(f"{int(so_ngay)} video trong {d0.strftime('%H:%M')}–{d1.strftime('%H:%M')} → cách nhau khoảng {gap} phút, "
                    "xen kẽ sản phẩm. Video nhiều hơn số/ngày thì xếp sang ngày sau.")
 
     with st.container(border=True):
@@ -530,17 +587,17 @@ def tab_dang(S):
         o = st.columns([2.2, 1.2, 1.4, 1.6, 2], vertical_alignment="bottom")
         mo = _auto_music(S)
         nhac = o[0].selectbox("Nhạc nền TikTok", list(mo), index=list(mo).index(c["nhac"]) if c["nhac"] in mo else 0,
-                              format_func=mo.get, key="tda_nhac",
+                              format_func=mo.get, key=f"tda_nhac_{kenh}",
                               help="«Âm thanh Yêu thích đúng sản phẩm»: gắn ở tab Nhạc nền, tool tự chọn bài theo sản phẩm")
-        giu = o[1].toggle("Giữ âm thanh gốc", bool(c.get("giu_am", True)) or nhac == "none", key="tda_giu",
+        giu = o[1].toggle("Giữ âm thanh gốc", bool(c.get("giu_am", True)) or nhac == "none", key=f"tda_giu_{kenh}",
                           disabled=nhac == "none", help="Tắt = chỉ còn nhạc TikTok (mất giọng đọc)")
         vis = o[2].selectbox("Người xem", list(VIS), index=list(VIS).index(c.get("nguoi_xem", "public")),
-                             format_func=VIS.get, key="tda_vis")
+                             format_func=VIS.get, key=f"tda_vis_{kenh}")
         disc = o[3].selectbox("Khai báo nội dung", list(DISC), index=list(DISC).index(c.get("khai_bao", "own_brand")),
-                              format_func=DISC.get, key="tda_disc")
+                              format_func=DISC.get, key=f"tda_disc_{kenh}")
         ais = [m for m in MODELS if ai_key(S, m)] + [NO_AI]
         ai0 = c.get("ai") if c.get("ai") in ais else ais[0]
-        ai = o[4].selectbox("AI viết caption", ais, index=ais.index(ai0), key="tda_ai",
+        ai = o[4].selectbox("AI viết caption", ais, index=ais.index(ai0), key=f"tda_ai_{kenh}",
                             format_func=lambda m: MODELS.get(m, NO_AI_LABEL).split("·")[0].strip())
         mt = st.toggle("Ảnh bìa: không chọn khung dính mũi tên đỏ", bool(S.get("bia_tranh_mui_ten", True)),
                        key="tda_mui_ten", help="App tự bỏ các khung có nhãn dán mũi tên đỏ, lấy khung sạch gần nhất "
@@ -572,14 +629,14 @@ def tab_dang(S):
             for i, sh in enumerate(ds_shop):
                 n = r[1 + 2 * i].number_input(f"{key}_{sh}", 0, tu_dong.GIOI_HAN_NGAY,
                                               int((chia.get(key) or {}).get(sh, mac)),
-                                              key=f"tda_n_{key}_{i}", label_visibility="collapsed")
+                                              key=f"tda_n_{key}_{i}_{kenh}", label_visibility="collapsed")
                 chia.setdefault(key, {})[sh] = int(n)
                 ps = tu_dong.san_pham_shop(S, kenh, key, sh)
                 ids = [""] + [str(x["id"]) for x in ps]
                 lab = {str(x["id"]): prod.label(x) for x in ps}
                 cur = str((ma_sp.get(key) or {}).get(sh, ""))
                 v = r[2 + 2 * i].selectbox(f"sp_{key}_{sh}", ids, index=ids.index(cur) if cur in ids else 0,
-                                           key=f"tda_p_{key}_{i}", label_visibility="collapsed",
+                                           key=f"tda_p_{key}_{i}_{kenh}", label_visibility="collapsed",
                                            format_func=lambda x, lab=lab, ps=ps: lab.get(x, "") if x else
                                            ("Tự chọn: " + prod.label(ps[0]) if ps else "⚠ Shop này chưa có sản phẩm"))
                 if v:
@@ -587,7 +644,7 @@ def tab_dang(S):
                 else:
                     (ma_sp.get(key) or {}).pop(sh, None)
             gio_md = prod.resolve(S, kenh, key)[1]
-            t = r[-1].text_input(f"gio_{key}", ten_gio.get(key, "") or gio_md, max_chars=30, key=f"tda_g_{key}",
+            t = r[-1].text_input(f"gio_{key}", ten_gio.get(key, "") or gio_md, max_chars=30, key=f"tda_g_{key}_{kenh}",
                                  label_visibility="collapsed")
             if t.strip() and t.strip() != gio_md:
                 ten_gio[key] = t.strip()
@@ -625,21 +682,15 @@ def tab_dang(S):
            "nguoi_xem": vis, "khai_bao": disc, "ai": ai,
            "tu_ngay": "" if tu_ngay <= date.today() else tu_ngay.strftime("%Y-%m-%d"),
            "chia": {k_: v for k_, v in chia.items() if sum(v.values())}, "ma_sp": ma_sp, "ten_gio": ten_gio}
-    if moi != c:
-        S["tu_dong"] = moi
-        save_settings(S)
+    if moi != c and co_luat:  # kênh đã có luật riêng: sửa là tự lưu (kênh mới: lưu khi bấm Xác nhận)
+        tu_dong.luu_cai(S, kenh, moi)
 
-    lich = tu_dong.lich_dung(S)
     with st.container(border=True):
-        st.markdown("**4. Đăng**")
-        if lich:
-            st.markdown("Lệnh dựng (không cần bấm): " + "".join(
-                _the(f"{k_lenh}: {cd['pc']} · {_mo_ta_lich(cd)} · {sum(int(v) for v in cd['sp'].values())} video"
-                     + (" · tắt máy" if cd.get("tat_may") else ""), "#16a34a,#22c55e") for k_lenh, cd in lich)
-                + " → dựng xong app tự gắn giỏ, xếp lịch, đăng theo cài đặt trên.", unsafe_allow_html=True)
-        else:
-            st.caption("Chưa bật lịch dựng hằng ngày (Edit Video → Tự động). Video có sẵn thì bấm nút dưới để đăng.")
-        cm = tu_dong.cai(S)
+        st.markdown(f"**4. Xác nhận lệnh đăng cho {kenh}**")
+        _xac_nhan(S, kenh, moi)
+    with st.container(border=True):
+        st.markdown("**5. Đăng video có sẵn**")
+        cm = tu_dong.cai(S, kenh)
         am = ("Giữ âm thanh gốc, KHÔNG gắn nhạc TikTok" if cm["nhac"] == "none" else
               f"{_auto_music(S).get(cm['nhac'], cm['nhac'])} · " + ("giữ âm gốc" if cm.get("giu_am") else "TẮT âm gốc"))
         dong, thieu = [], 0
