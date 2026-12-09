@@ -1,7 +1,7 @@
 {
- "version": "2.13.25",
- "built_at": "2026-12-09T00:49:35Z",
- "notes": "- Edit Video, **viết kịch bản**: mỗi bản AI rút 1 từ giật trong ô **Tiêu đề mẫu** (xoay vòng, không lặp), dòng 1 tiêu đề và câu mở dùng **đúng nguyên văn** từ đó; app tự sửa khi AI viết sai (CHIA BUỒN thành CHIỀU BUỒN / CHƯA BUỒN) hoặc tự bịa từ giật khác. Dòng 2-3 và thân bài viết mới, bớt lặp câu cũ.",
+ "version": "2.13.26",
+ "built_at": "2026-12-09T01:03:49Z",
+ "notes": "- Facebook thêm tab Reels trong tài khoản: chọn video (tải lên hoặc dán đường dẫn), AI viết lời mô tả ngắn, đăng lên trang cá nhân hoặc Fanpage, soạn sẵn trong Chrome hoặc đăng tự động, tối đa 3 reels/ngày. Lưu mã Trang khi Đọc thử để đăng vào Fanpage.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "3642a6c09c690056c3eb3f7c13a2e460d7294823058f7ab48e609b96bf3810bd",
-   "size": 65396
+   "sha256": "53ed87ae803cd67e26e177f60e322e4500f5caa457cf05e89a9e560cc37ecfaa",
+   "size": 65769
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,7 +75,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "8fe541f2d911fa29e90a5e9e7103eec9af884b68edbe1657602266ed9964f962",
+   "sha256": "bdfa9a14e57e8a969525edc62f1b2c82b694eff2206bd0eabb11f05fb04aa860",
    "size": 8
   },
   {
@@ -240,8 +240,8 @@
   },
   {
    "path": "core/fb_nick.py",
-   "sha256": "a963112bee7fd86b3e34c979ef86dd382213b285b404d7a743141ccbebde46ce",
-   "size": 25732
+   "sha256": "0f12521e1cba89286d990899e053a76d5ec7fe2447abdac808a521184a54fed7",
+   "size": 25990
   },
   {
    "path": "core/fb_parse.py",
@@ -254,9 +254,14 @@
    "size": 22984
   },
   {
+   "path": "core/fb_reels.py",
+   "sha256": "c88e5640565b5d44f88cc1de8e27402ef0a90a82f4351d8cc91512e1725cf0ca",
+   "size": 7885
+  },
+  {
    "path": "core/fb_ui.py",
-   "sha256": "31cd3f48145b6e9f9433007106673065222c2395c8090120ee9e4cbaffc49a1f",
-   "size": 88812
+   "sha256": "53d1d515698fa3865ce5e88fa912157d113cffe0b5b1ddc4fd40761d67e6c524",
+   "size": 94481
   },
   {
    "path": "core/fbq.py",
@@ -455,8 +460,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "fccffafd591b0a1e86d8814a6eb2dceeb228ea0383e1341a16a2a782edc02a83",
-   "size": 37530
+   "sha256": "d3b271f63de70d74a87cd18302d0d6114c525dd166e357eebb81fe807f8a9493",
+   "size": 38025
   },
   {
    "path": "tao_manifest.py",

@@ -531,13 +531,21 @@ def run_fb_task(args):
     """Việc phụ cho nick Facebook cá nhân (chạy ngoài bộ đăng, mở Chrome riêng của nick)."""
     from core import fb_nick
     settings = load_settings()
-    name = args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post or args.fb_nhom_doc or args.fb_nhom_vao or args.fb_nhom_roi or args.fb_nhom_tim or args.fb_nhom_bai or args.fb_mkt
+    name = args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post or args.fb_nhom_doc or args.fb_nhom_vao or args.fb_nhom_roi or args.fb_nhom_tim or args.fb_nhom_bai or args.fb_mkt or args.fb_reels
     if args.fb_nhom_bai:  # đọc tương tác các bài của nick trong 1 nhóm (kèm --fb-url)
         from core import fb_nhom
         try:
             fb_nhom.doc_tuong_tac(settings, args.fb_nhom_bai, args.fb_url, log)
         except Exception as e:
             log(f"✖ Lỗi đọc bài trong nhóm: {type(e).__name__}: {e}")
+        return
+    if args.fb_reels:  # mã việc đăng Reels
+        from core import fb_reels
+        try:
+            r = fb_reels.chay_viec(settings, args.fb_reels, log)
+            log("Reels: " + ("xong ✔" if r.get("ok") else "✖ " + r.get("loi", "")))
+        except Exception as e:
+            log(f"✖ Lỗi Reels: {type(e).__name__}: {e}")
         return
     if args.fb_mkt:  # mã việc đăng Marketplace
         from core import fb_mkt
@@ -626,6 +634,7 @@ def main():
     ap.add_argument("--fb-nhom-doc")   # đọc danh sách nhóm đã tham gia của nick
     ap.add_argument("--fb-nhom-roi")   # mã việc rời nhóm
     ap.add_argument("--fb-nhom-bai")   # tên nick: đọc tương tác bài trong 1 nhóm (kèm --fb-url)
+    ap.add_argument("--fb-reels")      # mã việc đăng Reels (file data/fb_viec/<mã>.json)
     ap.add_argument("--fb-mkt")        # mã việc đăng Marketplace (file data/fb_viec/<mã>.json)
     ap.add_argument("--fb-nhom-tim")   # tên nick: tìm nhóm gợi ý theo kế hoạch
     ap.add_argument("--fb-nhom-vao")   # mã việc xin vào nhóm (file data/fb_viec/<mã>.json)
@@ -639,7 +648,7 @@ def main():
     args = ap.parse_args()
     db.init_db()
     stats.init()
-    if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post or args.fb_nhom_doc or args.fb_nhom_vao or args.fb_nhom_roi or args.fb_nhom_tim or args.fb_nhom_bai or args.fb_mkt:
+    if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post or args.fb_nhom_doc or args.fb_nhom_vao or args.fb_nhom_roi or args.fb_nhom_tim or args.fb_nhom_bai or args.fb_mkt or args.fb_reels:
         run_fb_task(args)
         return
     if args.login or args.sync_showcase or args.sync_sounds or args.label_sounds or args.inspect:

@@ -1371,6 +1371,88 @@ def _tong_quan_tab(S, nm):
             st.markdown(f"**{h['luc']}** · {h['trang_thai']}" + (f" · nhóm {h['nhom']}" if h.get("nhom") else "") + f"  \n{h['text'][:120]}")
 
 
+def _reels_box(S, nm):
+    """Reels: chọn video, AI viết lời mô tả, nhắm vào trang cá nhân hoặc Fanpage, soạn sẵn hoặc đăng tự động."""
+    import time
+    from . import fb_reels, fb_post
+    k = fb_nick_key(nm)
+    _head("Reels (video ngắn)", 0, "#ec4899", "#f59e0b")
+    ui.help_pop(f"""1. Chọn video (tải lên hoặc dán đường dẫn file trên máy), nhập chủ đề rồi bấm **AI viết mô tả** (hoặc tự viết).
+2. Chọn đăng lên **trang cá nhân** hay **Fanpage** (Fanpage hiện ra sau khi bác bấm Đọc thử ở nick quản lý Trang).
+3. Bấm **Lưu reels nháp**, rồi ở danh sách: **Soạn sẵn trong Chrome** (tool đưa video và mô tả vào, bác kiểm tra rồi tự bấm Đăng, nên dùng lúc đầu) hoặc **Đăng tự động**.
+Mỗi nick tối đa {fb_reels.REELS_NGAY} reels/ngày. Facebook hay đổi giao diện, bước nào tool không làm được sẽ báo.""", "Hướng dẫn Reels")
+    pages = [(n, (ov.get("trang_id") or ov.get("id") or "")) for n, nick, ov in _found_pages(S) if nick == nm]
+    pages = [(n, i) for n, i in pages if i]
+    dich = st.selectbox("Đăng lên", ["Trang cá nhân"] + [f"Fanpage: {n}" for n, _ in pages], key=f"rl_dich_{k}")
+    up = st.file_uploader("Video (mp4/mov)", type=["mp4", "mov", "m4v"], key=f"rl_up_{k}")
+    duong = st.text_input("Hoặc dán đường dẫn file video trên máy", key=f"rl_path_{k}", placeholder=r"ví dụ: D:\Video\dam_ca.mp4")
+    a, b = st.columns([3, 2], vertical_alignment="bottom")
+    de = a.text_input("Chủ đề video (cho AI)", key=f"rl_de_{k}", placeholder="ví dụ: cách pha đạm cá cho cà phê")
+    with b:
+        mdl = _model_pick(S, k, sfx="rl")
+    if st.button("AI viết mô tả", key=f"rl_ai_{k}", type="primary", disabled=not de.strip()):
+        with st.spinner("AI đang viết..."):
+            txt, note = fb_reels.viet_mo_ta(S, de, mdl)
+        st.session_state[f"rl_mt_{k}"] = txt
+        st.session_state[f"rl_note_{k}"] = note
+        st.rerun()
+    st.caption(st.session_state.get(f"rl_note_{k}", "Hoặc bác tự viết lời mô tả trong ô bên dưới."))
+    mt = st.text_area("Lời mô tả", key=f"rl_mt_{k}", height=100)
+    video = duong.strip().strip('"')
+    if up is not None:
+        fb_post.VIEC_DIR.mkdir(parents=True, exist_ok=True)
+        pth = fb_post.VIEC_DIR / f"rl{up.file_id}_{up.name}"
+        if not pth.exists():
+            pth.write_bytes(up.getvalue())
+        video = str(pth)
+    loi = fb_reels.kiem_tra(video, mt) if (video or mt) else []
+    for e in loi:
+        st.warning(e)
+    if st.button("Lưu reels nháp", key=f"rl_luu_{k}", disabled=bool(loi) or not video):
+        pid, pten = next(((i, n) for n, i in pages if dich == f"Fanpage: {n}"), ("", ""))
+        fb_reels.them(nm, video, mt, pid, pten)
+        st.success("Đã lưu reels nháp.")
+        st.rerun()
+    items = [x for x in fb_reels.tai() if x["nick"] == nm][::-1]
+    if items:
+        _head(f"Reels của nick ({len(items)})", 0, "#8b5cf6", "#ec4899")
+        st.caption(f"Hôm nay đã đăng {fb_reels.da_dang_hom_nay(nm)}/{fb_reels.REELS_NGAY} reels.")
+        ok = st.checkbox("Em đã xem lại video và mô tả, cho phép tool đăng tự động", key=f"rl_ok_{k}")
+        for x in items[:10]:
+            with st.container(border=True):
+                st.markdown(f"**{x['video'].replace(chr(92), '/').split('/')[-1]}** · " + (f"Fanpage {x['trang_ten']}" if x.get("trang_id") else "trang cá nhân")
+                            + f" · {x['trang_thai']} · {x['luc']}" + (f"  \n⚠ {x['loi']}" if x.get("loi") else ""))
+                st.caption(x["mo_ta"][:160])
+                q1, q2, q3 = st.columns(3)
+                go = None
+                if q1.button("Soạn sẵn trong Chrome", key=f"rl_soan_{x['id']}", width="stretch"):
+                    go = "soan"
+                if q2.button("Đăng tự động", key=f"rl_dang_{x['id']}", width="stretch",
+                             disabled=not ok or fb_reels.da_dang_hom_nay(nm) >= fb_reels.REELS_NGAY):
+                    go = "dang"
+                if q3.button("Xóa", key=f"rl_xoa_{x['id']}", width="stretch"):
+                    fb_reels.xoa(x["id"])
+                    st.rerun()
+                if go:
+                    fb_post.VIEC_DIR.mkdir(parents=True, exist_ok=True)
+                    vid = fb_post.datetime.now().strftime("%Y%m%d%H%M%S") + "v"
+                    (fb_post.VIEC_DIR / f"{vid}.json").write_text(json.dumps({"rid": x["id"], "che_do": go}), encoding="utf-8")
+                    _spawn(["--fb-reels", vid])
+                    with st.spinner("Đang làm việc với Reels (tải video lên có thể mất 1-3 phút)..."):
+                        done = _wait_file(fb_post.ket_qua_file(vid), 0, secs=420)
+                    st.session_state[f"rl_res_{k}"] = (json.loads(fb_post.ket_qua_file(vid).read_text(encoding="utf-8")) if done
+                                                       else {"ok": False, "loi": "Quá lâu chưa có kết quả. Xem Nhật ký việc nền."})
+                    st.rerun()
+    r = st.session_state.get(f"rl_res_{k}")
+    if r:
+        if r.get("ok"):
+            st.success("Đã đưa video và mô tả vào Chrome của nick, bác kiểm tra và bấm Đăng." if r.get("che_do") == "soan" else "Đã đăng reels.")
+        else:
+            st.error(r.get("loi") or "Chưa làm được.")
+        if r.get("thieu"):
+            st.warning("Tool chưa điền được: " + ", ".join(r["thieu"]) + ". Bác điền nốt trong Chrome.")
+
+
 def _account(S, nm):
     """Bên trong 1 tài khoản: các tab riêng cho từng việc."""
     from . import fb_nick
@@ -1380,7 +1462,7 @@ def _account(S, nm):
     _watch(nm)
     tb, ms = _counts(nm)
     tabs = st.tabs(["📊 Tổng quan", "✍️ Đăng bài", "💬 Messenger" + (f" ({ms})" if ms else ""), "🔔 Thông báo" + (f" ({tb})" if tb else ""),
-                    "👥 Quản lý nhóm", "🛒 Marketplace"], key=f"tab_fb_acc_{nm}", on_change="rerun")
+                    "👥 Quản lý nhóm", "🛒 Marketplace", "🎬 Reels"], key=f"tab_fb_acc_{nm}", on_change="rerun")
     with tabs[0]:
         _tong_quan_tab(S, nm)
     with tabs[1]:
@@ -1394,6 +1476,8 @@ def _account(S, nm):
         _groups_box(S, nm)
     with tabs[5]:
         _mkt_box(S, nm)
+    with tabs[6]:
+        _reels_box(S, nm)
 
 
 def _page_view(S, name):

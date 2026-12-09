@@ -356,6 +356,8 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                 except Exception:
                     pass
                 sm["trang_khac"] = []
+                if default_id:
+                    sm["trang_id"] = default_id  # mã Trang chính, để đăng Reels vào Trang
                 for e_ in extra:
                     try:
                         x = fb_parse.summary(e_["texts"])
@@ -378,6 +380,8 @@ def read_pages(settings, name, log=print, only=None) -> dict:
                                     sm[k_] = old[k_]
                     if "trang_khac" in old:
                         sm["trang_khac"] = old["trang_khac"]
+                    if old.get("trang_id") and not sm.get("trang_id"):
+                        sm["trang_id"] = old["trang_id"]
                     sm["cap_nhat_nhanh"] = datetime.now().strftime("%Y-%m-%d %H:%M")
                 (out / "tong_quan.json").write_text(json.dumps(sm, ensure_ascii=False, indent=1), encoding="utf-8")
             except Exception as e:

@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.26 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook thêm tab Reels trong tài khoản: chọn video (tải lên hoặc dán đường dẫn), AI viết lời mô tả ngắn, đăng lên trang cá nhân hoặc Fanpage, soạn sẵn trong Chrome hoặc đăng tự động, tối đa 3 reels/ngày. Lưu mã Trang khi Đọc thử để đăng vào Fanpage.
+
 ## 2.13.25
 - Edit Video, **viết kịch bản**: mỗi bản AI rút 1 từ giật trong ô **Tiêu đề mẫu** (xoay vòng, không lặp), dòng 1 tiêu đề và câu mở dùng **đúng nguyên văn** từ đó; app tự sửa khi AI viết sai (CHIA BUỒN thành CHIỀU BUỒN / CHƯA BUỒN) hoặc tự bịa từ giật khác. Dòng 2-3 và thân bài viết mới, bớt lặp câu cũ.
 
