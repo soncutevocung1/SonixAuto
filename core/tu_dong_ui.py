@@ -1,5 +1,6 @@
 """Giao diện làm tự động: tab Edit Video > Tự động (lịch DỰNG theo phong cách) và tab TikTok > Tự động (luật ĐĂNG:
 chia giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc, âm gốc, lịch đăng). Khung Trạng thái dùng chung."""
+import copy
 import html
 import time
 from datetime import datetime
@@ -180,7 +181,7 @@ def tab_dang(S):
     from . import channels as chs
     from . import db
     from .config import MODELS, NO_AI, NO_AI_LABEL, ai_key, channel_plan
-    c = tu_dong.cai(S)
+    c = copy.deepcopy(tu_dong.cai(S))  # bản sao sâu: sửa số không đụng bản gốc -> so sánh thấy khác -> lưu
     kenhs = [x["name"] for x in S.get("channels", []) if x.get("enabled", True)]
     st.header("Đăng tự động: phân tích → gắn giỏ → lên lịch → đăng")
     with st.container(border=True):
@@ -226,7 +227,7 @@ def tab_dang(S):
     with st.container(border=True):
         st.markdown("**3. Chia giỏ hàng từng sản phẩm** · số video mỗi ngày gắn giỏ từng shop, chọn đúng sản phẩm trưng bày")
         items = S.get("items", [])
-        chia, ma_sp, ten_gio = dict(c.get("chia") or {}), dict(c.get("ma_sp") or {}), dict(c.get("ten_gio") or {})
+        chia, ma_sp, ten_gio = (copy.deepcopy(c.get(x) or {}) for x in ("chia", "ma_sp", "ten_gio"))
         tren = st.columns([1.6] + [1, 2.4] * len(ds_shop) + [1.6])
         tren[0].markdown("**Sản phẩm**")
         for i, sh in enumerate(ds_shop):
@@ -271,17 +272,26 @@ def tab_dang(S):
                     + _the(f"Tổng {tong}/{int(so_ngay)} video/ngày", "#7c3aed,#db2777"), unsafe_allow_html=True)
         if tong > int(so_ngay):
             st.warning(f"Tổng chia giỏ ({tong}) nhiều hơn số video/ngày ({int(so_ngay)}): phần dư xếp sang ngày sau.")
-        # so với lịch dựng
-        dung = {}
+        # so với lịch dựng (đạm cá 1L + 5L dùng chung video đạm cá -> so theo nhóm)
+        ten_ho = {}
+        for x in items:
+            ten_ho.setdefault(tu_dong.ho(x["key"]), x["name"])
+        dung, chia_ho = {}, {}
         for pc, cd in tu_dong.lich_dung(S):
             if cd.get("kenh") == kenh:
                 for sp, n in cd["sp"].items():
-                    dung[tu_dong.item_cua(S, sp)] = dung.get(tu_dong.item_cua(S, sp), 0) + int(n)
-        lech = [f"{next((x['name'] for x in items if x['key'] == k_), k_)}: dựng {dung.get(k_, 0)}, chia giỏ "
-                f"{sum((chia.get(k_) or {}).values())}" for k_ in set(dung) | {k_ for k_ in chia if sum(chia[k_].values())}
-                if dung.get(k_, 0) != sum((chia.get(k_) or {}).values()) and dung]
+                    h_ = tu_dong.ho(tu_dong.item_cua(S, sp))
+                    dung[h_] = dung.get(h_, 0) + int(n)
+        for k_, v in chia.items():
+            chia_ho[tu_dong.ho(k_)] = chia_ho.get(tu_dong.ho(k_), 0) + sum(v.values())
+        if any(tu_dong.ho(x["key"]) != x["key"] for x in items):
+            st.caption("Đạm cá can 1 lít và can 5 lít dùng **chung video đạm cá**: video đạm cá dựng ra được chia "
+                       "theo đúng số bác nhập ở 2 dòng trên (vd 2+2 can 1L, 3+3 can 5L).")
+        lech = [f"{ten_ho.get(h_, h_)}: dựng {dung.get(h_, 0)}, chia giỏ {chia_ho.get(h_, 0)}"
+                for h_ in sorted(set(dung) | {h_ for h_, n in chia_ho.items() if n})
+                if dung and dung.get(h_, 0) != chia_ho.get(h_, 0)]
         if lech:
-            st.caption("Số video dựng mỗi ngày (Edit Video → Tự động) khác số chia giỏ: " + " · ".join(lech)
+            st.warning("Số video dựng mỗi ngày (Edit Video → Tự động) khác số chia giỏ: " + " · ".join(lech)
                        + ". Video dựng ra vẫn chia theo đúng tỉ lệ giỏ ở trên.")
     moi = {**c, "kenh": kenh, "so_ngay": int(so_ngay), "nhac": nhac, "giu_am": bool(giu) or nhac == "none",
            "nguoi_xem": vis, "khai_bao": disc, "ai": ai,
@@ -292,23 +302,30 @@ def tab_dang(S):
 
     lich = tu_dong.lich_dung(S)
     with st.container(border=True):
-        st.markdown("**4. Lịch dựng hằng ngày** (cài ở Edit Video → Tự động)")
+        st.markdown("**4. Đăng**")
         if lich:
-            st.markdown("".join(_the(f"{pc}: {cd['gio_dung']} · {sum(int(v) for v in cd['sp'].values())} video → "
-                                     f"{cd['kenh']}" + (" · tắt máy" if cd.get("tat_may") else ""), "#16a34a,#22c55e")
-                                for pc, cd in lich), unsafe_allow_html=True)
+            st.markdown("Hằng ngày (không cần bấm): " + "".join(
+                _the(f"{pc}: dựng {cd['gio_dung']} · {sum(int(v) for v in cd['sp'].values())} video → {cd['kenh']}"
+                     + (" · tắt máy" if cd.get("tat_may") else ""), "#16a34a,#22c55e") for pc, cd in lich)
+                + " → dựng xong app tự gắn giỏ, xếp lịch, đăng theo cài đặt trên.", unsafe_allow_html=True)
         else:
-            st.caption("Chưa bật lịch dựng nào. Vào Edit Video → Tự động để bật.")
+            st.caption("Chưa bật lịch dựng hằng ngày (Edit Video → Tự động). Video có sẵn thì bấm nút dưới để đăng.")
         root = S.get("root_folder") or ""
         san = []
         if root:
             dang = db.active_paths()
             san = [v for v in chs.todo_videos(root, kenh) if str(v) not in dang]
-        if st.button(f"Đăng tự động {len(san)} video đang có trong CHƯA UP của {kenh}", disabled=not san,
-                     help="Video đã dựng sẵn: AI nhận sản phẩm + viết caption, rồi chia giỏ, xếp lịch, xác nhận đăng "
-                          "theo cài đặt trên"):
-            tu_dong.dua_vao_hang(S, kenh, [(v, "") for v in san])
+        if st.button(f"🚀 ĐĂNG TỰ ĐỘNG {len(san)} video có sẵn trong CHƯA UP ({kenh})", type="primary",
+                     disabled=not san, width="stretch",
+                     help="AI nhận sản phẩm + viết caption, rồi chia giỏ NDTC/KTNNTC theo bảng trên, xếp lịch, "
+                          "xác nhận đăng. Theo dõi ở Hàng chờ / Trạng thái bên dưới."):
+            n = tu_dong.dua_vao_hang(S, kenh, [(v, "") for v in san])
             from . import worker
             worker.start()
+            st.session_state["_tda_msg"] = f"Đã đưa {n} video vào đăng tự động: đang phân tích, xong tự xếp lịch."
             st.rerun()
+        if st.session_state.get("_tda_msg"):
+            st.success(st.session_state.pop("_tda_msg"))
+        if not san:
+            st.caption("CHƯA UP của kênh này không còn video mới (video đã đưa vào hàng chờ không tính lại).")
     trang_thai(S, kenh)

@@ -12,6 +12,7 @@ Video tự động có cột tu_dong = 1 trong hàng chờ. Luồng phân tích 
 thì gọi hoan_tat().
 """
 import json
+import re
 from datetime import datetime, timedelta
 
 from . import db
@@ -278,6 +279,11 @@ def item_cua(S: dict, sp_key: str) -> str:
     return cung[0]
 
 
+def ho(key: str) -> str:
+    """Nhóm dùng chung 1 dạng video: dam_ca_1l, dam_ca_5l -> dam_ca (chỉ khác dung tích)."""
+    return re.sub(r"_\d+(ml|l|kg|g|lit)$", "", key or "", flags=re.I)
+
+
 def san_pham_shop(S: dict, kenh: str, key: str, shop: str) -> list:
     """Sản phẩm trưng bày của `key` thuộc `shop` (để bác chọn)."""
     tags, names = prod.shop_tags(kenh), prod.seller_names(kenh)
@@ -365,10 +371,21 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
     ok = sch.order_jobs(ok, "mix")  # xen kẽ sản phẩm: đạm cá, kích rễ, bọ trĩ, đạm cá...
     nhom = {}
     for j in ok:
-        nhom.setdefault(j["item_key"], []).append(j)
-    for key, js in nhom.items():  # mỗi sản phẩm chia shop theo số video bác đặt (mặc định chia đều)
-        for j, s in zip(js, phan_shop(len(js), (c.get("chia") or {}).get(key, {}), ds_shop)):
-            j["_shop"] = j.get("auto_shop") or s
+        nhom.setdefault(ho(j["item_key"]), []).append(j)
+    chia = c.get("chia") or {}
+    for h, js in nhom.items():
+        # cùng nhóm (đạm cá 1L + 5L dùng chung video): chia theo số video bác đặt cho từng (sản phẩm, shop)
+        cap = [(k, sh) for k in chia if ho(k) == h for sh in ds_shop]
+        quota = {(k, sh): int((chia.get(k) or {}).get(sh, 0) or 0) for k, sh in cap}
+        if not sum(quota.values()):
+            k0 = js[0]["item_key"]
+            cap, quota = [(k0, sh) for sh in ds_shop], {}
+        for j, (k, sh) in zip(js, phan_shop(len(js), quota, cap)):
+            if j.get("auto_shop"):
+                continue
+            j["item_key"], j["_shop"] = k, sh
+        for j in js:
+            j["_shop"] = j.get("auto_shop") or j.get("_shop") or ds_shop[0]
     from .config import channel_plan
     p = channel_plan(S, kenh)
     per_day = c["so_ngay"]
