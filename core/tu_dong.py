@@ -429,13 +429,18 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
                       reviewed=1, auto_shop=j["_shop"], scheduled_at=t.strftime(sch.FMT), status="pending")
         xong += 1
     if xong:
+        try:
+            xep_lai(S, kenh, log)  # chia lại từng ngày cho đúng phần chia từng (sản phẩm, shop)
+        except Exception as e:
+            log(f"Tự động {kenh}: xếp lại theo phần chia lỗi: {str(e)[:150]}")
         log(f"Tự động {kenh}: đã gắn giỏ, xếp lịch {xong} video ({per_day} video/ngày, cách {gap} phút), chờ đăng"
             + (f" · {thieu_shop} video chưa tìm thấy sản phẩm đúng shop, đã gắn mã ghép sẵn" if thieu_shop else ""))
     return xong
 
 
 def xep_lai(S: dict, kenh: str, log=print) -> int:
-    """Xếp lại lịch các video tự động CHƯA lên TikTok của kênh: từ ngày bắt đầu, đúng số video/ngày, xen kẽ."""
+    """Xếp lại lịch các video tự động CHƯA lên TikTok của kênh, TỪNG NGÀY đúng số video bác chia cho từng
+    (sản phẩm, shop); ngày nào thiếu loại nào thì lấy video loại khác bù cho đủ số video/ngày. Từ ngày bắt đầu."""
     from .config import channel_plan
     c = cai(S)
     js = sorted([j for j in db.list_jobs(["pending", "paused"], "tiktok", kenh) if j.get("tu_dong")],
@@ -444,23 +449,65 @@ def xep_lai(S: dict, kenh: str, log=print) -> int:
         return 0
     ids = {j["id"] for j in js}
     p = channel_plan(S, kenh)
-    h0, m0 = map(int, str(p.get("start", "05:30")).split(":"))
-    h1, m1 = map(int, str(p.get("end", "22:30")).split(":"))
-    gap = max(5, (max(60, (h1 * 60 + m1) - (h0 * 60 + m0)) // c["so_ngay"]) // 5 * 5)
+    d0, d1 = p.get("start", "05:30"), p.get("end", "22:30")
+    h0, m0 = map(int, str(d0).split(":"))
+    h1, m1 = map(int, str(d1).split(":"))
+    per = c["so_ngay"]
+    gap = max(5, (max(60, (h1 * 60 + m1) - (h0 * 60 + m0)) // per) // 5 * 5)
     bd = datetime.now() + timedelta(minutes=30)
     try:
         bd = max(bd, datetime.strptime(c.get("tu_ngay") or "", "%Y-%m-%d"))
     except ValueError:
         pass
-    taken = {j["scheduled_at"] for j in db.list_jobs(None, "tiktok", kenh)
-             if j.get("scheduled_at") and j["id"] not in ids
-             and j["status"] in ("pending", "running", "scheduled", "done", "paused", "analyzing")}
-    times = sch.plan(len(js), bd, S.get("golden_hours", []), c["so_ngay"], gap, p.get("start", "05:30"),
-                     p.get("end", "22:30"), False, 1, taken=taken)
-    for j, t in zip(js, times):
-        db.update_job(j["id"], scheduled_at=t.strftime(sch.FMT))
-    log(f"Tự động {kenh}: xếp lại {len(times)} video chưa lên TikTok ({c['so_ngay']}/ngày, cách {gap} phút)")
-    return len(times)
+    khac = [j for j in db.list_jobs(None, "tiktok", kenh) if j.get("scheduled_at") and j["id"] not in ids
+            and j["status"] in ("pending", "running", "scheduled", "done", "paused", "analyzing")]
+    taken = {j["scheduled_at"] for j in khac}
+    quota = {(k, sh): int(n or 0) for k, v in (c.get("chia") or {}).items() for sh, n in v.items() if int(n or 0)}
+    con = list(js)
+    ngay = bd.date()
+    xong = 0
+    for _ in range(60):
+        if not con:
+            break
+        # video đã có sẵn trong ngày (đã lên TikTok / video khác) chiếm chỗ + chiếm phần chia của (sản phẩm, shop)
+        san = [j for j in khac if j["scheduled_at"][:10] == ngay.strftime("%Y-%m-%d")]
+        cho = per - len(san)
+        if cho <= 0:
+            ngay += timedelta(days=1)
+            continue
+        da = {}
+        for j in san:
+            if j.get("tu_dong"):
+                kk = (j.get("item_key") or "", j.get("auto_shop") or "")
+                da[kk] = da.get(kk, 0) + 1
+        chon = []
+        for kk, n in quota.items():  # đúng phần chia từng (sản phẩm, shop)
+            can = max(0, n - da.get(kk, 0))
+            hop = [j for j in con if (j.get("item_key"), j.get("auto_shop")) == kk and j not in chon][:can]
+            chon += hop
+        chon = chon[:cho]
+        bu = [j for j in con if j not in chon][:cho - len(chon)]  # thiếu loại nào -> lấy video khác bù cho đủ
+        chon = sch.order_jobs(chon + bu, "mix")
+        if not chon:
+            break
+        start = max(bd, datetime.combine(ngay, datetime.min.time()))
+        times = [t for t in sch.plan(len(chon), start, S.get("golden_hours", []), per, gap, d0, d1, False, 1,
+                                     taken=taken) if t.date() == ngay]
+        if not times:
+            ngay += timedelta(days=1)
+            continue
+        for j, t in zip(chon, times):
+            ts = t.strftime(sch.FMT)
+            db.update_job(j["id"], scheduled_at=ts)
+            j["scheduled_at"] = ts
+            taken.add(ts)
+            khac.append(j)
+            con.remove(j)
+            xong += 1
+        ngay += timedelta(days=1)
+    log(f"Tự động {kenh}: xếp lại {xong} video chưa lên TikTok ({per}/ngày theo phần chia từng sản phẩm, "
+        f"cách {gap} phút)")
+    return xong
 
 
 def doi_gio(S: dict, job: dict, log=print) -> str:
