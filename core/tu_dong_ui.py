@@ -94,6 +94,100 @@ def trang_thai(S, kenh=""):
                              hide_index=True, width="stretch")
 
 
+def trang_thai_dung():
+    """Edit Video > Tự động: chỉ trạng thái DỰNG (đang dựng tới đâu, các lần dựng trước)."""
+    ls = [r for r in tu_dong.lich_su() if not r.get("bo_qua")]
+    dang = tu_dong.dang_dung()
+    with st.container(border=True):
+        st.markdown("**Trạng thái dựng**")
+        if not ls:
+            st.caption("Chưa dựng lần nào.")
+            return
+        r = ls[-1]
+        xong = bool(r.get("dung_xong"))
+        o = []
+        for ten, luc, phu in (("Bắt đầu dựng", r.get("bat_dau"), f"Phong cách {r.get('pc', '')} · {r.get('kenh', '')}"),
+                              ("Dựng xong" if xong else ("Đang dựng" if dang else "Chưa xong"), r.get("dung_xong"),
+                               f"{r.get('so_dung', 0)}/{r.get('so_muon', '?')} video" if xong
+                               else ("xem tiến độ ở khung trên" if dang else "đã dừng giữa chừng"))):
+            ok = bool(luc)
+            mau = "linear-gradient(135deg,#16a34a,#22c55e)" if ok else "linear-gradient(135deg,#475569,#64748b)"
+            o.append(f"<div style='flex:1;min-width:170px;padding:12px 14px;border-radius:16px;background:{mau};"
+                     f"color:#fff'><div style='font-size:12px;opacity:.9'>{ten}</div>"
+                     f"<div style='font-size:20px;font-weight:800;font-family:Montserrat,sans-serif'>"
+                     f"{html.escape(_ngay_gio(luc) if ok else '—')}</div>"
+                     f"<div style='font-size:12px'>{html.escape(phu)}</div></div>")
+        st.markdown(f"<div style='display:flex;gap:10px;flex-wrap:wrap'>{''.join(o)}</div>", unsafe_allow_html=True)
+        st.caption("Dựng xong, video tự sang TikTok → Tự động để gắn giỏ, xếp lịch, đăng (xem trạng thái đăng ở đó).")
+        with st.expander("Các lần dựng trước"):
+            st.dataframe([{"Ngày": x.get("ngay", ""), "Phong cách": x.get("pc", ""), "Kênh": x.get("kenh", ""),
+                           "Bắt đầu": _ngay_gio(x.get("bat_dau", "")), "Dựng xong": _ngay_gio(x.get("dung_xong", "")),
+                           "Số video": f"{x.get('so_dung', '')}/{x.get('so_muon', '')}" if x.get("so_muon") else "",
+                           "Ghi chú": x.get("ghi_chu", "")} for x in reversed(ls[-15:])],
+                         hide_index=True, width="stretch")
+
+
+def _ten_nhom(h):
+    return (kich_ban.SAN_PHAM.get(h) or {}).get("ten", h)
+
+
+def lich_dang(S, kenh):
+    """TikTok > Tự động: lịch đăng chi tiết từng ngày, đủ / thiếu từng sản phẩm, video còn lại."""
+    if not kenh:
+        return
+    b = tu_dong.bang_lich(S, kenh)
+    ten_sp = {it["key"]: it.get("name") or it["key"] for it in S.get("items", [])}
+    with st.container(border=True):
+        st.markdown("**Lịch đăng tự động**")
+        m = st.columns(4)
+        m[0].metric("Đang hẹn giờ trên TikTok", f"{b['hen']}/{b['tran']}",
+                    help="TikTok giới hạn ~50 video hẹn giờ mỗi kênh: app giữ tối đa số này, video tới giờ đăng "
+                         "xong thì tải tiếp")
+        mai = date.today() + timedelta(days=1)
+        m[1].metric("Chờ tải lên (hôm nay + mai)", sum(r["cho"] for r in b["dong"] if not r["chi_app"]))
+        m[2].metric("Lịch sẵn trong app", sum(r["cho"] for r in b["dong"] if r["chi_app"]),
+                    help="Video đã xếp ngày (từ ngày kia trở đi) nhưng CHƯA đưa lên TikTok: tới ngày trước đó app "
+                         "mới tải lên")
+        m[3].metric("Đang phân tích", b["dang_phan_tich"])
+        nhoms = []
+        for (k, _sh) in b["quota"]:
+            if tu_dong.ho(k) not in nhoms:
+                nhoms.append(tu_dong.ho(k))
+        for r in b["dong"]:
+            for h in r["nhom"]:
+                if h not in nhoms:
+                    nhoms.append(h)
+        rows = []
+        for r in b["dong"]:
+            d = r["ngay"]
+            ten_ngay = ("Hôm nay " if d == date.today() else "Ngày mai " if d == mai else "") + d.strftime("%d/%m")
+            row = {"Ngày": ten_ngay, "Số video": f"{r['tong']}/{r['can']}" + (" ✔" if r["tong"] >= r["can"] else "")}
+            for h in nhoms:
+                a, c = r["nhom"].get(h, (0, 0))
+                row[_ten_nhom(h)] = f"{a}/{c}" + (" ✔" if c and a >= c else "")
+            row["Đã lên TikTok"] = r["len"]
+            row["Chờ tải lên"] = r["cho"]
+            row["Thiếu"] = ", ".join(f"{ten_sp.get(k, k)} {tu_dong.ten_ngan(sh)} {n}" for (k, sh), n in r["thieu"].items())
+            row["Dư"] = ", ".join(f"{ten_sp.get(k, k)} {tu_dong.ten_ngan(sh)} {n}" for (k, sh), n in r["du"].items())
+            row["Ghi chú"] = "chỉ lịch trong app, chưa lên TikTok" if r["chi_app"] and r["tong"] else ""
+            rows.append(row)
+        st.dataframe(rows, hide_index=True, width="stretch")
+        if b["goi_y"]:
+            st.warning("Lần dựng tới nên dựng thêm cho đủ ngày mai + ngày kia: " + ", ".join(
+                f"**{n} {_ten_nhom(h)}**" for h, n in b["goi_y"].items()) + ". Sửa số video ở Edit Video → Tự động.")
+        else:
+            st.success("Ngày mai và ngày kia đã đủ video theo bảng chia.")
+        if b["duyet_tay"]:
+            st.error(f"{len(b['duyet_tay'])} video tự động cần bác duyệt tay (nhận sai sản phẩm / không có giỏ): "
+                     "xem ở Hàng chờ.")
+            st.dataframe([{"#": j["id"], "Video": Path(j["video_path"]).name,
+                           "Lý do": (j.get("ai_note") or "").split(". ")[0]} for j in b["duyet_tay"][:20]],
+                         hide_index=True, width="stretch")
+        if b["con_thu_muc"]:
+            st.info(f"CHƯA UP còn **{len(b['con_thu_muc'])} video** chưa đưa vào đăng tự động (bấm nút ĐĂNG TỰ ĐỘNG "
+                    "ở trên để app nhận sản phẩm, gắn giỏ, xếp lịch).")
+
+
 # ------------------------------- tab Edit Video > Tự động -------------------------------
 def tab_dung(S):
     """Lịch DỰNG tự động: chọn phong cách, mỗi phong cách cài 1 lần (giờ, số video, kênh, nhạc, tắt máy)."""
@@ -228,7 +322,7 @@ def tab_dung(S):
                 st.rerun()
     from .edit_ui import _job_box
     _job_box("tu_dong_x", "Làm tự động")
-    trang_thai(S, kenh)
+    trang_thai_dung()
 
 
 # ------------------------------- tab TikTok > Tự động -------------------------------
@@ -429,3 +523,4 @@ def tab_dang(S):
         if not san:
             st.caption("CHƯA UP của kênh này không còn video mới (video đã đưa vào hàng chờ không tính lại).")
     trang_thai(S, kenh)
+    lich_dang(S, kenh)

@@ -173,7 +173,9 @@ def con_trong_hang(kenh: str) -> int:
 
 def con_chua_len(kenh: str) -> int:
     """Video tự động của kênh chưa lên TikTok (đang phân tích / chờ xếp / chờ đăng / đang tải lên)."""
-    return sum(1 for j in db.list_jobs(["analyzing", "draft", "pending", "running"], "tiktok", kenh) if j.get("tu_dong"))
+    mai = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    return sum(1 for j in db.list_jobs(["analyzing", "draft", "pending", "running"], "tiktok", kenh) if j.get("tu_dong")
+               and (j["status"] != "pending" or not j.get("scheduled_at") or j["scheduled_at"][:10] <= mai))
 
 
 def tat_may(log=print):
@@ -294,6 +296,19 @@ def item_cua(S: dict, sp_key: str) -> str:
     return cung[0]
 
 
+KHOA_SP = {"dam_ca": ["đạm cá", "cá tươi", "amino", "dịch cá", "cá biển"],
+           "tc01": ["tc01", "tc 01", "kích rễ"],
+           "top_one": ["top one", "topone", "bọ trĩ"]}
+
+
+def sai_san_pham(key: str, caption: str) -> str:
+    """Caption nhắc sản phẩm KHÁC mà không nhắc sản phẩm của video -> trả về tên nhóm kia (nghi nhận sai)."""
+    cap, h = (caption or "").lower(), ho(key)
+    if h not in KHOA_SP or any(w in cap for w in KHOA_SP[h]):
+        return ""
+    return next((k for k, ws in KHOA_SP.items() if k != h and any(w in cap for w in ws)), "")
+
+
 def ho(key: str) -> str:
     """Nhóm dùng chung 1 dạng video: dam_ca_1l, dam_ca_5l -> dam_ca (chỉ khác dung tích)."""
     return re.sub(r"_\d+(ml|l|kg|g|lit)$", "", key or "", flags=re.I)
@@ -376,6 +391,12 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
             db.update_job(j["id"], tu_dong=0, ai_note="Tự động: " + ("không nhận ra sản phẩm" if not key else
                                                                      "AI chưa viết được caption")
                           + ", bác duyệt tay video này. " + (j.get("ai_note") or ""))
+            continue
+        lech = sai_san_pham(key, j.get("caption") or "")
+        if lech:
+            db.update_job(j["id"], tu_dong=0, ai_note=f"Tự động: video nhận là {key} nhưng caption nói về {lech} "
+                          "→ có thể nhận sai sản phẩm, bác xem lại rồi duyệt tay. " + (j.get("ai_note") or ""))
+            log(f"Tự động {kenh}: #{j['id']} nghi nhận sai sản phẩm ({key} / caption nói {lech}) → để duyệt tay")
             continue
         j["item_key"] = key
         ok.append(j)
@@ -480,11 +501,19 @@ def xep_lai(S: dict, kenh: str, log=print, bu_hom_nay: bool = False) -> int:
             if j.get("tu_dong"):
                 kk = (j.get("item_key") or "", j.get("auto_shop") or "")
                 da[kk] = da.get(kk, 0) + 1
-        chon = []
+        chon, thieu = [], {}
         for kk, n in quota.items():  # đúng phần chia từng (sản phẩm, shop)
             can = max(0, n - da.get(kk, 0))
             hop = [j for j in con if (j.get("item_key"), j.get("auto_shop")) == kk and j not in chon][:can]
             chon += hop
+            if len(hop) < can:
+                thieu[kk] = can - len(hop)
+        for kk, n in thieu.items():  # còn thiếu: lấy video dư CÙNG sản phẩm (shop kia / dung tích khác), đổi giỏ cho khớp
+            du = [j for j in con if j not in chon and ho(j.get("item_key")) == ho(kk[0])
+                  and j.get("status") in ("pending", "paused")][:n]
+            for j in du:
+                j["_doi"] = kk
+            chon += du
         chon = chon[:cho]
         # Bù cho đủ số video/ngày: video sản phẩm KHÔNG có trong bảng chia thì luôn được bù; video sản phẩm khác
         # chỉ bù cho HÔM NAY và chỉ khi vừa dựng xong cả lô (bu_hom_nay, không còn video nào sắp tới); còn lại để
@@ -514,6 +543,15 @@ def xep_lai(S: dict, kenh: str, log=print, bu_hom_nay: bool = False) -> int:
             continue
         for j, t in zip(chon, times):
             ts = t.strftime(sch.FMT)
+            kk = j.pop("_doi", None)
+            if kk and (j.get("item_key"), j.get("auto_shop")) != kk:
+                products, dung = _sp_cho(S, kenh, kk[0], kk[1], c)
+                if products and dung:
+                    db.update_job(j["id"], item_key=kk[0], auto_shop=kk[1], products=products,
+                                  cart_name=ten_gio(S, kenh, kk[0], c))
+                    log(f"Tự động {kenh}: #{j['id']} đổi giỏ {j.get('item_key')} ({ten_ngan(j.get('auto_shop') or '')}) "
+                        f"→ {kk[0]} ({ten_ngan(kk[1])}) cho đủ phần chia ngày {ngay:%d/%m}")
+                    j["item_key"], j["auto_shop"] = kk
             db.update_job(j["id"], scheduled_at=ts)
             j["scheduled_at"] = ts
             taken.add(ts)
@@ -562,3 +600,64 @@ def thong_ke(kenh: str) -> dict:
             k = (j.get("item_key") or "", j["auto_shop"])
             out["sp_shop"][k] = out["sp_shop"].get(k, 0) + 1
     return out
+
+
+def bang_lich(S: dict, kenh: str, them_ngay: int = 2) -> dict:
+    """Số liệu cho bảng trạng thái ĐĂNG tự động: từng ngày bao nhiêu video, đủ / thiếu theo từng (sản phẩm, shop),
+    bao nhiêu đã lên TikTok, video chờ duyệt tay, video còn trong CHƯA UP chưa đưa vào, gợi ý số video dựng lần tới."""
+    c = cai(S)
+    per = c["so_ngay"]
+    quota = {(k, sh): int(n or 0) for k, v in (c.get("chia") or {}).items() for sh, n in v.items() if int(n or 0)}
+    now = datetime.now()
+    moc, hom = now.strftime(sch.FMT), now.date()
+    tat_ca = db.list_jobs(None, "tiktok", kenh)
+    js = [j for j in tat_ca if j.get("tu_dong") and j.get("scheduled_at")
+          and j["status"] in ("pending", "paused", "running", "scheduled", "done")]
+    hen = sum(1 for j in tat_ca if j["status"] in ("scheduled", "running") and (j.get("scheduled_at") or "") > moc)
+    ngay_co = sorted({j["scheduled_at"][:10] for j in js if j["scheduled_at"][:10] >= hom.strftime("%Y-%m-%d")})
+    cuoi = max([datetime.strptime(d, "%Y-%m-%d").date() for d in ngay_co] + [hom])
+    ngays = [hom + timedelta(days=i) for i in range((cuoi - hom).days + 1 + them_ngay)]
+    mai = hom + timedelta(days=1)
+    dong = []
+    for d in ngays:
+        ds = [j for j in js if j["scheduled_at"][:10] == d.strftime("%Y-%m-%d")]
+        co = {}
+        for j in ds:
+            kk = (j.get("item_key") or "", j.get("auto_shop") or "")
+            co[kk] = co.get(kk, 0) + 1
+        thieu = {kk: n - co.get(kk, 0) for kk, n in quota.items() if co.get(kk, 0) < n}
+        du = {kk: n - quota.get(kk, 0) for kk, n in co.items() if n > quota.get(kk, 0)}
+        nhom = {}
+        for (k, sh), n in quota.items():
+            h = ho(k)
+            a, b = nhom.get(h, (0, 0))
+            nhom[h] = (a + co.get((k, sh), 0), b + n)
+        for (k, sh), n in co.items():
+            if (k, sh) not in quota:
+                h = ho(k)
+                a, b = nhom.get(h, (0, 0))
+                nhom[h] = (a + n, b)
+        dong.append({"ngay": d, "tong": len(ds), "can": per, "nhom": nhom, "thieu": thieu, "du": du,
+                     "len": sum(1 for j in ds if j["status"] in ("scheduled", "done", "running")),
+                     "cho": sum(1 for j in ds if j["status"] in ("pending", "paused")),
+                     "chi_app": d > mai})
+    duyet_tay = [j for j in tat_ca if not j.get("tu_dong") and j["status"] in ("draft", "pending")
+                 and "Tự động:" in (j.get("ai_note") or "")]
+    dang_pt = sum(1 for j in tat_ca if j.get("tu_dong") and j["status"] in ("analyzing", "draft"))
+    con_thu_muc = []
+    root = S.get("root_folder") or ""
+    if root:
+        try:
+            from . import channels as chs
+            dang = db.active_paths()
+            con_thu_muc = [v for v in chs.todo_videos(root, kenh) if str(v) not in dang]
+        except Exception:
+            pass
+    # gợi ý lần dựng tới: bù chỗ thiếu của ngày mai + ngày kia (lần dựng hằng ngày lấp vào đúng 2 ngày này)
+    goi_y = {}
+    for r in dong:
+        if mai <= r["ngay"] <= mai + timedelta(days=1):
+            for (k, sh), n in r["thieu"].items():
+                goi_y[ho(k)] = goi_y.get(ho(k), 0) + n
+    return {"hen": hen, "tran": int(S.get("tt_max_scheduled", 48)), "dong": dong, "duyet_tay": duyet_tay,
+            "dang_phan_tich": dang_pt, "con_thu_muc": con_thu_muc, "goi_y": goi_y, "quota": quota}
