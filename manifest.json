@@ -1,7 +1,7 @@
 {
- "version": "2.13.26",
- "built_at": "2026-12-09T01:03:49Z",
- "notes": "- Facebook thêm tab Reels trong tài khoản: chọn video (tải lên hoặc dán đường dẫn), AI viết lời mô tả ngắn, đăng lên trang cá nhân hoặc Fanpage, soạn sẵn trong Chrome hoặc đăng tự động, tối đa 3 reels/ngày. Lưu mã Trang khi Đọc thử để đăng vào Fanpage.",
+ "version": "2.13.27",
+ "built_at": "2026-12-09T01:18:54Z",
+ "notes": "- Facebook: xếp lại thứ tự tab trong tài khoản (Tổng quan, Đăng bài, Messenger, Reels, Marketplace, Thông báo, Quản lý nhóm). Tab Tổng quan thêm khối «Việc đã làm hôm nay» (bài tường, bài nhóm, reels, tin Marketplace). Thẻ Facebook ở Trang chủ hiện số nick, tin chưa đọc và nhóm chờ duyệt.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "53ed87ae803cd67e26e177f60e322e4500f5caa457cf05e89a9e560cc37ecfaa",
-   "size": 65769
+   "sha256": "d568fa8942b927b83aa4025f89d6e22c1f7e86ee34b597bea2354cc59f56be3a",
+   "size": 66176
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,7 +75,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "bdfa9a14e57e8a969525edc62f1b2c82b694eff2206bd0eabb11f05fb04aa860",
+   "sha256": "aa4953d2407a467767db1e070c090819e5a152be3dd7d7f7923afc5111655392",
    "size": 8
   },
   {
@@ -260,8 +260,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "53d1d515698fa3865ce5e88fa912157d113cffe0b5b1ddc4fd40761d67e6c524",
-   "size": 94481
+   "sha256": "c47fe62c5796bf4204ca42e3e6904d6de63e370491909089e5cd8b38b58843f9",
+   "size": 95025
   },
   {
    "path": "core/fbq.py",
@@ -285,8 +285,8 @@
   },
   {
    "path": "core/home_ui.py",
-   "sha256": "f8936e7cf29464f1f800f8f03a23d3b50df77c0a788594080c418f6a06b3b285",
-   "size": 24182
+   "sha256": "318b3449d9d598dd976d6aa73bd3c3214ef13dd31370df3a550e70a341beece7",
+   "size": 24467
   },
   {
    "path": "core/khuon.py",
@@ -395,13 +395,13 @@
   },
   {
    "path": "core/tu_dong.py",
-   "sha256": "f5c07730d0297adaf5c0ec1c0da9a0cda9594574b384205ca91fd56627b39e00",
-   "size": 19888
+   "sha256": "b458206916a506c816308119a5a4878a71c2626257f89452fcaab06705727af4",
+   "size": 20579
   },
   {
    "path": "core/tu_dong_ui.py",
-   "sha256": "b02a4393c870153fef009762b1e0261507627021d347da20ffefefda17ffec66",
-   "size": 20229
+   "sha256": "8e76ab94ffa5bd5a4f1d01943bb63e032dbd99107944d1a2987231a56605c9fd",
+   "size": 21485
   },
   {
    "path": "core/ui.py",

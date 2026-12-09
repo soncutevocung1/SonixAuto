@@ -1358,6 +1358,12 @@ def _tong_quan_tab(S, nm):
         _tiles(ov, tb, ms)
     else:
         st.info("Chưa có số liệu. Bấm **Đọc thử** ở trên.")
+    from . import fb_mkt, fb_reels
+    _head("Việc đã làm hôm nay", 0, "#1877f2", "#38bdf8")
+    _tiles_raw([("Bài lên tường", f"{fb_post.da_dang_hom_nay(nm)}/{fb_post.MAX_NGAY}", "#10b981", "#06b6d4"),
+                ("Bài vào nhóm", f"{fb_nhom.hom_nay_nhom(nm)[0]}/{fb_nhom.NHOM_NGAY}", "#8b5cf6", "#ec4899"),
+                ("Reels", f"{fb_reels.da_dang_hom_nay(nm)}/{fb_reels.REELS_NGAY}", "#f97316", "#ef4444"),
+                ("Tin Marketplace", f"{fb_mkt.da_dang_hom_nay(nm)}/{fb_mkt.MKT_NGAY}", "#ec4899", "#f59e0b")])
     t = fb_nhom.tom_tat(nm)
     _head("Nhóm", len(t["cho"]), "#8b5cf6", "#ec4899")
     _tiles_raw([("Đã tham gia", t["tham_gia"], "#10b981", "#06b6d4"), ("Đang chờ duyệt", len(t["cho"]), "#f97316", "#ef4444"),
@@ -1461,8 +1467,8 @@ def _account(S, nm):
     _nick_head(S, n)
     _watch(nm)
     tb, ms = _counts(nm)
-    tabs = st.tabs(["📊 Tổng quan", "✍️ Đăng bài", "💬 Messenger" + (f" ({ms})" if ms else ""), "🔔 Thông báo" + (f" ({tb})" if tb else ""),
-                    "👥 Quản lý nhóm", "🛒 Marketplace", "🎬 Reels"], key=f"tab_fb_acc_{nm}", on_change="rerun")
+    tabs = st.tabs(["📊 Tổng quan", "✍️ Đăng bài", "💬 Messenger" + (f" ({ms})" if ms else ""), "🎬 Reels", "🛒 Marketplace",
+                    "🔔 Thông báo" + (f" ({tb})" if tb else ""), "👥 Quản lý nhóm"], key=f"tab_fb_acc_{nm}", on_change="rerun")
     with tabs[0]:
         _tong_quan_tab(S, nm)
     with tabs[1]:
@@ -1471,13 +1477,13 @@ def _account(S, nm):
     with tabs[2]:
         _frag_msg(S, nm)
     with tabs[3]:
-        _frag_notif(S, nm)
-    with tabs[4]:
-        _groups_box(S, nm)
-    with tabs[5]:
-        _mkt_box(S, nm)
-    with tabs[6]:
         _reels_box(S, nm)
+    with tabs[4]:
+        _mkt_box(S, nm)
+    with tabs[5]:
+        _frag_notif(S, nm)
+    with tabs[6]:
+        _groups_box(S, nm)
 
 
 def _page_view(S, name):

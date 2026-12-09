@@ -127,16 +127,19 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
         return ((f"{live['draft']} chờ duyệt · {today['hen_gio']['total']} hẹn giờ", "#4ade80") if alive
                 else ("Bộ đăng đang tắt", "#fbbf24"))
     if key == "facebook":
-        cho = 0
-        try:  # nhóm đang chờ duyệt (xin vào rồi) của các nick
-            from . import fb_nhom, fb_nick
-            cho = sum(len(fb_nhom.tom_tat(n["name"])["cho"]) for n in fb_nick.nicks(S))
+        try:  # tài khoản đăng nhập bằng trình duyệt: tin chưa đọc + nhóm chờ duyệt
+            from . import fb_nhom, fb_nick, fb_ui
+            nk = [n for n in fb_nick.nicks(S) if n.get("logged_in")]
+            if nk:
+                tin = sum(sum(fb_ui._counts(n["name"])) for n in nk)
+                cho = sum(len(fb_nhom.tom_tat(n["name"])["cho"]) for n in nk)
+                txt = f"{len(nk)} nick · " + (f"{tin} tin chưa đọc" if tin else "không có tin mới") + (f" · {cho} nhóm chờ duyệt" if cho else "")
+                return txt, ("#fbbf24" if tin else "#4ade80")
         except Exception:
             pass
-        ex = f" · {cho} nhóm chờ duyệt" if cho else ""
         if fb_item:
-            return fb_item[1].split(": ", 1)[-1].capitalize() + ex, ("#4ade80" if fb_item[0] else "#fbbf24")
-        return ("Chưa nối trang" + ex) if not ex else ex.lstrip(" ·"), "#fbbf24"
+            return fb_item[1].split(": ", 1)[-1].capitalize(), ("#4ade80" if fb_item[0] else "#fbbf24")
+        return "Chưa nối nick", "#fbbf24"
     if key in ("shopee", "youtube"):
         return "Sắp khai trương", "#cbd5e1"
     if key == "edit":

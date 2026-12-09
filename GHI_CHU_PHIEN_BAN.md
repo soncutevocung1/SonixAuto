@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.27 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook: xếp lại thứ tự tab trong tài khoản (Tổng quan, Đăng bài, Messenger, Reels, Marketplace, Thông báo, Quản lý nhóm). Tab Tổng quan thêm khối «Việc đã làm hôm nay» (bài tường, bài nhóm, reels, tin Marketplace). Thẻ Facebook ở Trang chủ hiện số nick, tin chưa đọc và nhóm chờ duyệt.
+
 ## 2.13.26 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook thêm tab Reels trong tài khoản: chọn video (tải lên hoặc dán đường dẫn), AI viết lời mô tả ngắn, đăng lên trang cá nhân hoặc Fanpage, soạn sẵn trong Chrome hoặc đăng tự động, tối đa 3 reels/ngày. Lưu mã Trang khi Đọc thử để đăng vào Fanpage.
 
