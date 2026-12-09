@@ -308,6 +308,8 @@ def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", l
             log(f"Viết lời lỗi: {e}")
             continue
         da.append(kb["loi"][:80])
+        if kenh and kb.get("nhan") is None:  # nhãn nền vàng theo kênh nhận video (vd PHÂN BÓN CÀ PHÊ)
+            kb["nhan"] = nhan_kenh(S, kenh)
         luu = EDIT_DIR / "hang_loat" / f"{sp_key}_{time.strftime('%Y%m%d_%H%M%S')}_{i}.json"
         luu.parent.mkdir(parents=True, exist_ok=True)
         luu.write_text(json.dumps(kb, ensure_ascii=False, indent=1), encoding="utf-8")  # lời từng video để xem lại
