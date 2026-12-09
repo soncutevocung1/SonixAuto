@@ -9,6 +9,7 @@ import random
 import re
 import time
 from datetime import datetime
+from pathlib import Path
 
 from . import caption
 from .config import DATA_DIR, LOG_DIR, slug
@@ -223,6 +224,8 @@ def chay_viec(settings, vid, log=print) -> dict:
                         time.sleep(random.uniform(4, 8))
                     except Exception as e:
                         res["canh_bao"] = f"Chưa chèn được ảnh ({str(e)[:60]}), bác thêm ảnh bằng tay."
+                        if che_do == "dang":
+                            raise fb_nick.FbError("Chưa chèn được ảnh vào bài nên không đăng (tránh đăng bài mất ảnh). Bác dùng «Soạn sẵn» để thêm ảnh bằng tay.")
                 if che_do == "dang":
                     dlg.get_by_role("button", name=re.compile(r"^(Đăng|Post)$")).last.click(timeout=15000)
                     time.sleep(random.uniform(6, 10))
@@ -392,7 +395,7 @@ def _luu_cd(items):
     CD_FILE.write_text(json.dumps(items[-40:], ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def tao_chien_dich(nick, nhom, lap, so_nhom_ngay, giong, mau, model="") -> str:
+def tao_chien_dich(nick, nhom, lap, so_nhom_ngay, giong, mau, model="", anh=None) -> str:
     """Tạo chiến dịch: nhom=[{url,ten}], lap 'hang_ngay' | 'mot_lan'. Trả về lỗi (rỗng = ổn)."""
     from . import fb_nhom
     if not nhom:
@@ -404,7 +407,7 @@ def tao_chien_dich(nick, nhom, lap, so_nhom_ngay, giong, mau, model="") -> str:
         return "Bài mẫu có từ dễ vi phạm: " + ", ".join(bad) + ". Sửa lại rồi tạo."
     items = chien_dich()
     items.append({"id": datetime.now().strftime("%Y%m%d%H%M%S") + f"{random.randint(0, 99):02d}", "nick": nick, "nhom": nhom, "lap": lap,
-                  "so_nhom_ngay": max(1, min(int(so_nhom_ngay), fb_nhom.NHOM_NGAY)), "giong": bool(giong), "mau": mau.strip(), "model": model,
+                  "so_nhom_ngay": max(1, min(int(so_nhom_ngay), fb_nhom.NHOM_NGAY)), "giong": bool(giong), "mau": mau.strip(), "model": model, "anh": anh or [],
                   "bat": True, "tao": datetime.now().strftime("%Y-%m-%d %H:%M"), "sau": 0, "gan_nhat": {}, "xong": [], "da_dang": 0, "loi": ""})
     _luu_cd(items)
     return ""
@@ -458,7 +461,7 @@ def tu_dong_nhom(settings, log=print):
         else:
             text, note = nhan_ban(settings, c["mau"], c.get("model") or fb_model(settings))
         log(f"Chiến dịch nhóm: đăng vào «{g['ten']}» (nick «{c['nick']}», {note})...")
-        vid = tao_viec(c["nick"], text, [], "dang", g["url"], g["ten"])
+        vid = tao_viec(c["nick"], text, [a for a in (c.get("anh") or []) if Path(a).exists()], "dang", g["url"], g["ten"])
         r = chay_viec(settings, vid, log)
         if r.get("ok"):
             c["gan_nhat"][g["url"]] = hom

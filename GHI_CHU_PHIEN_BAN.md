@@ -1,5 +1,9 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.30 (BẢN THỬ, chỉ nhánh thử riêng)
+- Facebook: nút Đăng tự động, Hẹn giờ, Tạo chiến dịch (Marketplace, Reels cũng vậy) không còn bị xám khi chưa tick ô xác nhận. Bấm vào thì hiện nhắc rõ phải tick ô nào. Trước đây nút xám mà không nói lý do.
+- Đăng bài vào nhóm giờ kèm ảnh: có ô chọn ảnh riêng, hoặc dùng luôn ảnh đang chọn ở khung đăng tường. Ảnh lưu cố định cho chiến dịch dùng nhiều ngày. Chế độ đăng tự động mà chèn ảnh không được thì dừng, không đăng bài mất ảnh.
+
 ## 2.13.29 (BẢN THỬ, chỉ nhánh thử riêng)
 - AI viết bài Facebook nhanh hơn khi Gemini 3.8 quá tải (lỗi 503): model vừa lỗi được nghỉ 5 phút, các lượt sau đi thẳng sang model còn lại; bỏ chờ vô ích sau lần thử cuối.
 

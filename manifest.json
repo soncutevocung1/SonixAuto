@@ -1,7 +1,7 @@
 {
- "version": "2.13.29",
- "built_at": "2026-12-09T09:32:38Z",
- "notes": "- AI viết bài Facebook nhanh hơn khi Gemini 3.8 quá tải (lỗi 503): model vừa lỗi được nghỉ 5 phút, các lượt sau đi thẳng sang model còn lại; bỏ chờ vô ích sau lần thử cuối.",
+ "version": "2.13.30",
+ "built_at": "2026-12-09T09:47:15Z",
+ "notes": "- Facebook: nút Đăng tự động, Hẹn giờ, Tạo chiến dịch (Marketplace, Reels cũng vậy) không còn bị xám khi chưa tick ô xác nhận. Bấm vào thì hiện nhắc rõ phải tick ô nào. Trước đây nút xám mà không nói lý do.\n- Đăng bài vào nhóm giờ kèm ảnh: có ô chọn ảnh riêng, hoặc dùng luôn ảnh đang chọn ở khung đăng tường. Ảnh lưu cố định cho chiến dịch dùng nhiều ngày. Chế độ đăng tự động mà chèn ảnh không được thì dừng, không đăng bài mất ảnh.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "eb87fed36c84f9f4a5d25efaea020dbf102578813fe28182df1749fbb8c15fb6",
-   "size": 66954
+   "sha256": "a0ab7b4e29c78f8462297621994651320cc3b220f4cd84999a78161ff6452712",
+   "size": 67582
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,7 +75,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "0784f55569a605de3211401a2176dbc89f4fad3eb0474e6303ebbf98a7fecb80",
+   "sha256": "90a68145a1f7fd10c1388cbd143a9439fab8ea69708ee51152e16a01a659d635",
    "size": 8
   },
   {
@@ -250,8 +250,8 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "2bd1a7f36c78da3e06296c0c9f63624e74cdd0c58d32c002988ae2373cd93acc",
-   "size": 23784
+   "sha256": "02445d3bc9c4ba2ea85514e32d0c8e3fd44c5ad643d96e2cfca02fa33af008af",
+   "size": 24134
   },
   {
    "path": "core/fb_reels.py",
@@ -260,8 +260,8 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "c47fe62c5796bf4204ca42e3e6904d6de63e370491909089e5cd8b38b58843f9",
-   "size": 95025
+   "sha256": "701ecace3b03468c48a898a32c7a2b580dcc6b84dd55352c0fe4888b0defb085",
+   "size": 97227
   },
   {
    "path": "core/fbq.py",

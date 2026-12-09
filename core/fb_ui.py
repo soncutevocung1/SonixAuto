@@ -726,8 +726,11 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
     go = None
     if x.button("Soạn sẵn trong Chrome (bác tự bấm Đăng)", key=f"fbp_soan_{k}", width="stretch", disabled=not txt.strip()):
         go = "soan"
-    if y.button("Đăng tự động", key=f"fbp_dang_{k}", width="stretch", disabled=not (txt.strip() and ok and nay < fb_post.MAX_NGAY)):
-        go = "dang"
+    if y.button("Đăng tự động", key=f"fbp_dang_{k}", width="stretch", disabled=not (txt.strip() and nay < fb_post.MAX_NGAY)):
+        if ok:
+            go = "dang"
+        else:
+            st.warning("Bác tick ô «Em đã đọc lại bài, cho phép tool đăng tự động» ngay phía trên rồi bấm lại nút này.")
     if go:
         paths = []
         if imgs:
@@ -751,7 +754,10 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
         d1, d2, d3 = st.columns([1, 1, 1], vertical_alignment="bottom")
         ngay = d1.date_input("Ngày", value=_dt.now().date(), key=f"fbp_ngay_{k}", format="DD/MM/YYYY")
         gio = d2.time_input("Giờ", value=(_dt.now() + _td(hours=1)).time().replace(second=0, microsecond=0), key=f"fbp_gio_{k}", step=900)
-        if d3.button("Hẹn giờ", key=f"fbp_hen_{k}", width="stretch", disabled=not (txt.strip() and ok)):
+        hen = d3.button("Hẹn giờ", key=f"fbp_hen_{k}", width="stretch", disabled=not txt.strip())
+        if hen and not ok:
+            st.warning("Bác tick ô xác nhận «Em đã đọc lại bài…» ở phía trên rồi bấm Hẹn giờ lại.")
+        elif hen:
             paths = []
             if imgs:
                 fb_post.VIEC_DIR.mkdir(parents=True, exist_ok=True)
@@ -807,6 +813,27 @@ def _model_pick(S, k, label="AI viết bằng", sfx="x"):
                         format_func=lambda x: MODELS[x].split(" · ")[0], on_change=_chon)
 
 
+def _luu_anh(files) -> list:
+    """Lưu ảnh đã chọn vào thư mục cố định (chiến dịch dùng lại nhiều ngày). Trả về danh sách đường dẫn."""
+    import time
+    if not files:
+        return []
+    d = fb_post_dir()
+    out = []
+    for i, f in enumerate(files):
+        pth = d / f"{int(time.time())}_{i}_{f.name}"
+        pth.write_bytes(f.getvalue())
+        out.append(str(pth))
+    return out
+
+
+def fb_post_dir():
+    from . import fb_post
+    d = fb_post.DATA_DIR / "fb_anh"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def _group_post_box(S, nm):
     """Đăng bài vào nhóm: chọn nhóm thủ công, lặp hằng ngày hoặc 1 lần, số nhóm mỗi ngày, bài giống nhau hay AI nhân bản từ bài mẫu."""
     from . import fb_nhom, fb_post
@@ -855,20 +882,29 @@ def _group_post_box(S, nm):
         mdl = _model_pick(S, k, "AI nhân bản bằng", "cd") if kieu.startswith("Khác") else ""
         st.caption("Mỗi nhóm đăng tối đa 1 bài/ngày. Tool đăng từng nhóm một, cách nhau 30-90 phút, trong khung 7h-21h, và bộ đăng tự động phải đang BẬT. "
                    "Nên để nội dung **khác nhau** để Facebook không coi là spam.")
+        tren = st.session_state.get(f"fbp_img_{k}") or []
+        up = st.file_uploader("Ảnh kèm theo bài (đăng cùng bài ở mỗi nhóm)", type=["jpg", "jpeg", "png"], accept_multiple_files=True, key=f"fbc_img_{k}")
+        dung_tren = False
+        if tren and not up:
+            dung_tren = st.checkbox(f"Dùng luôn {len(tren)} ảnh đang chọn ở khung «Đăng bài lên tường» phía trên", value=True, key=f"fbc_dt_{k}")
+        files = list(up or []) or (list(tren) if dung_tren else [])
+        st.caption(f"Sẽ đăng kèm {len(files)} ảnh." if files else "Không có ảnh: bài đăng chỉ có chữ.")
         ok = st.checkbox("Em đã đọc lại bài mẫu và nội quy các nhóm đã chọn, cho phép tool tự đăng", key=f"fbc_ok_{k}")
         p1, p2 = st.columns(2)
         if p1.button("Soạn thử vào nhóm đầu tiên (bác tự bấm Đăng)", key=f"fbc_thu_{k}", width="stretch", disabled=not (txt.strip() and pick)):
             g = next(g for g in gs if g["ten"] == pick[0])
-            vid = fb_post.tao_viec(nm, txt, [], "soan", g["url"], g["ten"])
+            vid = fb_post.tao_viec(nm, txt, _luu_anh(files), "soan", g["url"], g["ten"])
             _spawn(["--fb-post", vid])
             with st.spinner("Đang mở nhóm và gõ sẵn bài..."):
                 done = _wait_file(fb_post.ket_qua_file(vid), 0, secs=240)
             st.session_state[f"fbc_res_{k}"] = (json.loads(fb_post.ket_qua_file(vid).read_text(encoding="utf-8")) if done
                                                 else {"ok": False, "loi": "Quá lâu chưa có kết quả. Xem Nhật ký việc nền."})
             st.rerun()
-        if p2.button("Tạo chiến dịch đăng tự động", key=f"fbc_tao_{k}", type="primary", width="stretch", disabled=not (txt.strip() and pick and ok)):
-            err = fb_post.tao_chien_dich(nm, [{"url": g["url"], "ten": g["ten"]} for g in gs if g["ten"] in pick],
-                                         "hang_ngay" if lap == "Hằng ngày" else "mot_lan", so, kieu.startswith("Giống"), txt, mdl)
+        if p2.button("Tạo chiến dịch đăng tự động", key=f"fbc_tao_{k}", type="primary", width="stretch", disabled=not (txt.strip() and pick)):
+            err = "" if ok else "Bác tick ô «Em đã đọc lại bài mẫu và nội quy…» ngay phía trên rồi bấm lại."
+            if not err:
+                err = fb_post.tao_chien_dich(nm, [{"url": g["url"], "ten": g["ten"]} for g in gs if g["ten"] in pick],
+                                             "hang_ngay" if lap == "Hằng ngày" else "mot_lan", so, kieu.startswith("Giống"), txt, mdl, _luu_anh(files))
             if err:
                 st.warning(err)
             else:
@@ -895,7 +931,7 @@ def _group_post_box(S, nm):
                 if u3.button("Xóa", key=f"fbc_del_{c['id']}", width="stretch"):
                     fb_post.dat_chien_dich(c["id"], xoa=True)
                     st.rerun()
-                st.caption("Nhóm: " + ", ".join(g["ten"] for g in c["nhom"])[:300])
+                st.caption(("Kèm %d ảnh. " % len(c.get("anh") or []) if c.get("anh") else "Không kèm ảnh. ") + "Nhóm: " + ", ".join(g["ten"] for g in c["nhom"])[:300])
 
 
 def _groups_box(S, nm):
@@ -1118,8 +1154,11 @@ Chỉ nhận phân bón, không nhận thuốc BVTV. Mỗi nick tối đa {fb_mk
                 if q1.button("Soạn sẵn trong Chrome", key=f"mk_soan_{x['id']}", width="stretch"):
                     go = "soan"
                 if q2.button("Đăng tự động", key=f"mk_dang_{x['id']}", width="stretch",
-                             disabled=not ok or fb_mkt.da_dang_hom_nay(nm) >= fb_mkt.MKT_NGAY):
-                    go = "dang"
+                             disabled=fb_mkt.da_dang_hom_nay(nm) >= fb_mkt.MKT_NGAY):
+                    if ok:
+                        go = "dang"
+                    else:
+                        st.warning("Bác tick ô «Em đã đọc lại các tin…» ở phía trên danh sách rồi bấm lại.")
                 if q3.button("Xóa", key=f"mk_xoa_{x['id']}", width="stretch"):
                     fb_mkt.xoa(x["id"])
                     st.rerun()
@@ -1434,8 +1473,11 @@ Mỗi nick tối đa {fb_reels.REELS_NGAY} reels/ngày. Facebook hay đổi giao
                 if q1.button("Soạn sẵn trong Chrome", key=f"rl_soan_{x['id']}", width="stretch"):
                     go = "soan"
                 if q2.button("Đăng tự động", key=f"rl_dang_{x['id']}", width="stretch",
-                             disabled=not ok or fb_reels.da_dang_hom_nay(nm) >= fb_reels.REELS_NGAY):
-                    go = "dang"
+                             disabled=fb_reels.da_dang_hom_nay(nm) >= fb_reels.REELS_NGAY):
+                    if ok:
+                        go = "dang"
+                    else:
+                        st.warning("Bác tick ô «Em đã xem lại video và mô tả…» ở phía trên danh sách rồi bấm lại.")
                 if q3.button("Xóa", key=f"rl_xoa_{x['id']}", width="stretch"):
                     fb_reels.xoa(x["id"])
                     st.rerun()
