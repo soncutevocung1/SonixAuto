@@ -500,9 +500,15 @@ def xep_lai(S: dict, kenh: str, log=print, bu_hom_nay: bool = False) -> int:
         dau = max(start, datetime.combine(ngay, datetime.min.time()).replace(hour=h0, minute=m0))
         con_phut = int((datetime.combine(ngay, datetime.min.time()).replace(hour=h1, minute=m1) - dau)
                        .total_seconds() // 60)
-        g = max(5, min(gap, (con_phut // max(1, len(chon))) // 5 * 5)) if con_phut > 0 else gap
-        times = [t for t in sch.plan(len(chon), start, S.get("golden_hours", []), per, g, d0, d1, False, 1,
-                                     taken=taken) if t.date() == ngay]
+        moc = dau.strftime(sch.FMT)
+        da_sau = sum(1 for t in taken if t[:10] == moc[:10] and t >= moc)  # video đã có giờ trong phần còn lại của ngày
+        g = max(5, min(gap, (con_phut // max(1, len(chon) + da_sau)) // 5 * 5)) if con_phut > 0 else gap
+        while True:  # chưa đủ chỗ (xen giữa các video đã hẹn) -> giảm dần khoảng cách, tối thiểu 5 phút
+            times = [t for t in sch.plan(len(chon), start, S.get("golden_hours", []), per, g, d0, d1, False, 1,
+                                         taken=taken) if t.date() == ngay]
+            if len(times) >= len(chon) or g <= 5:
+                break
+            g -= 5
         if not times:
             ngay += timedelta(days=1)
             continue

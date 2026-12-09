@@ -153,7 +153,17 @@ def due_tiktok(job, now, settings) -> bool:
     if not job["scheduled_at"]:
         return True
     t = datetime.strptime(job["scheduled_at"], db.TIME_FMT)
+    if int(job.get("tu_dong") or 0):
+        # video tự động: chỉ lên lịch trước cho HÔM NAY + NGÀY MAI (TikTok giới hạn ~50 video hẹn giờ / kênh)
+        if t.date() > (now + timedelta(days=1)).date():
+            return False
     return t - now <= timedelta(days=int(settings.get("tt_max_ahead_days", 10)))
+
+
+def dang_hen(channel, now) -> int:
+    """Số video của kênh đang hẹn giờ trên TikTok (chưa tới giờ đăng)."""
+    moc = now.strftime(db.TIME_FMT)
+    return sum(1 for j in db.list_jobs(["scheduled", "running"], "tiktok", channel) if (j.get("scheduled_at") or "") > moc)
 
 
 def due_facebook(job, now, settings=None) -> bool:
@@ -445,6 +455,10 @@ def _run_once():
             continue
         if job["channel"] in blocked or not due_tiktok(job, now, settings) \
                 or _RETRY_AFTER.get(job["id"], 0) > time.time():
+            continue
+        tran = int(settings.get("tt_max_scheduled", 48))
+        if job.get("scheduled_at") and dang_hen(job["channel"], datetime.now()) >= tran:
+            # đủ số video hẹn giờ tối đa trên TikTok -> chờ bớt (video tới giờ đăng) rồi lên tiếp; hôm nay xếp trước
             continue
         if not settings.get("root_folder"):
             log("! Chưa chọn thư mục gốc trong tool")
