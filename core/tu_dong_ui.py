@@ -276,9 +276,25 @@ def tab_dung(S):
                            "mục sản phẩm trong SOURCE THÔ (app làm hết số gốc còn lại).")
             nhac = c.get("nhac", "none")
         else:
+            from . import capcut_draft
+            m1, m2 = st.columns([1, 2])
+            # Khuôn CapCut nhớ riêng từng kênh, dùng chung với làm tay (Edit Video > 4. Dựng CapCut)
+            khuons = capcut_draft.danh_sach_khuon()
+            khuon_nho = edit_video.khuon_cua(S, kenh)
+            ds_khuon = khuons + ([khuon_nho] if khuon_nho not in khuons else [])
+            khuon = m1.selectbox(f"Khuôn CapCut (mẫu) cho {kenh or 'kênh này'}", ds_khuon,
+                                 index=ds_khuon.index(khuon_nho), key=f"{k}_khuon_{kenh}",
+                                 help="Khuôn = dự án CapCut tên bắt đầu bằng 'Mẫu'. Mỗi kênh nhớ 1 khuôn, dùng chung với "
+                                      "làm tay ở tab 4. Dựng CapCut.")
+            if khuon != khuon_nho:
+                S.setdefault("edit_khuon_kenh", {})[kenh or ""] = khuon
+                save_settings(S)
+            loi_khuon = capcut_draft.kiem_khuon(khuon)
+            if loi_khuon:
+                st.error(f"Khuôn **{khuon}**: {loi_khuon}")
             musics = edit_video.nhac_nen(edit_video.input_root(S))
             opts = ["none", ""] + [str(m) for m in musics]
-            nhac = st.selectbox("Nhạc nền trong video (CapCut)", opts,
+            nhac = m2.selectbox("Nhạc nền trong video (CapCut)", opts,
                                 index=opts.index(c["nhac"]) if c["nhac"] in opts else 0,
                                 format_func=lambda x: {"none": "Không nhạc (chỉ giọng đọc)",
                                                        "": "Ngẫu nhiên trong TÀI NGUYÊN"}.get(x, Path(x).stem),
@@ -290,6 +306,7 @@ def tab_dung(S):
         tong = sum(so.values())
         st.markdown("".join([_the(f"{tong} video / lần", "#7c3aed,#db2777"),
                              _the(f"Vào kênh {kenh or '?'}", "#0d9488,#22c55e"),
+                             ("" if xoay_pc else _the(f"Khuôn {edit_video.khuon_cua(S, kenh)}", "#0ea5e9,#6366f1")),
                              _the("Tắt máy khi xong" if tat else "Không tắt máy", "#475569,#6366f1")]),
                     unsafe_allow_html=True)
         st.caption("Gắn giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc TikTok, giờ đăng: cài ở **TikTok → Tự động**.")
