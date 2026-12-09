@@ -1461,6 +1461,8 @@ def post(job, settings, log=print, lock=None):
         use_schedule = False  # TikTok khoá Lên lịch với video "Chỉ mình bạn"
         notes.append("video riêng tư nên đăng ngay (TikTok không cho hẹn giờ)")
 
+    if int(job.get("tu_dong") or 0) and not job.get("products"):
+        raise TikTokError("video tự động chưa có sản phẩm gắn giỏ → không đăng (bác gắn giỏ ở Duyệt & xác nhận)")
     with sync_playwright() as p:
         ctx = launch(p, settings, job["channel"], headless, record_dir=job.get("_rec_dir"))
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
@@ -1507,6 +1509,14 @@ def post(job, settings, log=print, lock=None):
                      f"«{job.get('cart_name', '')}».", critical=True)
             if job.get("products"):
                 _close_product_modal(page)  # hộp sản phẩm còn sót (kể cả sau khi làm tay) -> đóng lại
+                ten = (job.get("cart_name") or "").strip()[:30]
+                if ten and _visible(page.get_by_text(ten, exact=False), 6):
+                    log(f"  ✔ Kiểm tra: thấy giỏ «{ten}» trên trang đăng")
+                    notes.append(f"giỏ: đã kiểm tra «{ten}»")
+                elif ten:
+                    dump_debug(page, "kiem_tra_gio")
+                    log(f"  ! Kiểm tra: CHƯA THẤY giỏ «{ten}» trên trang đăng (đã lưu ảnh để soát)")
+                    notes.append(f"giỏ: chưa thấy «{ten}» trên trang, bác kiểm tra video này")
             mm, mref = job.get("music_mode") or "none", job.get("music_ref") or ""
             if mm in ("tiktok", "auto") and mref:
                 from .video_utils import has_audio, probe

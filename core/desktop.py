@@ -154,7 +154,7 @@ def set_autostart(on: bool):
         return False, "Chỉ dùng được trên Windows"
     link = startup_link()
     if on:
-        return _shortcut(link, "--nen", f"{APP_NAME} chạy nền")
+        return _shortcut(link, "", APP_NAME)  # mở máy -> bật bộ đăng + mở cửa sổ app (bác thấy app đang chạy)
     if link.exists():
         link.unlink()
     return True, ""

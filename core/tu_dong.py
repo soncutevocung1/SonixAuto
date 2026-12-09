@@ -393,11 +393,22 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
     h1, m1 = map(int, str(p.get("end", "22:30")).split(":"))
     phut = max(60, (h1 * 60 + m1) - (h0 * 60 + m0))
     gap = max(5, (phut // per_day) // 5 * 5)  # 30 video trong 5:30-18:00 -> cách nhau 25 phút
-    times = sch.plan(len(ok), datetime.now() + timedelta(minutes=30), S.get("golden_hours", []), per_day, gap,
+    bd = datetime.now() + timedelta(minutes=30)
+    try:
+        tu = datetime.strptime(c.get("tu_ngay") or "", "%Y-%m-%d")
+        bd = max(bd, tu)
+    except ValueError:
+        pass
+    times = sch.plan(len(ok), bd, S.get("golden_hours", []), per_day, gap,
                      p.get("start", "05:30"), p.get("end", "22:30"), False, 1, taken=db.taken_times(kenh))
     xong, thieu_shop = 0, 0
     for j, t in zip(ok, times):
         products, dung_shop = _sp_cho(S, kenh, j["item_key"], j["_shop"], c)
+        if not products:  # không tìm được mã sản phẩm -> KHÔNG đăng video không giỏ, để bác duyệt tay
+            db.update_job(j["id"], tu_dong=0, ai_note=f"Tự động: không tìm thấy sản phẩm trưng bày cho "
+                          f"{j['item_key']} ({ten_ngan(j['_shop'])}), bác gắn giỏ tay. " + (j.get("ai_note") or ""))
+            log(f"Tự động {kenh}: video #{j['id']} không có mã sản phẩm {j['item_key']} → để duyệt tay, không đăng")
+            continue
         thieu_shop += not dung_shop
         db.update_job(j["id"], item_key=j["item_key"], products=products, cart_name=ten_gio(S, kenh, j["item_key"], c),
                       reviewed=1, auto_shop=j["_shop"], scheduled_at=t.strftime(sch.FMT), status="pending")

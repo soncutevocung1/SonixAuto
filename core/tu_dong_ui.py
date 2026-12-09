@@ -3,7 +3,7 @@ chia giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc, âm gốc, lịch đ�
 import copy
 import html
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from datetime import time as dtime
 from pathlib import Path
 
@@ -186,14 +186,23 @@ def tab_dang(S):
     st.header("Đăng tự động: phân tích → gắn giỏ → lên lịch → đăng")
     with st.container(border=True):
         st.markdown("**1. Kênh & lịch đăng**")
-        h = st.columns([2, 1, 1, 1], vertical_alignment="bottom")
+        h = st.columns([2, 1.2, 1.2, 1, 1], vertical_alignment="bottom")
         kenh = h[0].selectbox("Kênh đăng", [""] + kenhs, index=([""] + kenhs).index(c["kenh"]) if c["kenh"] in kenhs
                               else 0, format_func=lambda x: x or "Chọn kênh", key="tda_kenh")
         so_ngay = h[1].number_input(f"Video / ngày (tối đa {tu_dong.GIOI_HAN_NGAY})", 1, tu_dong.GIOI_HAN_NGAY,
                                     c["so_ngay"], key="tda_ngay")
+        hom_nay = date.today()
+        try:
+            tn0 = max(hom_nay, datetime.strptime(c.get("tu_ngay") or "", "%Y-%m-%d").date())
+        except ValueError:
+            tn0 = hom_nay
+        tu_ngay = h[2].date_input("Bắt đầu đăng từ ngày", tn0, min_value=hom_nay,
+                                  max_value=hom_nay + timedelta(days=9), format="DD/MM/YYYY", key="tda_tungay",
+                                  help="Hôm nay bác đăng tay / đăng mẫu thì chọn ngày mai: video tự động xếp lịch từ "
+                                       "ngày này (TikTok hẹn giờ tối đa 10 ngày)")
         p = channel_plan(S, kenh) if kenh else S.get("plan", {})
-        d0 = h[2].time_input("Đăng từ", _gio(p.get("start"), dtime(5, 30)), step=900, key="tda_tu")
-        d1 = h[3].time_input("Đăng tới", _gio(p.get("end"), dtime(18, 0)), step=900, key="tda_toi")
+        d0 = h[3].time_input("Đăng từ", _gio(p.get("start"), dtime(5, 30)), step=900, key="tda_tu")
+        d1 = h[4].time_input("Đăng tới", _gio(p.get("end"), dtime(18, 0)), step=900, key="tda_toi")
         if kenh and d1 > d0 and (p.get("start"), p.get("end")) != (d0.strftime("%H:%M"), d1.strftime("%H:%M")):
             S.setdefault("plan_by_channel", {}).setdefault(kenh, dict(S.get("plan", {})))
             S["plan_by_channel"][kenh].update(start=d0.strftime("%H:%M"), end=d1.strftime("%H:%M"))
@@ -295,6 +304,7 @@ def tab_dang(S):
                        + ". Video dựng ra vẫn chia theo đúng tỉ lệ giỏ ở trên.")
     moi = {**c, "kenh": kenh, "so_ngay": int(so_ngay), "nhac": nhac, "giu_am": bool(giu) or nhac == "none",
            "nguoi_xem": vis, "khai_bao": disc, "ai": ai,
+           "tu_ngay": "" if tu_ngay <= date.today() else tu_ngay.strftime("%Y-%m-%d"),
            "chia": {k_: v for k_, v in chia.items() if sum(v.values())}, "ma_sp": ma_sp, "ten_gio": ten_gio}
     if moi != c:
         S["tu_dong"] = moi
@@ -310,6 +320,30 @@ def tab_dang(S):
                 + " → dựng xong app tự gắn giỏ, xếp lịch, đăng theo cài đặt trên.", unsafe_allow_html=True)
         else:
             st.caption("Chưa bật lịch dựng hằng ngày (Edit Video → Tự động). Video có sẵn thì bấm nút dưới để đăng.")
+        cm = tu_dong.cai(S)
+        am = ("Giữ âm thanh gốc, KHÔNG gắn nhạc TikTok" if cm["nhac"] == "none" else
+              f"{_auto_music(S).get(cm['nhac'], cm['nhac'])} · " + ("giữ âm gốc" if cm.get("giu_am") else "TẮT âm gốc"))
+        dong, thieu = [], 0
+        for k_, v in (cm.get("chia") or {}).items():
+            for sh, n in v.items():
+                if not n:
+                    continue
+                ps, dung_shop = tu_dong._sp_cho(S, kenh, k_, sh, cm)
+                thieu += not ps
+                dong.append({"Sản phẩm": next((x["name"] for x in items if x["key"] == k_), k_),
+                             "Giỏ shop": tu_dong.ten_ngan(sh), "Video/ngày": n,
+                             "Mã sản phẩm gắn": (("" if dung_shop else "⚠ khác shop · ") + f"…{str(ps[0]['id'])[-6:]} "
+                                                 f"{ps[0].get('name', '')[:40]}") if ps else "⚠ KHÔNG CÓ → video không đăng",
+                             "Tên giỏ trên video": tu_dong.ten_gio(S, kenh, k_, cm)})
+        st.markdown(f"**Kiểm tra trước khi đăng** · Âm thanh: **{am}** · Người xem: **{VIS.get(cm['nguoi_xem'])}** · "
+                    f"Bắt đầu: **{datetime.strptime(cm['tu_ngay'], '%Y-%m-%d').strftime('%d/%m') if cm.get('tu_ngay') else 'hôm nay'}**")
+        if dong:
+            st.dataframe(dong, hide_index=True, width="stretch")
+        if thieu:
+            st.error(f"{thieu} dòng chưa tìm thấy sản phẩm trưng bày: video của dòng đó sẽ KHÔNG đăng (để duyệt tay). "
+                     "Vào Kênh & sản phẩm → Tải lại sản phẩm trưng bày.")
+        st.caption("Lúc đăng, tool gắn giỏ xong sẽ soát lại tên giỏ trên trang TikTok; gắn giỏ lỗi thì video "
+                   "KHÔNG được đăng (báo lỗi ở Hàng chờ), video tự động không có giỏ cũng không đăng.")
         root = S.get("root_folder") or ""
         san = []
         if root:

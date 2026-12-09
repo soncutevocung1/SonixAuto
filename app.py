@@ -805,8 +805,8 @@ with _pc:
         st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
 _auto_on = desktop.is_autostart()
 _auto = _ac.toggle("Tự bật khi mở máy", _auto_on, key="top_autostart",
-                   help="Bật: mở máy là Sonix Auto tự chạy nền (không mở cửa sổ): bộ đăng đăng theo lịch, "
-                        "tới giờ tự dựng video theo cài đặt ở TikTok → Tự động.")
+                   help="Bật: mở máy là Sonix Auto tự chạy và mở cửa sổ app: bộ đăng đăng theo lịch, tới giờ tự "
+                        "dựng video theo cài đặt ở Edit Video → Tự động. Đóng cửa sổ thì bộ đăng vẫn chạy nền.")
 if _auto != _auto_on:
     _ok_a, _err_a = desktop.set_autostart(_auto)
     if not _ok_a:
