@@ -434,6 +434,35 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
     return xong
 
 
+def xep_lai(S: dict, kenh: str, log=print) -> int:
+    """Xếp lại lịch các video tự động CHƯA lên TikTok của kênh: từ ngày bắt đầu, đúng số video/ngày, xen kẽ."""
+    from .config import channel_plan
+    c = cai(S)
+    js = sorted([j for j in db.list_jobs(["pending", "paused"], "tiktok", kenh) if j.get("tu_dong")],
+                key=lambda j: (j.get("scheduled_at") or "", j["id"]))
+    if not js:
+        return 0
+    ids = {j["id"] for j in js}
+    p = channel_plan(S, kenh)
+    h0, m0 = map(int, str(p.get("start", "05:30")).split(":"))
+    h1, m1 = map(int, str(p.get("end", "22:30")).split(":"))
+    gap = max(5, (max(60, (h1 * 60 + m1) - (h0 * 60 + m0)) // c["so_ngay"]) // 5 * 5)
+    bd = datetime.now() + timedelta(minutes=30)
+    try:
+        bd = max(bd, datetime.strptime(c.get("tu_ngay") or "", "%Y-%m-%d"))
+    except ValueError:
+        pass
+    taken = {j["scheduled_at"] for j in db.list_jobs(None, "tiktok", kenh)
+             if j.get("scheduled_at") and j["id"] not in ids
+             and j["status"] in ("pending", "running", "scheduled", "done", "paused", "analyzing")}
+    times = sch.plan(len(js), bd, S.get("golden_hours", []), c["so_ngay"], gap, p.get("start", "05:30"),
+                     p.get("end", "22:30"), False, 1, taken=taken)
+    for j, t in zip(js, times):
+        db.update_job(j["id"], scheduled_at=t.strftime(sch.FMT))
+    log(f"Tự động {kenh}: xếp lại {len(times)} video chưa lên TikTok ({c['so_ngay']}/ngày, cách {gap} phút)")
+    return len(times)
+
+
 def doi_gio(S: dict, job: dict, log=print) -> str:
     """Video tự động lỡ giờ (máy tắt / lỗi) -> tự dời sang khung trống kế tiếp, vẫn giữ đúng số video mỗi ngày."""
     from .config import channel_plan

@@ -62,7 +62,8 @@ def lap_ngay_thieu(settings, channel, log=None) -> int:
     moved = 0
     soon = datetime.now() + timedelta(minutes=30)
     for _ in range(300):
-        movable = [j for j in _jobs(channel, MOVABLE) if (_dt(j["scheduled_at"]) or soon) > soon]
+        movable = [j for j in _jobs(channel, MOVABLE) if (_dt(j["scheduled_at"]) or soon) > soon
+                   and not int(j.get("tu_dong") or 0)]  # video Làm tự động có lịch riêng (TikTok > Tự động)
         if not movable:
             break
         last = max(movable, key=lambda j: j["scheduled_at"])
@@ -89,7 +90,9 @@ def can_bang(settings, channel, log=None) -> int:
         return 0
     per = int(channel_plan(settings, channel).get("per_day", 4))
     soon = datetime.now() + timedelta(minutes=30)
-    tat_ca = _jobs(channel, ("draft", "pending", "running", "scheduled", "done", "paused"))
+    # video Làm tự động có lịch riêng (số video/ngày, ngày bắt đầu ở TikTok > Tự động) -> không tính, không dời
+    tat_ca = [j for j in _jobs(channel, ("draft", "pending", "running", "scheduled", "done", "paused"))
+              if not int(j.get("tu_dong") or 0)]
     theo_ngay = {}
     for j in tat_ca:
         t = _dt(j["scheduled_at"])
