@@ -197,14 +197,26 @@ def main(argv):
             log(f"Làm tự động {tong} video ({pc or 'phong cách đang chọn'}) cho kênh {kenh}: "
                 + ", ".join(f"{k} {v}" for k, v in cfg["sp"].items()))
             try:
+                from core import phong_cach
+                quy = phong_cach.bo(pc)["quy_trinh"] if pc else "reup_aff"
                 for sp, n in cfg["sp"].items():
                     if int(n) <= 0:
                         continue
                     log(f"##### {sp}: {n} video")
                     ra = []
                     try:
-                        edit_video.hang_loat(sp, int(n), S, y_tuong=cfg.get("y_tuong", ""), nhac=cfg.get("nhac", "none"),
-                                             luoi=cfg.get("luoi", True), log=log, kenh=kenh, files=ra)
+                        if quy == "xoay_minh_hoa":  # Xoay + minh hoạ: lấy video xoay gốc chưa làm của sản phẩm
+                            from core import xoay
+                            goc = xoay.chua_lam(S, pc, sp)
+                            if len(goc) < int(n):
+                                log(f"!! {sp}: chỉ còn {len(goc)} video xoay gốc chưa làm (cần {n}), quay thêm bỏ vào "
+                                    "đúng thư mục sản phẩm")
+                            if goc:
+                                ra += xoay.lam(S, goc[:int(n)], kenh, log=log, sp_chon=sp)
+                        else:
+                            edit_video.hang_loat(sp, int(n), S, y_tuong=cfg.get("y_tuong", ""),
+                                                 nhac=cfg.get("nhac", "none"), luoi=cfg.get("luoi", True), log=log,
+                                                 kenh=kenh, files=ra)
                     finally:  # lỗi / hủy giữa chừng: video đã xuất vẫn đưa đi đăng
                         ds += [(f, tu_dong.item_cua(S, sp)) for f in ra]
             finally:

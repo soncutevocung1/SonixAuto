@@ -127,6 +127,39 @@ def trang_thai_dung():
                          hide_index=True, width="stretch")
 
 
+def _ap_goi_y(S, pc, k, moi_sp):
+    c = tu_dong.cai_dung(S, pc)
+    sp = {**c["sp"], **moi_sp}
+    tu_dong.luu_cai_dung(S, pc, {**c, "sp": {a: n for a, n in sp.items() if n}})
+    for a in moi_sp:  # bỏ giá trị cũ của ô nhập -> ô hiện lại theo cài đặt vừa lưu
+        st.session_state.pop(f"{k}_sp_{a}", None)
+
+
+def _goi_y_dung(S, pc, c, k):
+    """Gợi ý số video cần dựng (theo lịch đăng: ngày đầu tiên còn thiếu) + nút áp dụng."""
+    if not c.get("kenh"):
+        return
+    try:
+        b = tu_dong.bang_lich(S, c["kenh"])
+    except Exception:
+        return
+    if not b["goi_y"]:
+        st.success("Lịch đăng các ngày đã xếp đều đủ video theo bảng chia: lần dựng tới chỉ cần dựng cho ngày sau đó.")
+        return
+    nhoms = {tu_dong.ho(a) for a, _ in b["quota"]}
+    moi = {h: int(b["goi_y"].get(h, 0)) for h in nhoms if h in kich_ban.SAN_PHAM}
+    d = b["ngay_goi_y"]
+    ten_d = ("ngày mai " if d == date.today() + timedelta(days=1) else "") + d.strftime("%d/%m")
+    with st.container(border=True):
+        x = st.columns([4, 1.3], vertical_alignment="center")
+        x[0].markdown(f"💡 **Gợi ý lần dựng tới** (để đủ lịch đăng **{ten_d}**, ngày đầu tiên còn thiếu): "
+                      + ", ".join(f"**{n} {_ten_nhom(h)}**" for h, n in moi.items() if n)
+                      + (" · " + ", ".join(f"{_ten_nhom(h)} 0 (đã đủ)" for h, n in moi.items() if not n)
+                         if any(not n for n in moi.values()) else "") + ".")
+        x[1].button("Áp dụng gợi ý", key=f"{k}_ap", type="primary", width="stretch", on_click=_ap_goi_y,
+                    args=(S, pc, k, moi), help="Đặt số video mỗi sản phẩm bên dưới theo gợi ý (sản phẩm đã đủ = 0)")
+
+
 def _ten_nhom(h):
     return (kich_ban.SAN_PHAM.get(h) or {}).get("ten", h)
 
@@ -205,13 +238,16 @@ def tab_dung(S):
                       help="Mỗi phong cách có lịch riêng, cài 1 lần. Tới giờ app làm đúng quy trình dựng của phong cách đó.")
     if not pc:
         return
-    if phong_cach.bo(pc)["quy_trinh"] != "reup_aff":
-        st.info(f"Phong cách **{pc}** ({phong_cach.QUY_TRINH.get(phong_cach.bo(pc)['quy_trinh'], '')}) chưa làm tự động "
-                "được: cần bác chọn video quay xoay mỗi lần. Hiện chỉ phong cách quy trình Reup Aff tự động được.")
+    quy = phong_cach.bo(pc)["quy_trinh"]
+    xoay_pc = quy == "xoay_minh_hoa"
+    if quy not in ("reup_aff", "xoay_minh_hoa"):
+        st.info(f"Phong cách **{pc}** chưa làm tự động được.")
         return
     c = tu_dong.cai_dung(S, pc)
     kenhs = [x["name"] for x in S.get("channels", []) if x.get("enabled", True)]
     k = f"tdd_{pc}"
+    st.caption(phong_cach.QUY_TRINH.get(quy, ""))
+    _goi_y_dung(S, pc, c, k)
     with st.container(border=True):
         st.markdown("**Cài đặt dựng** (tự lưu, dùng chung cho Lên lịch và Làm ngay)")
         h = st.columns([1.1, 2, 1.4], vertical_alignment="bottom")
@@ -226,15 +262,27 @@ def tab_dung(S):
         st.markdown("**Số video dựng mỗi sản phẩm**")
         sps = list(kich_ban.SAN_PHAM)
         cols = st.columns(len(sps))
-        so = {sp: int(cols[i].number_input(kich_ban.SAN_PHAM[sp]["ten"], 0, tu_dong.GIOI_HAN_NGAY,
-                                           int(c["sp"].get(sp, 0)), key=f"{k}_sp_{sp}"))
+        goc = {}
+        if xoay_pc:
+            from . import xoay
+            goc = {sp: len(xoay.chua_lam(S, pc, sp)) for sp in sps}
+        so = {sp: int(cols[i].number_input(kich_ban.SAN_PHAM[sp]["ten"] + (f" (còn {goc[sp]} gốc)" if xoay_pc else ""),
+                                           0, tu_dong.GIOI_HAN_NGAY, int(c["sp"].get(sp, 0)), key=f"{k}_sp_{sp}"))
               for i, sp in enumerate(sps)}
-        musics = edit_video.nhac_nen(edit_video.input_root(S))
-        opts = ["none", ""] + [str(m) for m in musics]
-        nhac = st.selectbox("Nhạc nền trong video (CapCut)", opts, index=opts.index(c["nhac"]) if c["nhac"] in opts else 0,
-                            format_func=lambda x: {"none": "Không nhạc (chỉ giọng đọc)",
-                                                   "": "Ngẫu nhiên trong TÀI NGUYÊN"}.get(x, Path(x).stem),
-                            key=f"{k}_nhac")
+        if xoay_pc:
+            thieu_goc = [f"{kich_ban.SAN_PHAM[sp]['ten']} cần {n}, còn {goc[sp]}" for sp, n in so.items() if n > goc[sp]]
+            if thieu_goc:
+                st.warning("Không đủ video xoay gốc chưa làm: " + "; ".join(thieu_goc) + ". Quay thêm, bỏ vào đúng thư "
+                           "mục sản phẩm trong SOURCE THÔ (app làm hết số gốc còn lại).")
+            nhac = c.get("nhac", "none")
+        else:
+            musics = edit_video.nhac_nen(edit_video.input_root(S))
+            opts = ["none", ""] + [str(m) for m in musics]
+            nhac = st.selectbox("Nhạc nền trong video (CapCut)", opts,
+                                index=opts.index(c["nhac"]) if c["nhac"] in opts else 0,
+                                format_func=lambda x: {"none": "Không nhạc (chỉ giọng đọc)",
+                                                       "": "Ngẫu nhiên trong TÀI NGUYÊN"}.get(x, Path(x).stem),
+                                key=f"{k}_nhac")
         moi = {**c, "gio_dung": gio.strftime("%H:%M"), "kenh": kenh, "tat_may": bool(tat),
                "sp": {s: n for s, n in so.items() if n}, "nhac": nhac}
         if moi != c:
@@ -246,7 +294,7 @@ def tab_dung(S):
                     unsafe_allow_html=True)
         st.caption("Gắn giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc TikTok, giờ đăng: cài ở **TikTok → Tự động**.")
     from .config import edit_co_ai
-    co_ai = edit_co_ai(S)
+    co_ai = edit_co_ai(S) or xoay_pc  # Xoay + minh hoạ giữ tiếng gốc, không cần AI viết lời
     if not co_ai:
         st.warning("Cần AI viết lời: dán Gemini API key ở Cài đặt (miễn phí) hoặc chọn Claude ở tab 1. Kịch bản.")
     dang = tu_dong.dang_dung()

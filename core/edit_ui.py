@@ -981,7 +981,7 @@ def tu_dong_tab(S):
 
 
 # Màu riêng từng tab của Edit Video (giống thanh tab TikTok, mỗi tab 1 màu)
-TAB_EDIT_MAU = ["#2563eb,#06b6d4", "#7c3aed,#db2777", "#0d9488,#22c55e", "#f59e0b,#ef4444", "#db2777,#f97316",
+TAB_EDIT_MAU = ["#2563eb,#06b6d4", "#7c3aed,#db2777", "#f59e0b,#ef4444", "#db2777,#f97316",
                 "#16a34a,#84cc16", "#475569,#6366f1", "#1877f2,#38bdf8",
                 "#9333ea,#6366f1", "#dc2626,#f97316"]
 
@@ -996,50 +996,78 @@ def _tab_css():
     return f"<style>{css}.st-key-tab_edit [role=\"tablist\"] p{{font-weight:700}}</style>"
 
 
+def _nut_tu_dong(S) -> bool:
+    """Nút TỰ ĐỘNG nổi bật (góc phải, trên mục Sản phẩm): bấm để vào chế độ dựng + đăng tự động / về làm tay."""
+    from . import tu_dong
+    auto = bool(st.session_state.get("ev_auto"))
+    st.markdown("<style>.st-key-ev_auto_btn button{min-height:54px;border:0!important;border-radius:16px!important;"
+                "background:linear-gradient(135deg,#16a34a,#22c55e,#06b6d4)!important;color:#fff!important;"
+                "box-shadow:0 8px 22px #16a34a66!important;animation:evglow 2.4s ease-in-out infinite}"
+                ".st-key-ev_auto_btn button p{font:800 16px/1.2 Montserrat,sans-serif!important;color:#fff!important}"
+                ".st-key-ev_auto_btn button:hover{transform:translateY(-2px) scale(1.02)}"
+                "@keyframes evglow{0%,100%{box-shadow:0 8px 22px #16a34a55}50%{box-shadow:0 8px 30px #22c55eaa}}"
+                "</style>", unsafe_allow_html=True)
+    if st.button("✋ Về làm tay từng bước" if auto else "🤖 TỰ ĐỘNG dựng + đăng", key="ev_auto_btn", width="stretch"):
+        st.session_state["ev_auto"] = not auto
+        st.rerun()
+    bat = [f"{pc} {tu_dong.cai_dung(S, pc)['gio_dung']}" for pc, _ in tu_dong.lich_dung(S)]
+    st.caption(("Đang bật lịch: " + ", ".join(bat)) if bat else "Chưa bật lịch dựng hằng ngày")
+    return auto
+
+
 def render(S):
     st.markdown(_tab_css(), unsafe_allow_html=True)
     from . import phong_cach
     phong_cach.chuan_bi(S)  # MẪU / SOURCE THÔ (đổi từ CHƯA LỌC) / TÀI NGUYÊN
     ten_pc = S.get("edit_phong_cach") or ""
     from . import tg_ui, tu_dong_ui
-    if ten_pc and phong_cach.bo(ten_pc)["quy_trinh"] == "xoay_minh_hoa":
-        t = st.tabs(["Phong cách", "Tự động", "Xoay + minh hoạ", "Quy trình", "Báo lỗi Admin"], key="tab_edit")
+    xoay_pc = bool(ten_pc and phong_cach.bo(ten_pc)["quy_trinh"] == "xoay_minh_hoa")
+    top = st.columns([5, 1.6], vertical_alignment="top")
+    with top[1]:
+        auto = _nut_tu_dong(S)
+    if auto:
+        with top[0]:
+            st.markdown("### 🤖 Làm tự động")
+            st.caption("Chọn phong cách, cài 1 lần: tới giờ app tự dựng → tự gắn giỏ, xếp lịch, đăng TikTok.")
+        tu_dong_ui.tab_dung(S)
+        return
+    if xoay_pc:
+        with top[0]:
+            st.markdown(f"### Phong cách: {ten_pc}")
+        t = st.tabs(["Phong cách", "Xoay + minh hoạ", "Quy trình", "Báo lỗi Admin"], key="tab_edit")
         with t[0]:
             st.caption("Mỗi phong cách = Mẫu + Source thô + Tài nguyên + Quy trình dựng")
             _phong_cach(S)
         with t[1]:
-            tu_dong_ui.tab_dung(S)
-        with t[2]:
             _xoay_ui(S, ten_pc)
-        with t[3]:
+        with t[2]:
             st.markdown(QUY_TRINH_REUP_AFF)
-        with t[4]:
+        with t[3]:
             tg_ui.render_bao_loi(S, "edit")
         return
     sps = list(kich_ban.SAN_PHAM)
-    _o_mau("ev_sp")
-    sp = st.radio("Sản phẩm", sps, horizontal=True, key="ev_sp",
-                  format_func=lambda k: kich_ban.SAN_PHAM[k]["ten"])
-    t = st.tabs(["Phong cách", "Thông tin SP", "Tự động", "1. Kịch bản", "2. Lồng tiếng", "3. Cảnh quay",
+    with top[0]:
+        _o_mau("ev_sp")
+        sp = st.radio("Sản phẩm", sps, horizontal=True, key="ev_sp",
+                      format_func=lambda k: kich_ban.SAN_PHAM[k]["ten"])
+    t = st.tabs(["Phong cách", "Thông tin SP", "1. Kịch bản", "2. Lồng tiếng", "3. Cảnh quay",
                  "4. Dựng CapCut", "Lọc video nguồn", "Quy trình", "Báo lỗi Admin"], key="tab_edit")
     with t[0]:
         st.caption("Mỗi phong cách = Mẫu + Source thô + Tài nguyên + Quy trình dựng")
         _phong_cach(S)
     with t[1]:
         _thong_tin(S, sp)
-    with t[2]:
-        tu_dong_ui.tab_dung(S)
-    with t[7]:
-        _loc(S)
-    with t[8]:
-        st.markdown(QUY_TRINH_REUP_AFF)
-    with t[9]:
-        tg_ui.render_bao_loi(S, "edit")
-    with t[3]:
-        kb = _script(S, sp)
-    with t[4]:
-        _voice(S, sp, kb)
-    with t[5]:
-        n_ok = _scenes(S, sp)
     with t[6]:
+        _loc(S)
+    with t[7]:
+        st.markdown(QUY_TRINH_REUP_AFF)
+    with t[8]:
+        tg_ui.render_bao_loi(S, "edit")
+    with t[2]:
+        kb = _script(S, sp)
+    with t[3]:
+        _voice(S, sp, kb)
+    with t[4]:
+        n_ok = _scenes(S, sp)
+    with t[5]:
         _project(S, sp, kb, n_ok)

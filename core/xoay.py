@@ -83,6 +83,17 @@ def theo_san_pham(goc: Path) -> dict:
     return out
 
 
+def chua_lam(S: dict, pc: str, sp: str) -> list:
+    """Video xoay gốc CHƯA làm của sản phẩm sp trong Source thô của phong cách pc (để làm tự động)."""
+    from . import edit_video, phong_cach
+    b = phong_cach.bo(pc)
+    if not b.get("source"):
+        return []
+    d = edit_video.input_root(S) / phong_cach.SOURCE / b["source"]
+    xong = da_lam()
+    return [v for v in theo_san_pham(d).get(sp, []) if str(v) not in xong]
+
+
 def san_pham_cua(f: Path, S: dict, log=print) -> str:
     """Mã sản phẩm của video xoay ('' nếu không nhận ra)."""
     from . import loc_sp

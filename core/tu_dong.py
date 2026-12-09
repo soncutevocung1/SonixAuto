@@ -189,6 +189,17 @@ def tat_may(log=print):
                     "Muốn hủy: Win+R gõ shutdown /a"], creationflags=0x08000000)
 
 
+def can_ai(pc: str) -> bool:
+    """Phong cách cần AI viết lời (Reup Aff) hay không (Xoay + minh hoạ giữ tiếng gốc)."""
+    from . import phong_cach
+    return phong_cach.bo(pc)["quy_trinh"] != "xoay_minh_hoa"
+
+
+def can_ai_ok(S: dict, pc: str) -> bool:
+    from .config import edit_co_ai
+    return not can_ai(pc) or edit_co_ai(S)
+
+
 def chu_ky(S: dict, log=print):
     """Bộ đăng (chạy nền) gọi mỗi vòng: tới giờ thì dựng video của ngày; có video tự động chờ phân tích thì bật luồng
     phân tích (không cần mở cửa sổ app); dựng xong + video đã lên TikTok hết thì ghi giờ xong, (nếu bật) tắt máy."""
@@ -209,7 +220,7 @@ def chu_ky(S: dict, log=print):
         if ban():
             return  # đang có việc dùng CapCut khác -> đợi xong rồi làm
         luu_cai_dung(S, pc, {**c, "mot_lan": ""})
-        if not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()) or not edit_co_ai(S):
+        if not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()) or not can_ai_ok(S, pc):
             log(f"Tự động ({pc}): bỏ hẹn 1 lần {hen} vì thiếu kênh / số video / AI viết lời")
             continue
         bat_dau_dung(S, pc, log, f"hẹn 1 lần {hen[11:]} {hen[8:10]}/{hen[5:7]}")
@@ -225,7 +236,7 @@ def chu_ky(S: dict, log=print):
             continue
         if ban():
             return  # đang có việc dùng CapCut khác -> đợi xong
-        if not edit_co_ai(S):
+        if not can_ai_ok(S, pc):
             bo_qua_hom_nay(pc, "bỏ qua: chưa có AI viết lời")
             log(f"Tự động ({pc}): bỏ qua hôm nay vì chưa có AI viết lời (Gemini key / Claude)")
             continue
