@@ -28,15 +28,18 @@ CSS = """<style>
 .qx-day{font-family:Montserrat,sans-serif;font-weight:800;font-size:17px;margin:18px 0 6px}
 .qx-day i{font-family:inherit;font-weight:400;font-style:italic;font-size:13px;opacity:.7;margin-left:8px}
 .qx-b{display:inline-block;padding:2px 10px;border-radius:999px;color:#fff;font-size:12px;font-weight:700}
-.qx-t{font-family:Montserrat,sans-serif;font-weight:800;font-size:17px;margin:4px 0 0}
+.qx-t{font-family:Montserrat,sans-serif;font-weight:800;font-size:14px;margin:2px 0 0}
 .qx-r{font-size:12px;line-height:1.35;color:#fca5a5;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .qx-d{font-size:12px;font-weight:600;opacity:.6}
 .qx-m{font-size:11.5px;opacity:.75;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qx-f{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qx-c{font-size:12.5px;line-height:1.35;margin:4px 0 2px;display:-webkit-box;-webkit-line-clamp:2;
--webkit-box-orient:vertical;overflow:hidden;min-height:34px}
+.qx-c{font-size:11.5px;line-height:1.3;margin:2px 0 1px;display:-webkit-box;-webkit-line-clamp:1;
+-webkit-box-orient:vertical;overflow:hidden}
+.qx-s{display:inline-block;padding:1px 7px;border-radius:999px;color:#fff;font-size:10.5px;font-weight:700;margin-left:4px}
 .qx-p{font-size:11.5px;font-style:italic;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[class*="st-key-qgrid"] [data-testid="stImage"] img{height:150px;object-fit:cover;border-radius:10px}
+[class*="st-key-qgrid"] [data-testid="stImage"] img{height:90px;object-fit:cover;border-radius:8px}
+[class*="st-key-qgrid"] [data-testid="stVerticalBlockBorderWrapper"]{padding:6px!important}
+[class*="st-key-qgrid"] [data-testid="stCheckbox"] p{font-size:12px}
 </style>"""
 
 
@@ -91,7 +94,12 @@ def _card(j, now, k):
             f'<div class="qx-t">{t:%H:%M} <span class="qx-d">{t:%d/%m}</span></div>' if t else
             f'<span class="qx-b" style="background:{col}">{lab}</span><div class="qx-t">--:--</div>',
             unsafe_allow_html=True)
-        st.markdown(f'<div class="qx-m"><b>{plat}</b> · {html.escape(j["channel"])}</div>'
+        shop = j.get("auto_shop") or ""
+        if shop:
+            from .tu_dong import ten_ngan
+            sh = ten_ngan(shop)
+            shop = f'<span class="qx-s" style="background:{"#ea580c" if sh == "NDTC" else "#2563eb"}">{html.escape(sh)}</span>'
+        st.markdown(f'<div class="qx-m"><b>{plat}</b> · {html.escape(j["channel"])}{shop}</div>'
                     f'<div class="qx-f" title="{html.escape(Path(j["video_path"]).name)}">'
                     f'{html.escape(Path(j["video_path"]).name)}</div>'
                     f'<div class="qx-c">{html.escape(cap) or "<i>(chưa có caption)</i>"}</div>'
@@ -277,7 +285,7 @@ def render(S, ROOT):
     if not js:
         st.info("Không có video nào ở mục này.")
         return
-    limit = st.session_state.get("q_lim", 40)
+    limit = st.session_state.get("q_lim", 80)
     by_day = {}
     for j in js[:limit]:
         t = _when(j)
@@ -290,14 +298,14 @@ def render(S, ROOT):
         else:
             st.markdown('<div class="qx-day">Chưa có giờ</div>', unsafe_allow_html=True)
         with st.container(key=f"qgrid_{d or 'x'}"):
-            for r0 in range(0, len(items), 5):
-                cols = st.columns(5)
-                for c_, j in zip(cols, items[r0:r0 + 5]):
+            for r0 in range(0, len(items), 8):
+                cols = st.columns(8)
+                for c_, j in zip(cols, items[r0:r0 + 8]):
                     with c_:
                         _card(j, now, 0)
     if len(js) > limit:
         if st.button(f"Xem thêm ({len(js) - limit} video)", key="q_more"):
-            st.session_state["q_lim"] = limit + 40
+            st.session_state["q_lim"] = limit + 80
             st.rerun()
     st.caption("Đã đăng: bài hẹn giờ đã tới giờ. Cần kiểm tra: tool đã bấm đăng nhưng chưa thấy xác nhận, hoặc "
                "thiếu ảnh bìa. Lỗi: video đã chuyển vào VIDEO LỖI kèm file .LOI.txt ghi lý do.")
