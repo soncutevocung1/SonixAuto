@@ -653,11 +653,13 @@ def bang_lich(S: dict, kenh: str, them_ngay: int = 2) -> dict:
             con_thu_muc = [v for v in chs.todo_videos(root, kenh) if str(v) not in dang]
         except Exception:
             pass
-    # gợi ý lần dựng tới: bù chỗ thiếu của ngày mai + ngày kia (lần dựng hằng ngày lấp vào đúng 2 ngày này)
-    goi_y = {}
+    # gợi ý lần dựng tới: ngày đầu tiên (từ ngày mai) còn thiếu video -> dựng bù đúng chỗ thiếu của ngày đó
+    goi_y, ngay_goi_y = {}, None
     for r in dong:
-        if mai <= r["ngay"] <= mai + timedelta(days=1):
+        if r["ngay"] >= mai and r["thieu"]:
+            ngay_goi_y = r["ngay"]
             for (k, sh), n in r["thieu"].items():
                 goi_y[ho(k)] = goi_y.get(ho(k), 0) + n
-    return {"hen": hen, "tran": int(S.get("tt_max_scheduled", 48)), "dong": dong, "duyet_tay": duyet_tay,
+            break
+    return {"ngay_goi_y": ngay_goi_y, "hen": hen, "tran": int(S.get("tt_max_scheduled", 48)), "dong": dong, "duyet_tay": duyet_tay,
             "dang_phan_tich": dang_pt, "con_thu_muc": con_thu_muc, "goi_y": goi_y, "quota": quota}

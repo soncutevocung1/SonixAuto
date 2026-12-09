@@ -415,6 +415,7 @@ def run_once():
 
 
 _LATE = []
+_LAST_XEP = 0.0
 
 
 def _run_once():
@@ -427,6 +428,14 @@ def _run_once():
     except Exception as e:
         log(f"  ✖ FB Tin: {facebook.safe(e)}")
     late = []
+    global _LAST_XEP
+    if time.time() - _LAST_XEP > 10 * 60:  # 10 phút 1 lần: xếp lại video tự động chưa lên TikTok (lấp ngày còn thiếu)
+        _LAST_XEP = time.time()
+        for ch in {j["channel"] for j in db.list_jobs(["pending", "paused"], "tiktok") if int(j.get("tu_dong") or 0)}:
+            try:
+                tu_dong.xep_lai(settings, ch, log=lambda m: None)
+            except Exception as e:
+                log(f"  ! Xếp lại lịch tự động {ch} lỗi: {str(e)[:150]}")
     for job in db.list_jobs(["pending"]):
         heartbeat()
         if (DATA_DIR / "stop_runner.flag").exists():  # có lệnh dừng (tắt tool / cập nhật): dừng sau video đang đăng

@@ -173,10 +173,13 @@ def lich_dang(S, kenh):
             rows.append(row)
         st.dataframe(rows, hide_index=True, width="stretch")
         if b["goi_y"]:
-            st.warning("Lần dựng tới nên dựng thêm cho đủ ngày mai + ngày kia: " + ", ".join(
-                f"**{n} {_ten_nhom(h)}**" for h, n in b["goi_y"].items()) + ". Sửa số video ở Edit Video → Tự động.")
+            d = b["ngay_goi_y"]
+            ten_d = ("ngày mai " if d == mai else "") + d.strftime("%d/%m")
+            st.warning(f"Lần dựng tới nên dựng để đủ **{ten_d}** (ngày đầu tiên còn thiếu): " + ", ".join(
+                f"**{n} {_ten_nhom(h)}**" for h, n in b["goi_y"].items()) + ". Sửa số video ở Edit Video → Tự động"
+                " (sản phẩm còn đủ thì để 0).")
         else:
-            st.success("Ngày mai và ngày kia đã đủ video theo bảng chia.")
+            st.success("Các ngày đã xếp đều đủ video theo bảng chia.")
         if b["duyet_tay"]:
             st.error(f"{len(b['duyet_tay'])} video tự động cần bác duyệt tay (nhận sai sản phẩm / không có giỏ): "
                      "xem ở Hàng chờ.")
