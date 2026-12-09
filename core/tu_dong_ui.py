@@ -605,8 +605,8 @@ def tab_dang(S):
         for x in items:
             ten_ho.setdefault(tu_dong.ho(x["key"]), x["name"])
         dung, chia_ho = {}, {}
-        for pc, cd in tu_dong.lich_dung(S):
-            if cd.get("kenh") == kenh:
+        for k_lenh, cd in tu_dong.lich_dung(S):
+            if k_lenh == kenh:
                 for sp, n in cd["sp"].items():
                     h_ = tu_dong.ho(tu_dong.item_cua(S, sp))
                     dung[h_] = dung.get(h_, 0) + int(n)
@@ -633,9 +633,9 @@ def tab_dang(S):
     with st.container(border=True):
         st.markdown("**4. Đăng**")
         if lich:
-            st.markdown("Hằng ngày (không cần bấm): " + "".join(
-                _the(f"{pc}: dựng {cd['gio_dung']} · {sum(int(v) for v in cd['sp'].values())} video → {cd['kenh']}"
-                     + (" · tắt máy" if cd.get("tat_may") else ""), "#16a34a,#22c55e") for pc, cd in lich)
+            st.markdown("Lệnh dựng (không cần bấm): " + "".join(
+                _the(f"{k_lenh}: {cd['pc']} · {_mo_ta_lich(cd)} · {sum(int(v) for v in cd['sp'].values())} video"
+                     + (" · tắt máy" if cd.get("tat_may") else ""), "#16a34a,#22c55e") for k_lenh, cd in lich)
                 + " → dựng xong app tự gắn giỏ, xếp lịch, đăng theo cài đặt trên.", unsafe_allow_html=True)
         else:
             st.caption("Chưa bật lịch dựng hằng ngày (Edit Video → Tự động). Video có sẵn thì bấm nút dưới để đăng.")
