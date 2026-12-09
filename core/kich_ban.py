@@ -125,6 +125,23 @@ def _ep_tu_mo(tieu_de: list, loi: str, kw: str, ten_sp: str) -> tuple:
     return tieu_de, s
 
 
+_CLAUDE_HONG = []  # lỗi tài khoản Claude trong lần chạy này (hết tiền / sai key)
+
+
+def _loi_tai_khoan(e) -> bool:
+    t = str(e).lower()
+    return any(k in t for k in ("credit balance", "billing", "authentication", "invalid x-api-key", "permission"))
+
+
+def _du_phong(settings) -> str:
+    """Mức AI dự phòng khi Claude hết tiền: Gemini (miễn phí) nếu đã có key."""
+    from core.config import ai_key
+    m = settings.get("ai_model") or ""
+    if m in MODELS and ai_key(settings, m):
+        return m
+    return next((k for k in MODELS if ai_key(settings, k)), "")
+
+
 def viet(sp_key: str, tham_khao: list, settings: dict, model: str = "", y_tuong: str = "",
          phong_cach: dict = None, them: str = "") -> dict:
     """Trả về {'tieu_de': '3 dòng\\n', 'loi': '...'}.
@@ -164,7 +181,17 @@ def viet(sp_key: str, tham_khao: list, settings: dict, model: str = "", y_tuong:
                  + mau if mau else "")
               + (them or "")
               + "\n\nViết 1 kịch bản mới cho sản phẩm trên.")
-    r = _goi_ai(prompt, settings, model)
+    if model in EDIT_CLAUDE and _CLAUDE_HONG:
+        model = _du_phong(settings) or model
+    try:
+        r = _goi_ai(prompt, settings, model)
+    except Exception as e:
+        du = _du_phong(settings) if model in EDIT_CLAUDE and _loi_tai_khoan(e) else ""
+        if not du:
+            raise
+        _CLAUDE_HONG.append(str(e)[:200])  # hết tiền / sai key Claude: các video sau dùng luôn Gemini, khỏi gọi lại
+        model = du
+        r = _goi_ai(prompt, settings, model)
     # Soát lại: bỏ công dụng / con số / ưu đãi không có trong thông tin (AI hay chép theo video mẫu)
     try:
         r = _goi_ai(f"THÔNG TIN SẢN PHẨM {sp['ten']} ({sp['quy_cach']}): {sp['thong_tin']}\n"

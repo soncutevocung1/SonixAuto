@@ -306,7 +306,14 @@ def hang_loat(sp_key: str, n: int, S: dict, y_tuong: str = "", nhac: str = "", l
             kb = kich_ban.viet(sp_key, mau_loi, S, y_tuong=y, phong_cach=pc or None, them=them)
         except Exception as e:
             log(f"Viết lời lỗi: {e}")
+            if kich_ban._loi_tai_khoan(e):  # hết tiền / sai key, không có AI dự phòng: video sau cũng lỗi -> dừng
+                log("✖ DỪNG: tài khoản AI viết lời hết tiền / sai key, và chưa có Gemini key để dùng thay. "
+                    "Nạp tiền Claude hoặc điền Gemini key ở Cài đặt rồi làm lại.")
+                break
             continue
+        if kich_ban._CLAUDE_HONG and not getattr(kich_ban, "_da_bao", False):
+            kich_ban._da_bao = True
+            log("!! Claude hết tiền / lỗi tài khoản -> tự chuyển sang Gemini (miễn phí) để viết lời")
         da.append(kb["loi"][:80])
         if kenh and kb.get("nhan") is None:  # nhãn nền vàng theo kênh nhận video (vd PHÂN BÓN CÀ PHÊ)
             kb["nhan"] = nhan_kenh(S, kenh)
