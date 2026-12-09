@@ -86,7 +86,8 @@ def order_jobs(jobs, mode="folder", seed=None) -> list:
         return base
     groups = {}
     for j in base:
-        groups.setdefault(j.get("item_key") or "", []).append(j)
+        # đạm cá 1L / 5L dùng chung 1 dạng video -> chung 1 nhóm, để không đăng 2 video đạm cá liền nhau
+        groups.setdefault(_re.sub(r"_\d+(ml|l|kg|g|lit)$", "", j.get("item_key") or "", flags=_re.I), []).append(j)
     rnd = random.Random(seed)
     if mode == "random":
         for g in groups.values():

@@ -583,8 +583,13 @@ def tab_dang(S):
             save_settings(S)
         phut = (d1.hour * 60 + d1.minute) - (d0.hour * 60 + d0.minute)
         gap = max(5, (max(60, phut) // int(so_ngay)) // 5 * 5)
+        thu_tu = st.radio("Thứ tự đăng trong ngày", list(tu_dong.THU_TU),
+                          index=list(tu_dong.THU_TU).index(c.get("thu_tu") if c.get("thu_tu") in tu_dong.THU_TU else "mix"),
+                          format_func=tu_dong.THU_TU.get, horizontal=True, key=f"tda_thutu_{kenh}",
+                          help="Áp dụng khi dựng xong CẢ LÔ: app xếp lịch cả lô 1 lần theo thứ tự này")
         st.caption(f"{int(so_ngay)} video trong {d0.strftime('%H:%M')}–{d1.strftime('%H:%M')} → cách nhau khoảng {gap} phút, "
-                   "xen kẽ sản phẩm. Video nhiều hơn số/ngày thì xếp sang ngày sau.")
+                   f"{tu_dong.THU_TU[thu_tu].split('(')[0].strip().lower()}. Đang dựng thì CHỜ dựng xong cả lô rồi mới "
+                   "xếp lịch, đưa lên TikTok. Video nhiều hơn số/ngày thì xếp sang ngày sau.")
 
     with st.container(border=True):
         st.markdown("**2. Nhạc, âm thanh, caption**")
@@ -683,7 +688,7 @@ def tab_dang(S):
             st.warning("Số video dựng mỗi ngày (Edit Video → Tự động) khác số chia giỏ: " + " · ".join(lech)
                        + ". Video dựng ra vẫn chia theo đúng tỉ lệ giỏ ở trên.")
     moi = {**c, "kenh": kenh, "so_ngay": int(so_ngay), "nhac": nhac, "giu_am": bool(giu) or nhac == "none",
-           "nguoi_xem": vis, "khai_bao": disc, "ai": ai,
+           "nguoi_xem": vis, "khai_bao": disc, "ai": ai, "thu_tu": thu_tu,
            "tu_ngay": "" if tu_ngay <= date.today() else tu_ngay.strftime("%Y-%m-%d"),
            "chia": {k_: v for k_, v in chia.items() if sum(v.values())}, "ma_sp": ma_sp, "ten_gio": ten_gio}
     if moi != c and co_luat:  # kênh đã có luật riêng: sửa là tự lưu (kênh mới: lưu khi bấm Xác nhận)

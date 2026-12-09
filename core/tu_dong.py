@@ -27,6 +27,26 @@ CHO_TOI_DA_GIO = 4           # dựng xong quá 4 tiếng mà video vẫn chưa 
 FMT = "%Y-%m-%d %H:%M"
 
 
+THU_TU = {"mix": "Xen kẽ sản phẩm (đạm cá, kích rễ, bọ trĩ, đạm cá...)",
+          "random": "Ngẫu nhiên (không 2 video cùng sản phẩm liền nhau)",
+          "folder": "Theo thứ tự file trong thư mục"}
+
+
+def thu_tu(c: dict) -> str:
+    return c.get("thu_tu") if c.get("thu_tu") in THU_TU else "mix"
+
+
+def dang_dung_kenh(kenh: str) -> bool:
+    """Bộ dựng đang làm lô video cho kênh này -> bộ đăng CHỜ dựng xong cả lô rồi mới xếp lịch (xen kẽ đều)."""
+    if not dang_dung():
+        return False
+    from . import edit_job
+    try:
+        return json.loads((edit_job.JOB_DIR / "tu_dong_x.json").read_text(encoding="utf-8")).get("kenh") == kenh
+    except Exception:
+        return False
+
+
 def ten_ngan(shop: str) -> str:
     return VIET_TAT.get(shop, shop)
 
@@ -556,6 +576,8 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
     jobs = [j for j in db.list_jobs(["draft"], "tiktok", kenh) if j.get("tu_dong")]
     if not jobs:
         return 0
+    if dang_dung_kenh(kenh):
+        return 0  # đang dựng lô của kênh này: chờ xong cả lô rồi xếp 1 lần cho xen kẽ đều
     if not da_xac_nhan(S, kenh):
         log(f"Tự động {kenh}: {len(jobs)} video đã phân tích xong, CHỜ bác xác nhận lệnh đăng (TikTok → Tự động)")
         return 0
@@ -579,7 +601,7 @@ def hoan_tat(S: dict, kenh: str, log=print) -> int:
         return 0
     c = cai(S, kenh)
     ds_shop = shops(S, kenh)
-    ok = sch.order_jobs(ok, "mix")  # xen kẽ sản phẩm: đạm cá, kích rễ, bọ trĩ, đạm cá...
+    ok = sch.order_jobs(ok, thu_tu(c))  # mặc định xen kẽ sản phẩm: đạm cá, kích rễ, bọ trĩ, đạm cá...
     nhom = {}
     for j in ok:
         nhom.setdefault(ho(j["item_key"]), []).append(j)
@@ -698,7 +720,7 @@ def xep_lai(S: dict, kenh: str, log=print, bu_hom_nay: bool = False) -> int:
         hom_nay = bu_hom_nay and ngay == datetime.now().date()
         bu = [j for j in con if j not in chon
               and (hom_nay or not quota or (j.get("item_key"), j.get("auto_shop")) not in quota)][:cho - len(chon)]
-        chon = sch.order_jobs(chon + bu, "mix")
+        chon = sch.order_jobs(chon + bu, thu_tu(c))
         if not chon:
             break
         start = max(bd, datetime.combine(ngay, datetime.min.time()))
