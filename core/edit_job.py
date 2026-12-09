@@ -194,6 +194,29 @@ def main(argv):
                 S["edit_phong_cach"] = pc
                 os.environ["SONIX_PHONG_CACH"] = pc
             tong = sum(int(v) for v in cfg["sp"].values())
+            f_tien = JOB_DIR / "tu_dong_x_tien.json"
+            tien = {"kenh": kenh, "pc": pc, "tong": tong, "xong": 0, "bat_dau": time.strftime("%Y-%m-%d %H:%M"),
+                    "dang_sp": ""}
+            try:
+                tien["bat_dau"] = json.loads(f_tien.read_text(encoding="utf-8")).get("bat_dau") or tien["bat_dau"]
+            except Exception:
+                pass
+
+            def ghi_tien(**f):  # tiến độ cho khung "Bộ dựng" (đang trống / đang chạy, khi nào xong)
+                tien.update(f)
+                try:
+                    f_tien.write_text(json.dumps(tien, ensure_ascii=False), encoding="utf-8")
+                except Exception:
+                    pass
+            ghi_tien()
+            log_goc = log
+
+            def log(m, _ra=None):  # noqa: F811  mỗi dòng nhật ký: đếm lại số video đã xuất
+                log_goc(m)
+                n = len(ds) + len(ra_dang)
+                if n != tien["xong"]:
+                    ghi_tien(xong=n)
+            ra_dang = []
             log(f"Làm tự động {tong} video ({pc or 'phong cách đang chọn'}) cho kênh {kenh}: "
                 + ", ".join(f"{k} {v}" for k, v in cfg["sp"].items()))
             try:
@@ -203,7 +226,9 @@ def main(argv):
                     if int(n) <= 0:
                         continue
                     log(f"##### {sp}: {n} video")
-                    ra = []
+                    ra = ra_dang
+                    ra.clear()
+                    ghi_tien(dang_sp=sp)
                     try:
                         if quy == "xoay_minh_hoa":  # Xoay + minh hoạ: lấy video xoay gốc chưa làm của sản phẩm
                             from core import xoay
@@ -219,10 +244,12 @@ def main(argv):
                                                  kenh=kenh, files=ra)
                     finally:  # lỗi / hủy giữa chừng: video đã xuất vẫn đưa đi đăng
                         ds += [(f, tu_dong.item_cua(S, sp)) for f in ra]
+                        ra.clear()
+                        ghi_tien(xong=len(ds))
             finally:
                 if ds:
                     tu_dong.dua_vao_hang(S, kenh, ds, log=ghi)
-                tu_dong.ghi_moc(pc, dung_xong=time.strftime("%Y-%m-%d %H:%M"), so_dung=len(ds))
+                tu_dong.ghi_moc(kenh, dung_xong=time.strftime("%Y-%m-%d %H:%M"), so_dung=len(ds))
             log(f"Đã dựng {len(ds)}/{tong} video. App đang mở sẽ phân tích, gắn giỏ chia đều 2 shop, xếp lịch, đăng.")
         elif kind == "xoay":
             from core import xoay

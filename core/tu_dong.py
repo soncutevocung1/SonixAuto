@@ -72,10 +72,134 @@ def luu_cai_dung(S: dict, pc: str, c: dict):
     save_settings(S)
 
 
+TOI_DA_KENH = 5              # tối đa 5 kênh có lệnh dựng (5 lần dựng / ngày)
+PHUT_MOI_VIDEO = {"reup_aff": 4.0, "xoay_minh_hoa": 1.5}   # ước lượng khi chưa có video nào xong
+
+
+def _lenh_tho(S: dict) -> dict:
+    """{kênh: lệnh}. Lần đầu: chuyển từ bản trước (mỗi phong cách 1 lịch, có ô kênh) sang mỗi kênh 1 lệnh."""
+    if "edit_lenh" not in S:
+        d = {}
+        for pc in list(S.get("edit_tu_dong") or {}):
+            c = cai_dung(S, pc)
+            if c.get("kenh") and (c["kenh"] not in d or c.get("bat") or c.get("mot_lan")):
+                d[c["kenh"]] = {**{k: v for k, v in c.items() if k != "kenh"}, "pc": pc}
+        S["edit_lenh"] = d
+    return S["edit_lenh"]
+
+
+def cai_lenh(S: dict, kenh: str) -> dict:
+    """Lệnh dựng tự động của 1 kênh: phong cách, giờ, số video mỗi sản phẩm, nhạc, tắt máy, lặp mỗi ngày / hẹn 1 lần."""
+    c = dict(_lenh_tho(S).get(kenh) or {})
+    c.setdefault("pc", S.get("edit_phong_cach") or "Reup Aff")
+    c.setdefault("bat", False)
+    c.setdefault("gio_dung", "21:00")
+    c.setdefault("sp", {"dam_ca": 10, "tc01": 10, "top_one": 10})
+    c.setdefault("nhac", "none")
+    c.setdefault("tat_may", False)
+    c.setdefault("mot_lan", "")
+    return c
+
+
+def luu_lenh(S: dict, kenh: str, c: dict):
+    from .config import save_settings
+    _lenh_tho(S)[kenh] = {k: v for k, v in c.items() if k != "kenh"}
+    save_settings(S)
+
+
+def xoa_lenh(S: dict, kenh: str):
+    from .config import save_settings
+    _lenh_tho(S).pop(kenh, None)
+    save_settings(S)
+
+
+def ds_lenh(S: dict) -> dict:
+    """{kênh: lệnh} của các kênh đã cài (tối đa TOI_DA_KENH)."""
+    return {k: cai_lenh(S, k) for k in list(_lenh_tho(S))[:TOI_DA_KENH]}
+
+
 def lich_dung(S: dict) -> list:
-    """[(phong cách, cài đặt)] các phong cách đang BẬT dựng tự động."""
-    ds = list(S.get("edit_tu_dong") or {}) or (["Reup Aff"] if "sp" in (S.get("tu_dong") or {}) else [])
-    return [(pc, cai_dung(S, pc)) for pc in ds if cai_dung(S, pc).get("bat")]
+    """[(kênh, lệnh)] các kênh đang có lịch (mỗi ngày hoặc hẹn 1 lần)."""
+    return [(k, c) for k, c in ds_lenh(S).items() if c.get("bat") or c.get("mot_lan")]
+
+
+def _gio_hom_nay(c: dict, now=None):
+    now = now or datetime.now()
+    try:
+        h, m = map(int, str(c.get("gio_dung") or "21:00").split(":"))
+    except ValueError:
+        h, m = 21, 0
+    return now.replace(hour=h, minute=m, second=0, microsecond=0)
+
+
+def lenh_toi_han(S: dict, now=None) -> list:
+    """Các lệnh đã tới giờ (hoặc giờ hẹn đã qua) mà hôm nay chưa chạy, xếp theo giờ hẹn: [(giờ hẹn, kênh, lệnh, kiểu)].
+    Giờ hẹn đã qua -> coi như tới giờ ngay bây giờ (chạy liền, hoặc chờ kênh đang dựng xong)."""
+    now = now or datetime.now()
+    ra = []
+    for kenh, c in ds_lenh(S).items():
+        hen = c.get("mot_lan") or ""
+        if hen and hen <= now.strftime(FMT):
+            ra.append((datetime.strptime(hen, FMT), kenh, c, "1lan"))
+        elif c.get("bat") and _gio_hom_nay(c, now) <= now and not lan_hom_nay(kenh):
+            ra.append((_gio_hom_nay(c, now), kenh, c, "ngay"))
+    return sorted(ra, key=lambda x: x[0])
+
+
+def lenh_sap_toi(S: dict, now=None) -> list:
+    """Lệnh còn hẹn trong hôm nay (chưa tới giờ): [(giờ hẹn, kênh, lệnh, kiểu)]."""
+    now = now or datetime.now()
+    ra = []
+    for kenh, c in ds_lenh(S).items():
+        hen = c.get("mot_lan") or ""
+        if hen and hen > now.strftime(FMT) and hen[:10] == now.strftime("%Y-%m-%d"):
+            ra.append((datetime.strptime(hen, FMT), kenh, c, "1lan"))
+        elif c.get("bat") and _gio_hom_nay(c, now) > now and not lan_hom_nay(kenh):
+            ra.append((_gio_hom_nay(c, now), kenh, c, "ngay"))
+    return sorted(ra, key=lambda x: x[0])
+
+
+def phut_moi_video(pc: str) -> float:
+    """Ước lượng phút / video: theo các lần dựng trước của phong cách này, chưa có thì theo mặc định."""
+    from . import phong_cach
+    mau = []
+    for r in lich_su()[-10:]:
+        if r.get("pc") == pc and r.get("bat_dau") and r.get("dung_xong") and int(r.get("so_dung") or 0) > 0:
+            try:
+                p = (datetime.strptime(r["dung_xong"], FMT) - datetime.strptime(r["bat_dau"], FMT)).total_seconds() / 60
+                mau.append(p / int(r["so_dung"]))
+            except ValueError:
+                pass
+    if mau:
+        return max(0.5, sum(mau) / len(mau))
+    try:
+        return PHUT_MOI_VIDEO.get(phong_cach.bo(pc)["quy_trinh"], 4.0)
+    except Exception:
+        return 4.0
+
+
+def tien_do() -> dict:
+    """Việc dựng đang chạy: {kenh, pc, tong, xong, bat_dau, dang_sp} (rỗng nếu đang trống)."""
+    from . import edit_job
+    if not dang_dung():
+        return {}
+    try:
+        return json.loads((edit_job.JOB_DIR / "tu_dong_x_tien.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {"kenh": "", "pc": "", "tong": 0, "xong": 0, "bat_dau": ""}
+
+
+def du_kien_xong(td: dict, now=None) -> datetime:
+    now = now or datetime.now()
+    con = max(0, int(td.get("tong") or 0) - int(td.get("xong") or 0))
+    phut = phut_moi_video(td.get("pc", ""))
+    try:
+        bd = datetime.strptime(td.get("bat_dau", ""), FMT)
+        if int(td.get("xong") or 0) > 0:
+            phut = max(0.5, (now - bd).total_seconds() / 60 / int(td["xong"]))
+    except ValueError:
+        pass
+    return now + timedelta(minutes=con * phut)
 
 
 # ------------------------------- nhật ký các lần chạy -------------------------------
@@ -112,28 +236,28 @@ def them_lan(pc: str, **f) -> dict:
     return r
 
 
-def ghi_moc(pc: str, **f):
-    """Cập nhật lần chạy mới nhất của phong cách pc."""
+def ghi_moc(kenh: str, **f):
+    """Cập nhật lần chạy mới nhất của kênh."""
     ds = lich_su()
     for r in reversed(ds):
-        if r.get("pc") == pc and not r.get("bo_qua"):
+        if r.get("kenh") == kenh and not r.get("bo_qua"):
             r.update(f)
             break
     else:
-        ds.append({"pc": pc, "ngay": datetime.now().strftime("%Y-%m-%d"), **f})
+        ds.append({"pc": "", "kenh": kenh, "ngay": datetime.now().strftime("%Y-%m-%d"), **f})
     _luu_ls(ds)
 
 
-def lan_hom_nay(pc: str) -> dict:
+def lan_hom_nay(kenh: str) -> dict:
     hom_nay = datetime.now().strftime("%Y-%m-%d")
     for r in reversed(lich_su()):
-        if r.get("pc") == pc and r.get("ngay") == hom_nay:
+        if r.get("kenh") == kenh and r.get("ngay") == hom_nay:
             return r
     return {}
 
 
-def bo_qua_hom_nay(pc: str, ly_do: str):
-    them_lan(pc, bo_qua=True, ghi_chu=ly_do, bat_dau=datetime.now().strftime(FMT))
+def bo_qua_hom_nay(kenh: str, pc: str, ly_do: str):
+    them_lan(pc, kenh=kenh, bo_qua=True, ghi_chu=ly_do, bat_dau=datetime.now().strftime(FMT))
 
 
 # ------------------------------- dựng -------------------------------
@@ -142,25 +266,29 @@ def dang_dung() -> bool:
     return edit_job.dang_chay("tu_dong_x")
 
 
-def bat_dau_dung(S: dict, pc: str, log=print, ly_do="") -> bool:
-    """Chạy việc dựng tự động (nền) theo cài đặt của phong cách pc."""
+def bat_dau_dung(S: dict, kenh: str, log=print, ly_do="") -> bool:
+    """Chạy việc dựng tự động (nền) theo lệnh của kênh."""
     from . import desktop, edit_job
-    c = cai_dung(S, pc)
+    c = cai_lenh(S, kenh)
+    pc = c["pc"]
     if dang_dung():
         return False
     sp = {k: int(v) for k, v in c["sp"].items() if int(v) > 0}
     cfg = edit_job.JOB_DIR / "tu_dong_x.json"
     cfg.parent.mkdir(parents=True, exist_ok=True)
-    cfg.write_text(json.dumps({"phong_cach": pc, "kenh": c["kenh"], "sp": sp, "nhac": c.get("nhac", "none"),
+    cfg.write_text(json.dumps({"phong_cach": pc, "kenh": kenh, "sp": sp, "nhac": c.get("nhac", "none"),
                                "luoi": True}, ensure_ascii=False), encoding="utf-8")
+    (edit_job.JOB_DIR / "tu_dong_x_tien.json").write_text(json.dumps(
+        {"kenh": kenh, "pc": pc, "tong": sum(sp.values()), "xong": 0, "bat_dau": datetime.now().strftime(FMT),
+         "dang_sp": ""}, ensure_ascii=False), encoding="utf-8")
     try:
         env, flags = desktop.env(), desktop.no_window_flags()
     except Exception:
         env, flags = None, 0
     edit_job.chay_ngam("tu_dong_x", "tu_dong", "x", str(cfg), env=env, flags=flags)
-    them_lan(pc, kenh=c["kenh"], bat_dau=datetime.now().strftime(FMT), so_muon=sum(sp.values()),
+    them_lan(pc, kenh=kenh, bat_dau=datetime.now().strftime(FMT), so_muon=sum(sp.values()),
              tat_may_bat=bool(c.get("tat_may")), ghi_chu=ly_do)
-    log(f"Tự động: bắt đầu dựng {sum(sp.values())} video ({pc}) cho {c['kenh']} {ly_do}".strip())
+    log(f"Tự động: bắt đầu dựng {sum(sp.values())} video ({pc}) cho {kenh} {ly_do}".strip())
     return True
 
 
@@ -209,69 +337,76 @@ def chu_ky(S: dict, log=print):
     _theo_doi(S, log)
     now = datetime.now()
     from . import edit_job
-    from .config import edit_co_ai
     ban = lambda: dang_dung() or any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")  # noqa: E731
                                      if f.stem.startswith(("hang_loat", "lam_video", "xuat", "xoay", "cai_khuon")))
-    for pc in list(S.get("edit_tu_dong") or {}):  # HẸN 1 LẦN: tới giờ dựng đúng 1 lần rồi xoá hẹn
-        c = cai_dung(S, pc)
-        hen = c.get("mot_lan") or ""
-        if not hen or now.strftime(FMT) < hen:
-            continue
+    # Lệnh tới giờ (giờ hẹn đã qua thì làm ngay), xếp theo giờ hẹn; đang có kênh khác dựng thì đợi xong mới làm
+    for hen, kenh, c, kieu in lenh_toi_han(S, now):
+        pc = c["pc"]
+        ten_hen = f"hẹn 1 lần {hen.strftime('%H:%M %d/%m')}" if kieu == "1lan" else f"lịch hằng ngày {c.get('gio_dung')}"
         if ban():
-            return  # đang có việc dùng CapCut khác -> đợi xong rồi làm
-        luu_cai_dung(S, pc, {**c, "mot_lan": ""})
-        if not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()) or not can_ai_ok(S, pc):
-            log(f"Tự động ({pc}): bỏ hẹn 1 lần {hen} vì thiếu kênh / số video / AI viết lời")
+            return  # đang có việc dùng CapCut khác -> đợi xong rồi làm (lệnh vẫn nằm trong hàng đợi)
+        if kieu == "1lan":
+            luu_lenh(S, kenh, {**c, "mot_lan": ""})
+        if not any(int(v) > 0 for v in c["sp"].values()) or not can_ai_ok(S, pc):
+            ly = "thiếu số video" if not any(int(v) > 0 for v in c["sp"].values()) else "chưa có AI viết lời"
+            bo_qua_hom_nay(kenh, pc, f"bỏ {ten_hen}: {ly}")
+            log(f"Tự động ({kenh}): bỏ {ten_hen} vì {ly}")
             continue
-        bat_dau_dung(S, pc, log, f"hẹn 1 lần {hen[11:]} {hen[8:10]}/{hen[5:7]}")
-        return
-    for pc, c in lich_dung(S):
-        if not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()) or lan_hom_nay(pc):
+        hom_nay = now.strftime("%Y-%m-%d")
+        da_chay = {r.get("kenh") for r in lich_su() if r.get("ngay") == hom_nay and not r.get("bo_qua")}
+        if kenh not in da_chay and len(da_chay) >= TOI_DA_KENH:
+            bo_qua_hom_nay(kenh, pc, f"bỏ {ten_hen}: hôm nay đã dựng đủ {TOI_DA_KENH} kênh")
+            log(f"Tự động ({kenh}): hôm nay đã dựng đủ {TOI_DA_KENH} kênh, không dựng thêm")
             continue
-        try:
-            h, m = map(int, str(c.get("gio_dung") or "21:00").split(":"))
-        except ValueError:
-            h, m = 21, 0
-        if (now.hour, now.minute) < (h, m):
+        con = con_trong_hang(kenh)
+        if kieu == "ngay" and con >= cai(S)["so_ngay"]:
+            bo_qua_hom_nay(kenh, pc, f"bỏ qua: hàng chờ còn {con} video từ ngày mai")
+            log(f"Tự động ({kenh}): hàng chờ còn {con} video từ ngày mai, hôm nay không dựng thêm")
             continue
-        if ban():
-            return  # đang có việc dùng CapCut khác -> đợi xong
-        if not can_ai_ok(S, pc):
-            bo_qua_hom_nay(pc, "bỏ qua: chưa có AI viết lời")
-            log(f"Tự động ({pc}): bỏ qua hôm nay vì chưa có AI viết lời (Gemini key / Claude)")
-            continue
-        con = con_trong_hang(c["kenh"])
-        if con >= cai(S)["so_ngay"]:
-            bo_qua_hom_nay(pc, f"bỏ qua: hàng chờ còn {con} video từ ngày mai")
-            log(f"Tự động ({pc}): hàng chờ {c['kenh']} còn {con} video từ ngày mai, hôm nay không dựng thêm")
-            continue
-        bat_dau_dung(S, pc, log, f"lịch hằng ngày {c.get('gio_dung')}")
+        bat_dau_dung(S, kenh, log, ten_hen + (" (giờ hẹn đã qua → làm ngay)" if (now - hen).total_seconds() > 300
+                                              else ""))
         return
 
 
 def _theo_doi(S: dict, log=print):
-    """Lần chạy mới nhất: dựng xong rồi thì chờ video lên TikTok hết -> ghi 'đăng xong' -> tắt máy nếu bật."""
+    """Các lần dựng: dựng xong thì chờ video lên TikTok hết -> ghi 'đăng xong'. Tắt máy (nếu có lệnh bật) khi hôm nay
+    không còn lệnh nào đang dựng / đang chờ / còn hẹn, và video các lần dựng hôm nay đã lên TikTok hết."""
+    now = datetime.now()
     ds = [r for r in lich_su() if not r.get("bo_qua")]
     if not ds:
         return
-    r = ds[-1]
-    now = datetime.now()
-    if r.get("dung_xong") and not r.get("dang_xong"):
-        con = con_chua_len(r.get("kenh", ""))
-        qua_lau = now - datetime.strptime(r["dung_xong"], FMT) > timedelta(hours=CHO_TOI_DA_GIO)
-        if con == 0 or qua_lau:
-            ghi_moc(r["pc"], dang_xong=now.strftime(FMT),
-                    **({"ghi_chu": (r.get("ghi_chu", "") + f" · quá {CHO_TOI_DA_GIO} tiếng còn {con} video chưa lên "
-                                    "TikTok (lần mở máy sau đăng tiếp)").strip(" ·")} if con else {}))
-            r = [x for x in lich_su() if not x.get("bo_qua")][-1]
-            log(f"Tự động ({r['pc']}): video đã lên TikTok hẹn giờ hết" if not con else
-                f"Tự động ({r['pc']}): quá {CHO_TOI_DA_GIO} tiếng, còn {con} video chưa lên TikTok")
-    if r.get("dang_xong") and r.get("tat_may_bat") and not r.get("tat_may"):
-        if now - datetime.strptime(r["dang_xong"], FMT) <= timedelta(minutes=30):  # mở máy lại sau đó thì không tắt nữa
-            ghi_moc(r["pc"], tat_may=now.strftime(FMT))
-            tat_may(log)
-        else:
-            ghi_moc(r["pc"], tat_may="bỏ (đã quá 30 phút)")
+    for r in ds[-TOI_DA_KENH * 2:]:
+        if r.get("dung_xong") and not r.get("dang_xong"):
+            con = con_chua_len(r.get("kenh", ""))
+            qua_lau = now - datetime.strptime(r["dung_xong"], FMT) > timedelta(hours=CHO_TOI_DA_GIO)
+            if con == 0 or qua_lau:
+                _ghi_lan(r, dang_xong=now.strftime(FMT),
+                         **({"ghi_chu": (r.get("ghi_chu", "") + f" · quá {CHO_TOI_DA_GIO} tiếng còn {con} video chưa "
+                                         "lên TikTok (lần mở máy sau đăng tiếp)").strip(" ·")} if con else {}))
+                log(f"Tự động ({r.get('kenh')}): video đã lên TikTok hẹn giờ hết" if not con else
+                    f"Tự động ({r.get('kenh')}): quá {CHO_TOI_DA_GIO} tiếng, còn {con} video chưa lên TikTok")
+    hom_nay = now.strftime("%Y-%m-%d")
+    nay = [r for r in lich_su() if not r.get("bo_qua") and r.get("ngay") == hom_nay]
+    if not nay or not any(r.get("tat_may_bat") for r in nay) or any(r.get("tat_may") for r in nay):
+        return
+    if dang_dung() or lenh_toi_han(S, now) or lenh_sap_toi(S, now) or not all(r.get("dang_xong") for r in nay):
+        return
+    cuoi = max(r["dang_xong"] for r in nay)
+    if now - datetime.strptime(cuoi, FMT) <= timedelta(minutes=30):  # mở máy lại sau đó thì không tắt nữa
+        _ghi_lan(nay[-1], tat_may=now.strftime(FMT))
+        tat_may(log)
+    else:
+        _ghi_lan(nay[-1], tat_may="bỏ (đã quá 30 phút)")
+
+
+def _ghi_lan(r: dict, **f):
+    """Cập nhật đúng 1 lần chạy (theo kênh + giờ bắt đầu)."""
+    ds = lich_su()
+    for x in reversed(ds):
+        if x.get("kenh") == r.get("kenh") and x.get("bat_dau") == r.get("bat_dau") and not x.get("bo_qua"):
+            x.update(f)
+            break
+    _luu_ls(ds)
 
 
 # ------------------------------- đăng -------------------------------

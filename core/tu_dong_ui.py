@@ -48,7 +48,7 @@ def trang_thai(S, kenh=""):
     dang = tu_dong.dang_dung()
     with st.container(border=True):
         st.markdown("**Trạng thái làm tự động**")
-        that = [r for r in ls if not r.get("bo_qua")]
+        that = [r for r in ls if not r.get("bo_qua") and (not kenh or r.get("kenh") == kenh)]
         if not that:
             st.caption("Chưa chạy lần nào. Bật lịch dựng ở tab Edit Video → Tự động (hoặc bấm Dựng ngay).")
         else:
@@ -94,53 +94,106 @@ def trang_thai(S, kenh=""):
                              hide_index=True, width="stretch")
 
 
-def trang_thai_dung():
-    """Edit Video > Tự động: chỉ trạng thái DỰNG (đang dựng tới đâu, các lần dựng trước)."""
-    ls = [r for r in tu_dong.lich_su() if not r.get("bo_qua")]
-    dang = tu_dong.dang_dung()
+def _hang_doi(S):
+    """Hàng đợi hôm nay: đang chạy -> chờ tới lượt -> còn hẹn -> đã xong. Ước giờ xong nối tiếp nhau."""
+    now = datetime.now()
+    td = tu_dong.tien_do()
+    rows = []
+    moc = now
+    if td:
+        moc = tu_dong.du_kien_xong(td, now)
+        rows.append({"Kênh": td.get("kenh", ""), "Phong cách": td.get("pc", ""),
+                     "Trạng thái": f"▶ ĐANG CHẠY {td.get('xong', 0)}/{td.get('tong', '?')} video",
+                     "Bắt đầu": _ngay_gio(td.get("bat_dau", "")), "Dự kiến xong": moc.strftime("%H:%M")})
+    cho = [x for x in tu_dong.lenh_toi_han(S, now) if not td or x[1] != td.get("kenh")]
+    sap = tu_dong.lenh_sap_toi(S, now)
+    for hen, kenh, c, kieu in cho + sap:
+        bd = max(moc, hen)
+        n = sum(int(v) for v in c["sp"].values())
+        xong = bd + timedelta(minutes=n * tu_dong.phut_moi_video(c["pc"]))
+        ten_hen = ("1 lần " if kieu == "1lan" else "mỗi ngày ") + hen.strftime("%H:%M")
+        if hen <= now:
+            tt = "⏳ CHỜ tới lượt" + (f" (sau {td.get('kenh')})" if td else "") + (
+                " · giờ hẹn đã qua → làm ngay khi rảnh" if (now - hen).total_seconds() > 300 else "")
+        else:
+            tt = f"🕐 Hẹn {ten_hen}"
+        rows.append({"Kênh": kenh, "Phong cách": c["pc"], "Trạng thái": tt + f" · {n} video",
+                     "Bắt đầu": "~" + bd.strftime("%H:%M"), "Dự kiến xong": "~" + xong.strftime("%H:%M")})
+        moc = xong
+    hom_nay = now.strftime("%Y-%m-%d")
+    for r in tu_dong.lich_su():
+        if r.get("ngay") != hom_nay or (td and r.get("kenh") == td.get("kenh") and not r.get("dung_xong")):
+            continue
+        if r.get("bo_qua"):
+            tt = "⏭ " + (r.get("ghi_chu") or "bỏ qua")
+        elif r.get("dung_xong"):
+            tt = f"✔ XONG {r.get('so_dung', 0)}/{r.get('so_muon', '?')} video"
+        else:
+            tt = "✖ dừng giữa chừng"
+        rows.append({"Kênh": r.get("kenh", ""), "Phong cách": r.get("pc", ""), "Trạng thái": tt,
+                     "Bắt đầu": _ngay_gio(r.get("bat_dau", "")), "Dự kiến xong": _ngay_gio(r.get("dung_xong", ""))})
+    return td, moc, rows
+
+
+@st.fragment(run_every=10)
+def bo_dung(S):
+    """Khung trên cùng: bộ dựng đang trống / đang chạy (kênh nào, tới đâu, khi nào xong) + hàng đợi hôm nay."""
+    from .config import load_settings
+    S = load_settings()  # đọc lại: bộ đăng chạy nền có thể vừa xoá hẹn / ghi lần chạy
+    td, moc, rows = _hang_doi(S)
     with st.container(border=True):
-        st.markdown("**Trạng thái dựng**")
-        if not ls:
-            st.caption("Chưa dựng lần nào.")
-            return
-        r = ls[-1]
-        xong = bool(r.get("dung_xong"))
-        o = []
-        for ten, luc, phu in (("Bắt đầu dựng", r.get("bat_dau"), f"Phong cách {r.get('pc', '')} · {r.get('kenh', '')}"),
-                              ("Dựng xong" if xong else ("Đang dựng" if dang else "Chưa xong"), r.get("dung_xong"),
-                               f"{r.get('so_dung', 0)}/{r.get('so_muon', '?')} video" if xong
-                               else ("xem tiến độ ở khung trên" if dang else "đã dừng giữa chừng"))):
-            ok = bool(luc)
-            mau = "linear-gradient(135deg,#16a34a,#22c55e)" if ok else "linear-gradient(135deg,#475569,#64748b)"
-            o.append(f"<div style='flex:1;min-width:170px;padding:12px 14px;border-radius:16px;background:{mau};"
-                     f"color:#fff'><div style='font-size:12px;opacity:.9'>{ten}</div>"
-                     f"<div style='font-size:20px;font-weight:800;font-family:Montserrat,sans-serif'>"
-                     f"{html.escape(_ngay_gio(luc) if ok else '—')}</div>"
-                     f"<div style='font-size:12px'>{html.escape(phu)}</div></div>")
-        st.markdown(f"<div style='display:flex;gap:10px;flex-wrap:wrap'>{''.join(o)}</div>", unsafe_allow_html=True)
-        st.caption("Dựng xong, video tự sang TikTok → Tự động để gắn giỏ, xếp lịch, đăng (xem trạng thái đăng ở đó).")
-        with st.expander("Các lần dựng trước"):
-            st.dataframe([{"Ngày": x.get("ngay", ""), "Phong cách": x.get("pc", ""), "Kênh": x.get("kenh", ""),
-                           "Bắt đầu": _ngay_gio(x.get("bat_dau", "")), "Dựng xong": _ngay_gio(x.get("dung_xong", "")),
-                           "Số video": f"{x.get('so_dung', '')}/{x.get('so_muon', '')}" if x.get("so_muon") else "",
-                           "Ghi chú": x.get("ghi_chu", "")} for x in reversed(ls[-15:])],
-                         hide_index=True, width="stretch")
+        if td:
+            tong = int(td.get("tong") or 0)
+            xong = int(td.get("xong") or 0)
+            st.markdown(_the("▶ ĐANG CHẠY", "#16a34a,#22c55e") + _the(f"{td.get('kenh', '')} · {td.get('pc', '')}",
+                                                                       "#0d9488,#22c55e")
+                        + _the(f"{xong}/{tong} video", "#7c3aed,#db2777")
+                        + _the(f"dự kiến xong ~{moc.strftime('%H:%M')}", "#2563eb,#06b6d4"), unsafe_allow_html=True)
+            st.progress(min(1.0, xong / tong) if tong else 0.0,
+                        text=f"Đang làm: {_ten_nhom(td.get('dang_sp', ''))}" if td.get("dang_sp") else None)
+        else:
+            cho = tu_dong.lenh_toi_han(S)
+            sap = tu_dong.lenh_sap_toi(S)
+            if cho:
+                st.markdown(_the("⏳ SẮP CHẠY", "#f59e0b,#ef4444") + _the(f"{cho[0][1]} (trong vòng 1 phút)",
+                                                                          "#0d9488,#22c55e"), unsafe_allow_html=True)
+            else:
+                st.markdown(_the("⏸ ĐANG TRỐNG", "#475569,#64748b") + (
+                    _the(f"lệnh tới: {sap[0][1]} lúc {sap[0][0].strftime('%H:%M')}", "#2563eb,#06b6d4") if sap
+                    else _the("hôm nay không còn lệnh nào", "#475569,#6366f1")), unsafe_allow_html=True)
+        if rows:
+            st.dataframe(rows, hide_index=True, width="stretch")
+        st.caption(f"Mỗi lần chỉ dựng 1 kênh (CapCut dùng chung): lệnh trùng giờ thì xếp hàng, kênh trước xong mới tới "
+                   f"kênh sau. Giờ hẹn đã qua mà hôm nay chưa làm thì làm ngay. Tối đa {tu_dong.TOI_DA_KENH} kênh / ngày.")
 
 
-def _ap_goi_y(S, pc, k, moi_sp):
-    c = tu_dong.cai_dung(S, pc)
+def trang_thai_dung():
+    """Các lần dựng trước."""
+    ls = [r for r in tu_dong.lich_su() if not r.get("bo_qua")]
+    if not ls:
+        return
+    with st.expander("Các lần dựng trước"):
+        st.dataframe([{"Ngày": x.get("ngay", ""), "Kênh": x.get("kenh", ""), "Phong cách": x.get("pc", ""),
+                       "Bắt đầu": _ngay_gio(x.get("bat_dau", "")), "Dựng xong": _ngay_gio(x.get("dung_xong", "")),
+                       "Số video": f"{x.get('so_dung', '')}/{x.get('so_muon', '')}" if x.get("so_muon") else "",
+                       "Ghi chú": x.get("ghi_chu", "")} for x in reversed(ls[-20:])],
+                     hide_index=True, width="stretch")
+
+
+def _ap_goi_y(S, kenh, k, moi_sp):
+    c = tu_dong.cai_lenh(S, kenh)
     sp = {**c["sp"], **moi_sp}
-    tu_dong.luu_cai_dung(S, pc, {**c, "sp": {a: n for a, n in sp.items() if n}})
+    tu_dong.luu_lenh(S, kenh, {**c, "sp": {a: n for a, n in sp.items() if n}})
     for a in moi_sp:  # bỏ giá trị cũ của ô nhập -> ô hiện lại theo cài đặt vừa lưu
         st.session_state.pop(f"{k}_sp_{a}", None)
 
 
-def _goi_y_dung(S, pc, c, k):
+def _goi_y_dung(S, kenh, k):
     """Gợi ý số video cần dựng (theo lịch đăng: ngày đầu tiên còn thiếu) + nút áp dụng."""
-    if not c.get("kenh"):
+    if not kenh:
         return
     try:
-        b = tu_dong.bang_lich(S, c["kenh"])
+        b = tu_dong.bang_lich(S, kenh)
     except Exception:
         return
     if not b["goi_y"]:
@@ -152,12 +205,12 @@ def _goi_y_dung(S, pc, c, k):
     ten_d = ("ngày mai " if d == date.today() + timedelta(days=1) else "") + d.strftime("%d/%m")
     with st.container(border=True):
         x = st.columns([4, 1.3], vertical_alignment="center")
-        x[0].markdown(f"💡 **Gợi ý lần dựng tới** (để đủ lịch đăng **{ten_d}**, ngày đầu tiên còn thiếu): "
+        x[0].markdown(f"💡 **Gợi ý cho {kenh}** (để đủ lịch đăng **{ten_d}**, ngày đầu tiên còn thiếu): "
                       + ", ".join(f"**{n} {_ten_nhom(h)}**" for h, n in moi.items() if n)
                       + (" · " + ", ".join(f"{_ten_nhom(h)} 0 (đã đủ)" for h, n in moi.items() if not n)
                          if any(not n for n in moi.values()) else "") + ".")
         x[1].button("Áp dụng gợi ý", key=f"{k}_ap", type="primary", width="stretch", on_click=_ap_goi_y,
-                    args=(S, pc, k, moi), help="Đặt số video mỗi sản phẩm bên dưới theo gợi ý (sản phẩm đã đủ = 0)")
+                    args=(S, kenh, k, moi), help="Đặt số video mỗi sản phẩm bên dưới theo gợi ý (sản phẩm đã đủ = 0)")
 
 
 def _ten_nhom(h):
@@ -225,40 +278,59 @@ def lich_dang(S, kenh):
 
 
 # ------------------------------- tab Edit Video > Tự động -------------------------------
+def _mo_ta_lich(c):
+    o = []
+    if c.get("bat"):
+        o.append(f"mỗi ngày {c['gio_dung']}")
+    if c.get("mot_lan"):
+        o.append(f"1 lần {c['mot_lan'][11:]} {c['mot_lan'][8:10]}/{c['mot_lan'][5:7]}")
+    return " + ".join(o) or "chưa lên lịch"
+
+
 def tab_dung(S):
-    """Lịch DỰNG tự động: chọn phong cách, mỗi phong cách cài 1 lần (giờ, số video, kênh, nhạc, tắt máy)."""
+    """Lệnh DỰNG tự động theo kênh (tối đa 5 kênh): mỗi kênh 1 lệnh (phong cách, giờ, số video, khuôn, nhạc, tắt máy)."""
     from . import edit_video, phong_cach
-    ds_pc = sorted(set(phong_cach.MAC_DINH) | set(phong_cach.doc_tat_ca()) | set(phong_cach.ds_mau(S)))
-    bat_ds = [pc for pc, _ in tu_dong.lich_dung(S)]
-    if bat_ds:
-        st.markdown("Đang bật: " + "".join(_the(f"{pc} · {tu_dong.cai_dung(S, pc)['gio_dung']}", "#16a34a,#22c55e")
-                                           for pc in bat_ds), unsafe_allow_html=True)
-    cur = S.get("edit_phong_cach") or (ds_pc[0] if ds_pc else "")
-    pc = st.selectbox("Phong cách dựng tự động", ds_pc, index=ds_pc.index(cur) if cur in ds_pc else 0, key="tdd_pc",
-                      help="Mỗi phong cách có lịch riêng, cài 1 lần. Tới giờ app làm đúng quy trình dựng của phong cách đó.")
-    if not pc:
-        return
-    quy = phong_cach.bo(pc)["quy_trinh"]
-    xoay_pc = quy == "xoay_minh_hoa"
-    if quy not in ("reup_aff", "xoay_minh_hoa"):
-        st.info(f"Phong cách **{pc}** chưa làm tự động được.")
-        return
-    c = tu_dong.cai_dung(S, pc)
+    bo_dung(S)
     kenhs = [x["name"] for x in S.get("channels", []) if x.get("enabled", True)]
-    k = f"tdd_{pc}"
-    st.caption(phong_cach.QUY_TRINH.get(quy, ""))
-    _goi_y_dung(S, pc, c, k)
+    lenh = tu_dong.ds_lenh(S)
+    if lenh:
+        st.markdown("Lệnh đã cài: " + "".join(
+            _the(f"{kk} · {cc['pc']} · {_mo_ta_lich(cc)}",
+                 "#16a34a,#22c55e" if (cc.get("bat") or cc.get("mot_lan")) else "#475569,#64748b", nho=True)
+            for kk, cc in lenh.items()), unsafe_allow_html=True)
+    nho = st.session_state.get("tdd_kenh") or (next(iter(lenh)) if lenh else "")
+    kenh = st.selectbox(f"Cài lệnh cho kênh ({len(lenh)}/{tu_dong.TOI_DA_KENH} kênh có lệnh)", [""] + kenhs,
+                        index=([""] + kenhs).index(nho) if nho in kenhs else 0,
+                        format_func=lambda x: (x + ("  ✔ đã có lệnh" if x in lenh else "")) if x else "Chọn kênh",
+                        key="tdd_kenh", help="Mỗi kênh 1 lệnh riêng, cài 1 lần là nhớ. Tối đa "
+                        f"{tu_dong.TOI_DA_KENH} kênh. Tới giờ app tự dựng rồi tự đăng vào đúng kênh đó.")
+    if not kenh:
+        trang_thai_dung()
+        return
+    if kenh not in lenh and len(lenh) >= tu_dong.TOI_DA_KENH:
+        st.error(f"Đã đủ {tu_dong.TOI_DA_KENH} kênh có lệnh. Xoá lệnh 1 kênh khác trước rồi mới cài cho {kenh}.")
+        trang_thai_dung()
+        return
+    c = tu_dong.cai_lenh(S, kenh)
+    ds_pc = sorted(set(phong_cach.MAC_DINH) | set(phong_cach.doc_tat_ca()) | set(phong_cach.ds_mau(S)))
+    k = f"tdd_{kenh}"
+    _goi_y_dung(S, kenh, k)
     with st.container(border=True):
-        st.markdown("**Cài đặt dựng** (tự lưu, dùng chung cho Lên lịch và Làm ngay)")
-        h = st.columns([1.1, 2, 1.4], vertical_alignment="bottom")
-        gio = h[0].time_input("Giờ bắt đầu dựng", _gio(c.get("gio_dung"), dtime(21, 0)), step=900, key=f"{k}_gio",
-                              help="Dựng buổi tối (máy để yên, tool điều khiển CapCut), video đăng từ sáng hôm sau")
-        kenh = h[1].selectbox("Kênh nhận video", [""] + kenhs,
-                              index=([""] + kenhs).index(c["kenh"]) if c["kenh"] in kenhs else 0,
-                              format_func=lambda x: x or "Chọn kênh", key=f"{k}_kenh")
+        st.markdown(f"**Lệnh dựng cho {kenh}** (tự lưu, dùng chung cho Lên lịch, Hẹn 1 lần và Làm ngay)")
+        h = st.columns([1.6, 1, 1.2], vertical_alignment="bottom")
+        pc = h[0].selectbox("Phong cách dựng", ds_pc, index=ds_pc.index(c["pc"]) if c["pc"] in ds_pc else 0,
+                            key=f"{k}_pc")
+        quy = phong_cach.bo(pc)["quy_trinh"]
+        xoay_pc = quy == "xoay_minh_hoa"
+        gio = h[1].time_input("Giờ dựng mỗi ngày", _gio(c.get("gio_dung"), dtime(21, 0)), step=300, key=f"{k}_gio")
         tat = h[2].toggle("Tự tắt máy khi xong", bool(c.get("tat_may")), key=f"{k}_tat",
-                          help="Dựng xong + video đã lên TikTok hẹn giờ hết thì tắt Windows (báo trước 2 phút; "
-                               "muốn hủy: Win+R gõ  shutdown /a). TikTok tự đăng theo giờ hẹn dù máy tắt.")
+                          help="Khi hôm nay không còn lệnh nào (đang dựng / chờ / còn hẹn) và video đã lên TikTok "
+                               "hẹn giờ hết thì tắt Windows (báo trước 2 phút; hủy: Win+R gõ  shutdown /a).")
+        if quy not in ("reup_aff", "xoay_minh_hoa"):
+            st.info(f"Phong cách **{pc}** chưa làm tự động được, chọn phong cách khác.")
+            trang_thai_dung()
+            return
+        st.caption(phong_cach.QUY_TRINH.get(quy, ""))
         st.markdown("**Số video dựng mỗi sản phẩm**")
         sps = list(kich_ban.SAN_PHAM)
         cols = st.columns(len(sps))
@@ -278,16 +350,15 @@ def tab_dung(S):
         else:
             from . import capcut_draft
             m1, m2 = st.columns([1, 2])
-            # Khuôn CapCut nhớ riêng từng kênh, dùng chung với làm tay (Edit Video > 4. Dựng CapCut)
+            # Khuôn CapCut: bác chọn tay 1 lần, nhớ riêng từng kênh (dùng chung với làm tay ở tab 4. Dựng CapCut)
             khuons = capcut_draft.danh_sach_khuon()
             khuon_nho = edit_video.khuon_cua(S, kenh)
             ds_khuon = khuons + ([khuon_nho] if khuon_nho not in khuons else [])
-            khuon = m1.selectbox(f"Khuôn CapCut (mẫu) cho {kenh or 'kênh này'}", ds_khuon,
-                                 index=ds_khuon.index(khuon_nho), key=f"{k}_khuon_{kenh}",
-                                 help="Khuôn = dự án CapCut tên bắt đầu bằng 'Mẫu'. Mỗi kênh nhớ 1 khuôn, dùng chung với "
-                                      "làm tay ở tab 4. Dựng CapCut.")
+            khuon = m1.selectbox(f"Khuôn CapCut (mẫu) cho {kenh}", ds_khuon, index=ds_khuon.index(khuon_nho),
+                                 key=f"{k}_khuon", help="Khuôn = dự án CapCut tên bắt đầu bằng 'Mẫu'. Chọn 1 lần, app "
+                                 "nhớ cho kênh này (dùng chung với làm tay ở tab 4. Dựng CapCut).")
             if khuon != khuon_nho:
-                S.setdefault("edit_khuon_kenh", {})[kenh or ""] = khuon
+                S.setdefault("edit_khuon_kenh", {})[kenh] = khuon
                 save_settings(S)
             loi_khuon = capcut_draft.kiem_khuon(khuon)
             if loi_khuon:
@@ -299,14 +370,15 @@ def tab_dung(S):
                                 format_func=lambda x: {"none": "Không nhạc (chỉ giọng đọc)",
                                                        "": "Ngẫu nhiên trong TÀI NGUYÊN"}.get(x, Path(x).stem),
                                 key=f"{k}_nhac")
-        moi = {**c, "gio_dung": gio.strftime("%H:%M"), "kenh": kenh, "tat_may": bool(tat),
-               "sp": {s: n for s, n in so.items() if n}, "nhac": nhac}
-        if moi != c:
-            tu_dong.luu_cai_dung(S, pc, moi)
+        moi = {**c, "pc": pc, "gio_dung": gio.strftime("%H:%M"), "tat_may": bool(tat),
+               "sp": {s_: n for s_, n in so.items() if n}, "nhac": nhac}
+        if kenh in lenh and moi != c:  # kênh mới: chỉ lưu khi bác bấm Lên lịch / Hẹn / Làm ngay
+            tu_dong.luu_lenh(S, kenh, moi)
         tong = sum(so.values())
         st.markdown("".join([_the(f"{tong} video / lần", "#7c3aed,#db2777"),
-                             _the(f"Vào kênh {kenh or '?'}", "#0d9488,#22c55e"),
+                             _the(f"Vào kênh {kenh}", "#0d9488,#22c55e"),
                              ("" if xoay_pc else _the(f"Khuôn {edit_video.khuon_cua(S, kenh)}", "#0ea5e9,#6366f1")),
+                             _the(f"~{tong * tu_dong.phut_moi_video(pc):.0f} phút", "#f59e0b,#ef4444"),
                              _the("Tắt máy khi xong" if tat else "Không tắt máy", "#475569,#6366f1")]),
                     unsafe_allow_html=True)
         st.caption("Gắn giỏ NDTC / KTNNTC, sản phẩm cụ thể, nhạc TikTok, giờ đăng: cài ở **TikTok → Tự động**.")
@@ -314,41 +386,45 @@ def tab_dung(S):
     co_ai = edit_co_ai(S) or xoay_pc  # Xoay + minh hoạ giữ tiếng gốc, không cần AI viết lời
     if not co_ai:
         st.warning("Cần AI viết lời: dán Gemini API key ở Cài đặt (miễn phí) hoặc chọn Claude ở tab 1. Kịch bản.")
-    dang = tu_dong.dang_dung()
-    thieu = "chưa chọn kênh" if not kenh else ("chưa có video nào" if not tong else ("" if co_ai else "chưa có AI"))
+    td = tu_dong.tien_do()
+    ban = bool(td)
+    dang_kenh = ban and td.get("kenh") == kenh
+    thieu = "chưa có video nào" if not tong else ("" if co_ai else "chưa có AI")
     gio_s = gio.strftime("%H:%M")
+    da_qua = time.strftime("%H:%M") >= gio_s
+    lam_hom_nay = bool(tu_dong.lan_hom_nay(kenh))
+    cho_ai = f" (đang dựng {td.get('kenh')}: xong kênh đó mới tới lượt)" if ban and not dang_kenh else ""
     trai, giua, phai = st.columns(3)
     with trai.container(border=True):
         st.markdown("### 📅 Lên lịch hằng ngày")
         if c.get("bat"):
-            homnay = tu_dong.lan_hom_nay(pc) or time.strftime("%H:%M") >= gio_s
-            toi = ("ngày mai" if homnay else "hôm nay") + f" {gio_s}"
+            toi = ("ngày mai" if lam_hom_nay else ("hôm nay, đã qua giờ → làm ngay" if da_qua else "hôm nay")) + \
+                f" {gio_s}"
             st.markdown(_the(f"ĐANG BẬT · MỖI NGÀY {gio_s} · lần tới: {toi}", "#16a34a,#22c55e"), unsafe_allow_html=True)
-            st.caption(f"Từ giờ trở đi, ngày nào cũng đúng {gio_s} app tự dựng {tong} video rồi tự đăng (mỗi ngày 1 lần), "
-                       "cho tới khi bác bấm Tắt lịch. Đổi giờ / số video ở trên là lịch đổi theo luôn.")
+            st.caption(f"Từ giờ trở đi, ngày nào cũng {gio_s} app tự dựng {tong} video cho {kenh} rồi tự đăng, cho tới "
+                       "khi bác bấm Tắt lịch.")
             if st.button("⏹ Tắt lịch hằng ngày", key=f"{k}_tat_lich", width="stretch"):
-                tu_dong.luu_cai_dung(S, pc, {**moi, "bat": False})
+                tu_dong.luu_lenh(S, kenh, {**moi, "bat": False})
                 st.rerun()
         else:
             st.markdown(_the("CHƯA LÊN LỊCH", "#475569,#64748b"), unsafe_allow_html=True)
-            st.caption(f"Bấm 1 lần là từ giờ trở đi, ngày nào cũng đúng {gio_s} app tự dựng {tong} video rồi tự đăng, "
-                       "tới khi bác tắt. Đã qua giờ hôm nay thì bắt đầu từ ngày mai.")
-            if st.button(f"📅 Lên lịch MỖI NGÀY {gio_s} (từ giờ trở đi) dựng {tong} video", type="primary", key=f"{k}_len_lich",
+            st.caption(f"Bấm 1 lần là từ giờ trở đi, ngày nào cũng {gio_s} app tự dựng {tong} video cho {kenh}."
+                       + (f" Hôm nay đã qua {gio_s} mà chưa dựng → làm ngay{cho_ai}." if da_qua and not lam_hom_nay
+                          else ""))
+            if st.button(f"📅 Lên lịch MỖI NGÀY {gio_s} dựng {tong} video", type="primary", key=f"{k}_len_lich",
                          width="stretch", disabled=bool(thieu), help=thieu or None):
-                if time.strftime("%H:%M") >= gio_s and not tu_dong.lan_hom_nay(pc):
-                    tu_dong.bo_qua_hom_nay(pc, "lên lịch sau giờ dựng: bắt đầu từ ngày mai")
-                tu_dong.luu_cai_dung(S, pc, {**moi, "bat": True})
+                tu_dong.luu_lenh(S, kenh, {**moi, "bat": True})
                 st.rerun()
     with giua.container(border=True):
         st.markdown("### 🕐 Hẹn 1 lần")
         hen = c.get("mot_lan") or ""
         if hen:
-            st.markdown(_the(f"ĐÃ HẸN 1 LẦN · {hen[11:]} · {hen[8:10]}/{hen[5:7]}", "#2563eb,#06b6d4"),
-                        unsafe_allow_html=True)
-            st.caption(f"Đúng giờ đó app dựng {tong} video theo cài đặt trên rồi tự đăng, xong tự xoá hẹn. "
-                       "Hôm sau muốn làm nữa thì hẹn lại.")
+            qua_hen = hen <= datetime.now().strftime(tu_dong.FMT)
+            st.markdown(_the(f"ĐÃ HẸN 1 LẦN · {hen[11:]} · {hen[8:10]}/{hen[5:7]}"
+                             + (" · đang chờ tới lượt" if qua_hen else ""), "#2563eb,#06b6d4"), unsafe_allow_html=True)
+            st.caption(f"Tới giờ app dựng {tong} video cho {kenh} rồi tự đăng, xong tự xoá hẹn.")
             if st.button("✖ Hủy hẹn", key=f"{k}_huy_hen", width="stretch"):
-                tu_dong.luu_cai_dung(S, pc, {**moi, "mot_lan": ""})
+                tu_dong.luu_lenh(S, kenh, {**moi, "mot_lan": ""})
                 st.rerun()
         else:
             hc = st.columns(2)
@@ -357,37 +433,46 @@ def tab_dung(S):
             gh = hc[1].time_input("Giờ", gio, step=300, key=f"{k}_hen_gio")
             luc = datetime.combine(ngay, gh)
             qua = luc <= datetime.now()
+            if qua:
+                luc = datetime.now().replace(second=0, microsecond=0)
             ten_ngay = "hôm nay" if ngay == date.today() else ngay.strftime("%d/%m")
-            st.caption("Chỉ chạy 1 lần vào đúng ngày giờ này, không lặp lại." + (" ⚠ Giờ này đã qua." if qua else ""))
-            if st.button(f"🕐 Hẹn {gh.strftime('%H:%M')} {ten_ngay} (1 lần) dựng {tong} video", type="primary",
-                         key=f"{k}_hen", width="stretch", disabled=bool(thieu) or qua or dang,
-                         help=thieu or ("Giờ đã qua" if qua else None)):
-                tu_dong.luu_cai_dung(S, pc, {**moi, "mot_lan": luc.strftime("%Y-%m-%d %H:%M")})
+            st.caption("Chỉ chạy 1 lần, không lặp lại." + (f" Giờ này đã qua → đưa về bây giờ, làm ngay{cho_ai}."
+                                                         if qua else ""))
+            if st.button(f"🕐 Hẹn {luc.strftime('%H:%M')} {ten_ngay} (1 lần) dựng {tong} video", type="primary",
+                         key=f"{k}_hen", width="stretch", disabled=bool(thieu) or dang_kenh,
+                         help=thieu or ("Kênh này đang dựng" if dang_kenh else None)):
+                tu_dong.luu_lenh(S, kenh, {**moi, "mot_lan": luc.strftime(tu_dong.FMT)})
                 st.rerun()
-        if c.get("bat") and hen:
-            st.caption("Lịch mỗi ngày cũng đang bật: hẹn 1 lần chạy trước thì hôm đó lịch mỗi ngày không dựng lại.")
     with phai.container(border=True):
         st.markdown("### ⚡ Làm ngay (1 lần)")
-        st.caption("Dựng luôn bây giờ, không đợi giờ hẹn. Lúc xuất video tool điều khiển CapCut: "
-                   "bác đừng đụng chuột / bàn phím. Làm ngay rồi thì lịch hôm nay không dựng lại nữa.")
+        st.caption("Dựng luôn bây giờ. Đang dựng kênh khác thì xếp hàng, kênh đó xong là tới lượt. Lúc xuất video tool "
+                   "điều khiển CapCut: bác đừng đụng chuột / bàn phím.")
         hoi = st.session_state.get(f"{k}_hoi")
-        if dang:
-            st.info("Đang dựng... xem tiến độ bên dưới (bấm Hủy nếu muốn dừng).")
+        if dang_kenh:
+            st.info("Kênh này đang dựng: xem tiến độ ở khung Bộ dựng trên cùng.")
         elif not hoi:
-            if st.button(f"⚡ Làm ngay {tong} video", key=f"{k}_lam_ngay", width="stretch",
-                         disabled=bool(thieu), help=thieu or None):
+            if st.button(f"⚡ Làm ngay {tong} video" + (" (xếp hàng)" if ban else ""), key=f"{k}_lam_ngay",
+                         width="stretch", disabled=bool(thieu), help=thieu or None):
                 st.session_state[f"{k}_hoi"] = True
                 st.rerun()
         else:
-            st.warning(f"Dựng ngay **{tong} video** ({pc}) vào **{kenh}** bây giờ?")
+            st.warning(f"Dựng **{tong} video** ({pc}) vào **{kenh}**" + (f" ngay sau khi xong {td.get('kenh')}?" if ban
+                                                                         else " bây giờ?"))
             x = st.columns(2)
-            if x[0].button("✔ Có, làm ngay", type="primary", key=f"{k}_co", width="stretch"):
+            if x[0].button("✔ Có", type="primary", key=f"{k}_co", width="stretch"):
                 st.session_state.pop(f"{k}_hoi", None)
-                tu_dong.bat_dau_dung(S, pc, ly_do="bấm Làm ngay")
+                if ban or not tu_dong.bat_dau_dung(S, kenh, ly_do="bấm Làm ngay"):
+                    tu_dong.luu_lenh(S, kenh, {**moi, "mot_lan": datetime.now().strftime(tu_dong.FMT)})
                 st.rerun()
             if x[1].button("Thôi", key=f"{k}_thoi", width="stretch"):
                 st.session_state.pop(f"{k}_hoi", None)
                 st.rerun()
+    with st.expander(f"Xoá lệnh của {kenh}"):
+        st.caption("Xoá hẳn lệnh dựng tự động của kênh này (lịch mỗi ngày + hẹn 1 lần). Khuôn CapCut vẫn nhớ.")
+        if st.button(f"🗑 Xoá lệnh {kenh}", key=f"{k}_xoa"):
+            tu_dong.xoa_lenh(S, kenh)
+            st.session_state.pop("tdd_kenh", None)
+            st.rerun()
     from .edit_ui import _job_box
     _job_box("tu_dong_x", "Làm tự động")
     trang_thai_dung()

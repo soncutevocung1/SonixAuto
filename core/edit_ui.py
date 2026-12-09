@@ -1010,8 +1010,10 @@ def _nut_tu_dong(S) -> bool:
     if st.button("✋ Về làm tay từng bước" if auto else "🤖 TỰ ĐỘNG dựng + đăng", key="ev_auto_btn", width="stretch"):
         st.session_state["ev_auto"] = not auto
         st.rerun()
-    bat = [f"{pc} {tu_dong.cai_dung(S, pc)['gio_dung']}" for pc, _ in tu_dong.lich_dung(S)]
-    st.caption(("Đang bật lịch: " + ", ".join(bat)) if bat else "Chưa bật lịch dựng hằng ngày")
+    bat = [f"{k} {c['gio_dung'] if c.get('bat') else c['mot_lan'][11:]}" for k, c in tu_dong.lich_dung(S)]
+    td = tu_dong.tien_do()
+    st.caption((f"▶ Đang dựng {td.get('kenh', '')} {td.get('xong', 0)}/{td.get('tong', '?')} · " if td else "")
+               + (("Lịch: " + ", ".join(bat)) if bat else "Chưa có lịch dựng"))
     return auto
 
 
