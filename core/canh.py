@@ -632,8 +632,34 @@ def chia_cau(loi: str, giay: float) -> list:
 TY_LE_DUNG = 0.45  # anh Sơn muốn nhiều cảnh phun / tưới / rót / pha sản phẩm vào bình, thùng: ~45% số cảnh
 
 
+def _da_dung_path(sp_key):
+    return CANH_DIR / "da_dung" / f"{sp_key}.json"
+
+
+def doc_da_dung(sp_key) -> dict:
+    """Cảnh các video trước đã dùng: {'mo_dau': [video làm cảnh mở đầu], 'doan': [[video, giây bắt đầu]]}."""
+    try:
+        return json.loads(_da_dung_path(sp_key).read_text(encoding="utf-8"))
+    except Exception:
+        return {"mo_dau": [], "doan": []}
+
+
+def ghi_da_dung(sp_key, clips: list):
+    """Nhớ cảnh vừa dùng (30 cảnh mở đầu + 600 đoạn gần nhất) để video sau ưu tiên cảnh khác, không lặp mở đầu."""
+    h = doc_da_dung(sp_key)
+    doan = [c for c in clips if isinstance(c, (list, tuple))]
+    if doan:
+        h["mo_dau"] = (h.get("mo_dau", []) + [doan[0][0]])[-30:]
+    h["doan"] = (h.get("doan", []) + [[c[0], c[1]] for c in doan])[-600:]
+    try:
+        _da_dung_path(sp_key).parent.mkdir(parents=True, exist_ok=True)
+        _da_dung_path(sp_key).write_text(json.dumps(h, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def chon(sp_key: str, cau_list: list, speed: float = 2.0, seed=None, luoi: bool = True, nhip: float = 0,
-         ty_le_dung: float = TY_LE_DUNG) -> list:
+         ty_le_dung: float = TY_LE_DUNG, nho: bool = True) -> list:
     """cau_list = [(câu, số giây trên timeline)] -> clips [(path, src_start, src_len, y)] đủ thời lượng,
     có thể kèm 1 mục {'luoi': [4 x (path, start, len)]} = khung chia 4 ô người dùng.
     Không lặp lại đoạn, không lấy 2 đoạn liền nhau cùng 1 video."""
@@ -648,9 +674,15 @@ def chon(sp_key: str, cau_list: list, speed: float = 2.0, seed=None, luoi: bool 
             if dung_duoc(d):
                 l = d.get("loai") or ("san_pham" if d["sp"] else "ket_qua")
                 kho.setdefault(l, []).append((k, d))
+    h = doc_da_dung(sp_key) if nho else {"mo_dau": [], "doan": []}
+    cu = {}  # đoạn đã dùng ở video trước: càng gần đây càng xếp sau
+    for i, (k, st) in enumerate(h.get("doan", [])):
+        cu[(k, st)] = i + 1
+    mo_cu = set(h.get("mo_dau", []))
     for l in kho:
         rnd.shuffle(kho[l])
-        kho[l].sort(key=lambda x: -x[1].get("dep", 3))  # đẹp trước, cùng điểm thì ngẫu nhiên
+        # chưa dùng trước, rồi đẹp trước (cùng điểm thì ngẫu nhiên); đã dùng thì cái dùng lâu nhất lên trước
+        kho[l].sort(key=lambda x: (cu.get((x[0], x[1]["s"]), 0), -x[1].get("dep", 3)))
     nguoi = [(k, d) for k, v in idx.items() if Path(k).exists() for d in v["doan"] if co_nguoi(d)]
     rnd.shuffle(nguoi)
     # Khung 4 ô: đặt ở câu nói về người dùng (không có thì câu giữa bài); cần 4 video KHÁC nhau
@@ -687,7 +719,17 @@ def chon(sp_key: str, cau_list: list, speed: float = 2.0, seed=None, luoi: bool 
             if l != "su_dung" and ty < ty_le_dung and (not loai_gan or loai_gan[-1] != "su_dung"):
                 thu_tu = ["su_dung"] + [x for x in thu_tu if x != "su_dung"]
             pick = None
-            for tranh in (gan[-4:], gan[-1:]):  # ưu tiên không trùng 4 video gần nhất, hết thì chỉ tránh liền kề
+            if not out and mo_cu:  # cảnh MỞ ĐẦU: tránh video đã làm mở đầu cho các video trước (đỡ lặp đầu video)
+                for ll in thu_tu:
+                    for k, d in kho.get(ll, []):
+                        if k not in mo_cu and (k, d["s"]) not in cu:
+                            pick = (k, d, ll)
+                            break
+                    if pick:
+                        break
+            for tranh in (gan[-4:], gan[-1:]):
+                if pick:
+                    break  # ưu tiên không trùng 4 video gần nhất, hết thì chỉ tránh liền kề
                 for ll in thu_tu:
                     for k, d in kho.get(ll, []):
                         if (k, d["s"]) not in dung and k not in tranh:

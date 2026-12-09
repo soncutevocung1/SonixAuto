@@ -265,6 +265,11 @@ def lam_video(sp_key: str, kb: dict, S: dict, ten: str = "", nhac: str = "", luo
     else:
         log("Chọn cảnh theo từng câu...")
         clips = chon_canh(sp_key, kb, g, S, luoi=luoi, seed=seed)
+        try:  # nhớ cảnh đã dùng -> video sau đổi cảnh mở đầu, ưu tiên cảnh chưa dùng
+            from core import canh
+            canh.ghi_da_dung(sp_key, clips)
+        except Exception:
+            pass
     cho_capcut_tat(log)
     khuon = khuon or khuon_cua(S, kenh)
     log(f"Tạo dự án CapCut từ khuôn '{khuon}'...")
