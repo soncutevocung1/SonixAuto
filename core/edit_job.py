@@ -244,6 +244,12 @@ def main(argv):
                             edit_video.hang_loat(sp, int(n), S, y_tuong=cfg.get("y_tuong", ""),
                                                  nhac=cfg.get("nhac", "none"), luoi=cfg.get("luoi", True), log=log,
                                                  kenh=kenh, files=ra)
+                            thieu = int(n) - len(ra)
+                            if thieu > 0:  # dự án CapCut hỏng (không xuất được) -> dựng video mới thay, cho đủ số
+                                log(f"!! {sp}: thiếu {thieu} video (xuất lỗi) -> dựng {thieu} video mới thay vào")
+                                edit_video.hang_loat(sp, thieu, S, y_tuong=cfg.get("y_tuong", ""),
+                                                     nhac=cfg.get("nhac", "none"), luoi=cfg.get("luoi", True),
+                                                     log=log, kenh=kenh, files=ra)
                     finally:  # lỗi / hủy giữa chừng: video đã xuất vẫn đưa đi đăng
                         ds += [(f, tu_dong.item_cua(S, sp)) for f in ra]
                         ra.clear()
