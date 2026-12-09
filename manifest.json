@@ -1,7 +1,7 @@
 {
- "version": "2.13.28",
- "built_at": "2026-12-09T09:30:22Z",
- "notes": "- Sửa AI viết bài Facebook bị treo: trước đây khi Gemini quá tải tool chờ thử lại tới 6 lần, mỗi lần tới 3 phút. Nay mỗi lần chờ tối đa 50 giây, lỗi thì tự đổi sang model Gemini còn lại, hết cách mới báo lỗi. Áp dụng cho bài tường, nhân bản bài nhóm, mô tả Marketplace, Reels, gợi ý trả lời tin nhắn, từ khóa tìm nhóm. Phần dựng video TikTok không đổi.",
+ "version": "2.13.29",
+ "built_at": "2026-12-09T09:32:38Z",
+ "notes": "- AI viết bài Facebook nhanh hơn khi Gemini 3.8 quá tải (lỗi 503): model vừa lỗi được nghỉ 5 phút, các lượt sau đi thẳng sang model còn lại; bỏ chờ vô ích sau lần thử cuối.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "c122e532b373a995585cb74f0f5ecd9798d286a585da5a5e60e186f309c5c9e2",
-   "size": 66683
+   "sha256": "eb87fed36c84f9f4a5d25efaea020dbf102578813fe28182df1749fbb8c15fb6",
+   "size": 66954
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,7 +75,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "fc06e3a1617782ef57bc0b30c3b862875c303f636310b4c1f16d8542da251e9f",
+   "sha256": "0784f55569a605de3211401a2176dbc89f4fad3eb0474e6303ebbf98a7fecb80",
    "size": 8
   },
   {
@@ -130,8 +130,8 @@
   },
   {
    "path": "core/analyze.py",
-   "sha256": "0071415bb36df88dbc54e70ead74961887ae5d2ab44d94cf491985c86f292f7b",
-   "size": 32085
+   "sha256": "dd89668e0a083ee2378b136e2e6938eb04520cbb4d96773163dfdae10d585248",
+   "size": 32165
   },
   {
    "path": "core/canh.py",
@@ -250,8 +250,8 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "c5e73867b516e08b4d7400e6ebd5baabde459e99d24e0d90abd50e48b0693fac",
-   "size": 23515
+   "sha256": "2bd1a7f36c78da3e06296c0c9f63624e74cdd0c58d32c002988ae2373cd93acc",
+   "size": 23784
   },
   {
    "path": "core/fb_reels.py",

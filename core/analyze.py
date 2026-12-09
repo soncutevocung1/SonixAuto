@@ -146,10 +146,12 @@ def _gemini(content, schema, settings, model, system=SYSTEM, tries=6, timeout=18
         if r.status_code == 429:
             if "perday" in r.text.lower().replace("_", "").replace(" ", ""):
                 raise RuntimeError("Gemini đã HẾT LƯỢT MIỄN PHÍ hôm nay (sau 14-15 giờ chiều giờ VN mới có lại)")
-            time.sleep(min(60, 20 * (attempt + 1)))  # giới hạn theo phút -> chờ rồi thử lại
+            if attempt < tries - 1:
+                time.sleep(min(60, 20 * (attempt + 1)))  # giới hạn theo phút -> chờ rồi thử lại
             continue
         if r.status_code >= 500:
-            time.sleep(10 * (attempt + 1))
+            if attempt < tries - 1:
+                time.sleep(10 * (attempt + 1))
             continue
         if r.status_code in (401, 403):
             raise RuntimeError("Gemini API key sai hoặc chưa bật (vào ⚙️ Cài đặt kiểm tra lại key)")

@@ -55,6 +55,9 @@ GOC = ["mở đầu bằng một tình huống thường gặp ngoài vườn", 
        "nêu một sai lầm hay gặp rồi nói cách tránh", "chia sẻ một mẹo nhỏ làm ngay được", "nhắc việc nên làm trong vài ngày tới"]
 
 
+_HONG = {}  # model AI vừa bị lỗi / quá tải: lúc nào
+
+
 def goi(settings, content, schema, model, system, tries=1, timeout=50):
     """Gọi AI cho Facebook: chờ ngắn (không treo hàng phút), lỗi thì thử model Gemini khác. Hết cách thì báo lỗi."""
     from . import analyze
@@ -62,6 +65,9 @@ def goi(settings, content, schema, model, system, tries=1, timeout=50):
     order = [model]
     if model.startswith("gemini"):
         order += [m for m in ("gemini-3.5-flash-lite", "gemini-3.8-flash") if m != model and m in MODELS and ai_key(settings, m)]
+    now = time.time()
+    tot = [m for m in order if now - _HONG.get(m, 0) > 300]  # model vừa lỗi thì nghỉ 5 phút, khỏi chờ lại
+    order = tot or order
     err = None
     for m in order:
         try:
@@ -70,6 +76,7 @@ def goi(settings, content, schema, model, system, tries=1, timeout=50):
             return analyze._claude(content, schema, settings, m, system=system)
         except Exception as e:
             err = e
+            _HONG[m] = time.time()
     raise err
 
 

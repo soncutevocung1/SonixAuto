@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.29 (BẢN THỬ, chỉ nhánh thử riêng)
+- AI viết bài Facebook nhanh hơn khi Gemini 3.8 quá tải (lỗi 503): model vừa lỗi được nghỉ 5 phút, các lượt sau đi thẳng sang model còn lại; bỏ chờ vô ích sau lần thử cuối.
+
 ## 2.13.28 (BẢN THỬ, chỉ nhánh thử riêng)
 - Sửa AI viết bài Facebook bị treo: trước đây khi Gemini quá tải tool chờ thử lại tới 6 lần, mỗi lần tới 3 phút. Nay mỗi lần chờ tối đa 50 giây, lỗi thì tự đổi sang model Gemini còn lại, hết cách mới báo lỗi. Áp dụng cho bài tường, nhân bản bài nhóm, mô tả Marketplace, Reels, gợi ý trả lời tin nhắn, từ khóa tìm nhóm. Phần dựng video TikTok không đổi.
 
