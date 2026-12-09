@@ -697,6 +697,19 @@ def _khuon(S):
     return co
 
 
+def o_nhan_kenh(S, kenh, cot, key):
+    """Ô nhãn nền vàng của kênh (vd PHÂN BÓN CÀ PHÊ): gõ 1 lần, nhớ riêng từng kênh, làm tay + tự động dùng chung."""
+    if not kenh:
+        return
+    cu = edit_video.nhan_kenh(S, kenh)
+    chu = cot.text_input(f"Nhãn nền vàng cho {kenh}", value=cu, key=key, max_chars=40,
+                         help="Chữ trong ô vàng trên khung (tên kênh). Nhớ riêng từng kênh, dùng chung cho làm tay và "
+                              "tự động. Xoá trống = bỏ nhãn.")
+    if chu != cu:
+        S.setdefault("edit_nhan_kenh", {})[kenh] = chu.strip()
+        save_settings(S)
+
+
 def _project(S, sp, kb, n_ok):
     co_khuon = _khuon(S)
     musics = edit_video.nhac_nen(edit_video.input_root(S))
@@ -727,6 +740,10 @@ def _project(S, sp, kb, n_ok):
     if khuon != khuon_nho:
         S.setdefault("edit_khuon_kenh", {})[kenh or ""] = khuon
         save_settings(S)
+    if kenh:
+        o_nhan_kenh(S, kenh, st, f"ev_nhan_kenh_{kenh}")
+        if kb.get("nhan") is not None:
+            st.caption(f"Video này đang dùng nhãn riêng **{kb['nhan'] or '(bỏ nhãn)'}** (đặt ở tab 1. Kịch bản).")
     loi_khuon = capcut_draft.kiem_khuon(khuon)
     if loi_khuon:
         st.error(f"Khuôn **{khuon}**: {loi_khuon}")

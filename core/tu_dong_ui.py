@@ -360,6 +360,8 @@ def tab_dung(S):
             if khuon != khuon_nho:
                 S.setdefault("edit_khuon_kenh", {})[kenh] = khuon
                 save_settings(S)
+            from .edit_ui import o_nhan_kenh
+            o_nhan_kenh(S, kenh, m1, f"{k}_nhan")
             loi_khuon = capcut_draft.kiem_khuon(khuon)
             if loi_khuon:
                 st.error(f"Khuôn **{khuon}**: {loi_khuon}")
@@ -378,6 +380,8 @@ def tab_dung(S):
         st.markdown("".join([_the(f"{tong} video / lần", "#7c3aed,#db2777"),
                              _the(f"Vào kênh {kenh}", "#0d9488,#22c55e"),
                              ("" if xoay_pc else _the(f"Khuôn {edit_video.khuon_cua(S, kenh)}", "#0ea5e9,#6366f1")),
+                             ("" if xoay_pc else _the(f"Nhãn: {edit_video.nhan_kenh(S, kenh) or 'bỏ nhãn'}",
+                                                      "#eab308,#f59e0b")),
                              _the(f"~{tong * tu_dong.phut_moi_video(pc):.0f} phút", "#f59e0b,#ef4444"),
                              _the("Tắt máy khi xong" if tat else "Không tắt máy", "#475569,#6366f1")]),
                     unsafe_allow_html=True)

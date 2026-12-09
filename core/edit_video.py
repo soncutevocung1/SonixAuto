@@ -179,11 +179,20 @@ def ten_an_toan(s: str) -> str:
 NHIP_MAC_DINH = 1.2  # giây mỗi cảnh trên timeline (mẫu Reup Aff ~1.8 giây; anh Sơn muốn nhiều cảnh hơn)
 
 
-def nhan_cua(kb: dict, S: dict):
-    """Nhãn chữ nhỏ nền vàng của video: riêng video này (kb['nhan']) > mặc định mọi video (Cài đặt) > như khuôn."""
+def nhan_kenh(S: dict, kenh: str = ""):
+    """Nhãn nền vàng của kênh (nhớ riêng từng kênh). Kênh chưa đặt -> tên kênh viết hoa (vd PHÂN BÓN CÀ PHÊ).
+    Không có kênh -> mặc định chung (Cài đặt) > như khuôn."""
+    if kenh:
+        d = S.get("edit_nhan_kenh") or {}
+        return d[kenh] if kenh in d else kenh.upper()
+    return S.get("edit_nhan")
+
+
+def nhan_cua(kb: dict, S: dict, kenh: str = ""):
+    """Nhãn chữ nhỏ nền vàng của video: riêng video này (kb['nhan']) > nhãn của kênh nhận video > mặc định chung."""
     if kb.get("nhan") is not None:
         return kb["nhan"]
-    return S.get("edit_nhan")
+    return nhan_kenh(S, kenh)
 
 
 def nhip_phong_cach(S: dict) -> float:
@@ -206,7 +215,7 @@ def khuon_cua(S: dict, kenh: str = "") -> str:
 
 
 def tao_du_an(sp_key: str, kb: dict, giong_path: str, S: dict, ten: str = "", nhac: str = "", luoi: bool = True,
-              seed=None, nhip: float = None, clips: list = None, khuon: str = "") -> dict:
+              seed=None, nhip: float = None, clips: list = None, khuon: str = "", kenh: str = "") -> dict:
     """Chọn cảnh theo câu thoại (hoặc dùng clips đã duyệt) rồi tạo dự án CapCut.
     nhac: đường dẫn file nhạc, '' = ngẫu nhiên, 'none' = không. nhip: giây mỗi cảnh (None = theo phong cách đang chọn)."""
     from core import canh
@@ -226,7 +235,7 @@ def tao_du_an(sp_key: str, kb: dict, giong_path: str, S: dict, ten: str = "", nh
     ten = ten_an_toan(ten or f"SONIX {kich_ban.SAN_PHAM[sp_key]['ten']} {time.strftime('%d-%m %H%M')}")
     return capcut_draft.tao_du_an(khuon or S.get("edit_template") or TEMPLATE, ten, clips, giong_path, music,
                                   kb["tieu_de"],
-                                  nhan=nhan_cua(kb, S))
+                                  nhan=nhan_cua(kb, S, kenh))
 
 
 def cho_capcut_tat(log=print, phut: int = 30):
@@ -273,7 +282,8 @@ def lam_video(sp_key: str, kb: dict, S: dict, ten: str = "", nhac: str = "", luo
     cho_capcut_tat(log)
     khuon = khuon or khuon_cua(S, kenh)
     log(f"Tạo dự án CapCut từ khuôn '{khuon}'...")
-    r = tao_du_an(sp_key, kb, g, S, ten=ten, nhac=nhac, luoi=luoi, clips=clips, khuon=khuon)
+    log(f"Nhãn nền vàng: {nhan_cua(kb, S, kenh) or '(bỏ nhãn)'}")
+    r = tao_du_an(sp_key, kb, g, S, ten=ten, nhac=nhac, luoi=luoi, clips=clips, khuon=khuon, kenh=kenh)
     log(f"Đã tạo dự án: {r['name']} ({r['duration']:.1f} giây)")
     if kenh:
         xuat([r["name"]], S, kenh, log)
