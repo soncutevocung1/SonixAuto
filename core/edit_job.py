@@ -104,6 +104,8 @@ def kiem_tra_dung(name: str, log=None):
             if dang_huy(name):
                 raise DaHuy()
             time.sleep(1)
+        if dang_huy(name):  # Hủy lúc đang tạm dừng (Hủy cũng bỏ cờ tạm dừng) -> dừng luôn, không làm thêm bước nào
+            raise DaHuy()
         if log:
             log("Chạy tiếp...")
 
