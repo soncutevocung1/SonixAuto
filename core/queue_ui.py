@@ -89,17 +89,17 @@ def _card(j, now, k):
             st.image(th, width="stretch")
         cap = (j.get("caption") or "").strip()
         prod = j.get("cart_name") or ((j.get("products") or [{}])[0].get("name", "") if j.get("products") else "")
-        st.markdown(
-            f'<span class="qx-b" style="background:{col}">{lab}</span>'
-            f'<div class="qx-t">{t:%H:%M} <span class="qx-d">{t:%d/%m}</span></div>' if t else
-            f'<span class="qx-b" style="background:{col}">{lab}</span><div class="qx-t">--:--</div>',
-            unsafe_allow_html=True)
-        shop = j.get("auto_shop") or ""
+        shop = j.get("auto_shop") or ""  # nhãn shop gắn giỏ: để cạnh nhãn trạng thái (dòng tên kênh dài sẽ cắt mất)
         if shop:
             from .tu_dong import ten_ngan
             sh = ten_ngan(shop)
             shop = f'<span class="qx-s" style="background:{"#ea580c" if sh == "NDTC" else "#2563eb"}">{html.escape(sh)}</span>'
-        st.markdown(f'<div class="qx-m"><b>{plat}</b> · {html.escape(j["channel"])}{shop}</div>'
+        st.markdown(
+            f'<span class="qx-b" style="background:{col}">{lab}</span>{shop}'
+            f'<div class="qx-t">{t:%H:%M} <span class="qx-d">{t:%d/%m}</span></div>' if t else
+            f'<span class="qx-b" style="background:{col}">{lab}</span>{shop}<div class="qx-t">--:--</div>',
+            unsafe_allow_html=True)
+        st.markdown(f'<div class="qx-m"><b>{plat}</b> · {html.escape(j["channel"])}</div>'
                     f'<div class="qx-f" title="{html.escape(Path(j["video_path"]).name)}">'
                     f'{html.escape(Path(j["video_path"]).name)}</div>'
                     f'<div class="qx-c">{html.escape(cap) or "<i>(chưa có caption)</i>"}</div>'
