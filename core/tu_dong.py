@@ -491,7 +491,12 @@ def xep_lai(S: dict, kenh: str, log=print) -> int:
         if not chon:
             break
         start = max(bd, datetime.combine(ngay, datetime.min.time()))
-        times = [t for t in sch.plan(len(chon), start, S.get("golden_hours", []), per, gap, d0, d1, False, 1,
+        # hôm nay còn ít giờ (vd dựng xong lúc chiều) -> thu ngắn khoảng cách để vẫn đăng đủ số video trong ngày
+        dau = max(start, datetime.combine(ngay, datetime.min.time()).replace(hour=h0, minute=m0))
+        con_phut = int((datetime.combine(ngay, datetime.min.time()).replace(hour=h1, minute=m1) - dau)
+                       .total_seconds() // 60)
+        g = max(5, min(gap, (con_phut // max(1, len(chon))) // 5 * 5)) if con_phut > 0 else gap
+        times = [t for t in sch.plan(len(chon), start, S.get("golden_hours", []), per, g, d0, d1, False, 1,
                                      taken=taken) if t.date() == ngay]
         if not times:
             ngay += timedelta(days=1)
