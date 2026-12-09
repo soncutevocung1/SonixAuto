@@ -161,17 +161,17 @@ def tab_dung(S):
         if c.get("bat"):
             homnay = tu_dong.lan_hom_nay(pc) or time.strftime("%H:%M") >= gio_s
             toi = ("ngày mai" if homnay else "hôm nay") + f" {gio_s}"
-            st.markdown(_the(f"ĐANG BẬT · lần tới: {toi}", "#16a34a,#22c55e"), unsafe_allow_html=True)
-            st.caption(f"Mỗi ngày đúng {gio_s} app tự dựng {tong} video, xong tự đăng theo TikTok → Tự động. "
-                       "Đổi giờ / số video ở trên là lịch đổi theo luôn.")
+            st.markdown(_the(f"ĐANG BẬT · MỖI NGÀY {gio_s} · lần tới: {toi}", "#16a34a,#22c55e"), unsafe_allow_html=True)
+            st.caption(f"Từ giờ trở đi, ngày nào cũng đúng {gio_s} app tự dựng {tong} video rồi tự đăng (mỗi ngày 1 lần), "
+                       "cho tới khi bác bấm Tắt lịch. Đổi giờ / số video ở trên là lịch đổi theo luôn.")
             if st.button("⏹ Tắt lịch hằng ngày", key=f"{k}_tat_lich", width="stretch"):
                 tu_dong.luu_cai_dung(S, pc, {**moi, "bat": False})
                 st.rerun()
         else:
             st.markdown(_the("CHƯA LÊN LỊCH", "#475569,#64748b"), unsafe_allow_html=True)
-            st.caption(f"Bấm để mỗi ngày đúng {gio_s} app tự dựng {tong} video rồi tự đăng. "
-                       "Đã qua giờ hôm nay thì bắt đầu từ ngày mai.")
-            if st.button(f"📅 Lên lịch: mỗi ngày {gio_s} dựng {tong} video", type="primary", key=f"{k}_len_lich",
+            st.caption(f"Bấm 1 lần là từ giờ trở đi, ngày nào cũng đúng {gio_s} app tự dựng {tong} video rồi tự đăng, "
+                       "tới khi bác tắt. Đã qua giờ hôm nay thì bắt đầu từ ngày mai.")
+            if st.button(f"📅 Lên lịch MỖI NGÀY {gio_s} (từ giờ trở đi) dựng {tong} video", type="primary", key=f"{k}_len_lich",
                          width="stretch", disabled=bool(thieu), help=thieu or None):
                 if time.strftime("%H:%M") >= gio_s and not tu_dong.lan_hom_nay(pc):
                     tu_dong.bo_qua_hom_nay(pc, "lên lịch sau giờ dựng: bắt đầu từ ngày mai")
