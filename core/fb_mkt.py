@@ -75,8 +75,7 @@ def viet_mo_ta(settings, ten_sp, gia, y="", model="") -> tuple:
               "Gồm: sản phẩm là gì, quy cách, dùng cho cây nào (theo hướng dẫn trên nhãn), cách đặt hàng (nhắn em). 80-140 từ, chia đoạn, không hashtag, "
               "không hứa hiệu quả, không số điện thoại.")
     try:
-        fn = analyze._gemini if model.startswith("gemini") else analyze._claude
-        txt = fb_post._sach((fn([{"type": "text", "text": prompt}], fb_post.SCHEMA, settings, model, system=fb_post.SYSTEM).get("bai") or "").strip())
+        txt = fb_post._sach((fb_post.goi(settings, [{"type": "text", "text": prompt}], fb_post.SCHEMA, model, fb_post.SYSTEM).get("bai") or "").strip())
     except Exception as e:
         return "", f"AI lỗi ({str(e)[:60]})"
     bad = caption.check_policy(txt)

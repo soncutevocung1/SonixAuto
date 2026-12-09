@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.13.28 (BẢN THỬ, chỉ nhánh thử riêng)
+- Sửa AI viết bài Facebook bị treo: trước đây khi Gemini quá tải tool chờ thử lại tới 6 lần, mỗi lần tới 3 phút. Nay mỗi lần chờ tối đa 50 giây, lỗi thì tự đổi sang model Gemini còn lại, hết cách mới báo lỗi. Áp dụng cho bài tường, nhân bản bài nhóm, mô tả Marketplace, Reels, gợi ý trả lời tin nhắn, từ khóa tìm nhóm. Phần dựng video TikTok không đổi.
+
 ## 2.13.27 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook: xếp lại thứ tự tab trong tài khoản (Tổng quan, Đăng bài, Messenger, Reels, Marketplace, Thông báo, Quản lý nhóm). Tab Tổng quan thêm khối «Việc đã làm hôm nay» (bài tường, bài nhóm, reels, tin Marketplace). Thẻ Facebook ở Trang chủ hiện số nick, tin chưa đọc và nhóm chờ duyệt.
 

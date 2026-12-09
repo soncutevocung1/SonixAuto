@@ -121,7 +121,7 @@ def _gemini_text(obj) -> str:
     return ""
 
 
-def _gemini(content, schema, settings, model, system=SYSTEM) -> dict:
+def _gemini(content, schema, settings, model, system=SYSTEM, tries=6, timeout=180) -> dict:
     """Gọi Gemini (Google). Gói miễn phí giới hạn lượt/phút, lượt/ngày -> tự chờ khi bị giới hạn theo phút."""
     import requests
     parts = []
@@ -137,8 +137,8 @@ def _gemini(content, schema, settings, model, system=SYSTEM) -> dict:
     headers = {"x-goog-api-key": ai_key(settings, model), "Content-Type": "application/json",
                "Api-Revision": "2026-05-20"}
     last = ""
-    for attempt in range(6):
-        r = requests.post(GEMINI_URL, json=body, headers=headers, timeout=180)
+    for attempt in range(tries):
+        r = requests.post(GEMINI_URL, json=body, headers=headers, timeout=timeout)
         last = f"{r.status_code}: {r.text[:300]}"
         if r.status_code == 400 and "thinking" in r.text.lower() and "generation_config" in body:
             body.pop("generation_config")  # model không nhận mức suy nghĩ -> bỏ đi rồi gửi lại

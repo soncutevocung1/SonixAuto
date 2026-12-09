@@ -350,7 +350,8 @@ def tao_tu_khoa(settings, mo_ta) -> list:
                 "Đưa ra 5-8 cụm từ khóa ngắn (2-5 từ, tiếng Việt có dấu) để tìm nhóm trên Facebook: nhóm nông dân, kỹ thuật trồng, chợ nông sản, "
                 "theo đúng cây trồng và vùng trong mô tả. Không trùng lặp."}]
     try:
-        r = analyze._gemini(content, schema, settings, model, system="Bạn giúp tìm nhóm Facebook nông nghiệp ở Việt Nam.")
+        from . import fb_post
+        r = fb_post.goi(settings, content, schema, model, "Bạn giúp tìm nhóm Facebook nông nghiệp ở Việt Nam.")
         kw = [x.strip() for x in r.get("tu_khoa", []) if x.strip()]
         return (kw or base)[:8]
     except Exception:

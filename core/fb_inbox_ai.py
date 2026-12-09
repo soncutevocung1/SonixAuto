@@ -24,10 +24,8 @@ def goi_y(settings, ten_khach, doan_chat, model="") -> tuple:
               "Viết 1 tin trả lời để hỏi nhu cầu khách, không lặp lại câu đã hỏi.")
     content = [{"type": "text", "text": prompt}]
     try:
-        if model.startswith("gemini"):
-            r = analyze._gemini(content, SCHEMA, settings, model, system=SYSTEM)
-        else:
-            r = analyze._claude(content, SCHEMA, settings, model, system=SYSTEM)
+        from . import fb_post
+        r = fb_post.goi(settings, content, SCHEMA, model, SYSTEM)
         txt = (r.get("tra_loi") or "").strip()
     except Exception as e:
         return random.choice(MAU), f"AI lỗi ({str(e)[:80]}), dùng câu mẫu"

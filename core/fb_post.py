@@ -55,6 +55,24 @@ GOC = ["mở đầu bằng một tình huống thường gặp ngoài vườn", 
        "nêu một sai lầm hay gặp rồi nói cách tránh", "chia sẻ một mẹo nhỏ làm ngay được", "nhắc việc nên làm trong vài ngày tới"]
 
 
+def goi(settings, content, schema, model, system, tries=1, timeout=50):
+    """Gọi AI cho Facebook: chờ ngắn (không treo hàng phút), lỗi thì thử model Gemini khác. Hết cách thì báo lỗi."""
+    from . import analyze
+    from .config import MODELS, ai_key
+    order = [model]
+    if model.startswith("gemini"):
+        order += [m for m in ("gemini-3.5-flash-lite", "gemini-3.8-flash") if m != model and m in MODELS and ai_key(settings, m)]
+    err = None
+    for m in order:
+        try:
+            if m.startswith("gemini"):
+                return analyze._gemini(content, schema, settings, m, system=system, tries=tries, timeout=timeout)
+            return analyze._claude(content, schema, settings, m, system=system)
+        except Exception as e:
+            err = e
+    raise err
+
+
 def viet_bai(settings, chu_de, kieu, model="", gop_y=""):
     """(bài viết, ghi chú). Từ ngữ dễ vi phạm thì tự yêu cầu AI viết lại 1 lần, vẫn dính thì dùng câu mẫu."""
     from .config import NO_AI
@@ -68,10 +86,7 @@ def viet_bai(settings, chu_de, kieu, model="", gop_y=""):
     for lan in range(2):
         content = [{"type": "text", "text": prompt + (f" Bài trước dính từ dễ vi phạm: {', '.join(bad)}. Viết lại, tránh các từ đó." if bad else "")}]
         try:
-            if model.startswith("gemini"):
-                r = analyze._gemini(content, SCHEMA, settings, model, system=SYSTEM)
-            else:
-                r = analyze._claude(content, SCHEMA, settings, model, system=SYSTEM)
+            r = goi(settings, content, SCHEMA, model, SYSTEM)
             txt = (r.get("bai") or "").strip()
         except Exception as e:
             return MAU[0].replace("\\n", "\n"), f"AI lỗi ({str(e)[:80]}), dùng bài mẫu"
@@ -98,7 +113,7 @@ def _soat(settings, txt, model) -> str:
     content = [{"type": "text", "text": "Soát lại bài đăng Facebook sau: sửa lỗi chính tả tiếng Việt, tách các từ bị dính vào nhau, bỏ từ lặp, "
                 "bỏ hashtag. GIỮ NGUYÊN nội dung, ý, giá, tên sản phẩm, giọng văn. Chỉ trả về bài đã sửa.\n\n" + txt}]
     try:
-        r = analyze._gemini(content, SCHEMA, settings, model, system="Bạn là biên tập viên tiếng Việt cẩn thận.")
+        r = goi(settings, content, SCHEMA, model, "Bạn là biên tập viên tiếng Việt cẩn thận.")
         out = _sach((r.get("bai") or "").strip())
         if out and len(out) > len(txt) * 0.6 and not caption.check_policy(out):
             return out
@@ -346,8 +361,7 @@ def nhan_ban(settings, mau, model="") -> tuple:
     for lan in range(2):
         content = [{"type": "text", "text": prompt + (f"\nBản trước dính từ dễ vi phạm: {', '.join(bad)}. Viết lại, tránh các từ đó." if bad else "")}]
         try:
-            fn = analyze._gemini if model.startswith("gemini") else analyze._claude
-            txt = _sach((fn(content, SCHEMA, settings, model, system=SYSTEM).get("bai") or "").strip())
+            txt = _sach((goi(settings, content, SCHEMA, model, SYSTEM).get("bai") or "").strip())
         except Exception as e:
             return mau, f"AI lỗi ({str(e)[:60]}), dùng nguyên bài mẫu"
         bad = caption.check_policy(txt)

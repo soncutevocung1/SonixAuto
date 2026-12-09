@@ -67,8 +67,7 @@ def viet_mo_ta(settings, chu_de, model="") -> tuple:
     prompt = (f"Viết lời mô tả NGẮN (1-3 câu, dưới 45 từ) cho 1 video Reels Facebook về: {chu_de or 'chăm sóc vườn'}. "
               "Câu đầu gây tò mò hoặc nêu vấn đề bà con hay gặp, câu cuối mời bà con bình luận hoặc nhắn em. Không hashtag, không hứa hiệu quả.")
     try:
-        fn = analyze._gemini if model.startswith("gemini") else analyze._claude
-        txt = fb_post._sach((fn([{"type": "text", "text": prompt}], fb_post.SCHEMA, settings, model, system=fb_post.SYSTEM).get("bai") or "").strip())
+        txt = fb_post._sach((fb_post.goi(settings, [{"type": "text", "text": prompt}], fb_post.SCHEMA, model, fb_post.SYSTEM).get("bai") or "").strip())
     except Exception as e:
         return "", f"AI lỗi ({str(e)[:60]})"
     bad = caption.check_policy(txt)
