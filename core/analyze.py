@@ -22,7 +22,7 @@ Nhiệm vụ với mỗi video (bạn được xem các khung hình đánh số)
 1. Nhận diện sản phẩm xuất hiện trong video, so với danh sách sản phẩm và ảnh mẫu được cung cấp. Dựa vào chữ trên nhãn, màu chai/can, dung tích, hình dáng. Phân biệt kỹ can 1 lít và can 5 lít.
    - Nếu video không có sản phẩm nào trong danh sách (video chia sẻ kiến thức, cảnh vườn...) thì product_key = "none".
    - confidence 0-100: 90+ khi đọc rõ chữ trên nhãn; 60-89 khi nhận ra qua màu/hình dáng; dưới 60 khi đoán.
-2. best_frame: số thứ tự khung hình thấy sản phẩm RÕ NHẤT (nhãn đọc được, không mờ, không bị che). Ưu tiên khung có người cầm sản phẩm trên tay. Nếu không có sản phẩm thì chọn khung đẹp, sáng nhất.
+2. best_frame: số thứ tự khung hình thấy sản phẩm RÕ NHẤT (nhãn đọc được, không mờ, không bị che). Ưu tiên khung có người cầm sản phẩm trên tay. Nếu không có sản phẩm thì chọn khung đẹp, sáng nhất. KHÔNG chọn khung có dính mũi tên đỏ (nhãn dán chỉ xuống).
 3. evidence: 1 câu ngắn giải thích vì sao (vd "khung 4 đọc được chữ TC 01 trên chai xanh").
 4. Viết caption TikTok:
    - Giọng miền Nam, mộc mạc, xưng "em", gọi người xem là "bác". Câu ngắn. Không dùng từ tiếng Anh.
@@ -404,6 +404,7 @@ def analyze(job_id, video_path, channel, settings, model, caption_only=False, kn
         return {"caption": res["caption"], "hashtags": ", ".join(res["hashtags"]),
                 "ai_note": "✍️ Đã viết lại caption. " + res["note"]
                 + (f" | ⚠️ Có từ dễ bị bóp: {', '.join(warn)}" if warn else "")}
+    res["best"] = bo_mui_ten(frames, res["best"], settings)
     cover = work / "cover.jpg"
     export_frame(video_path, frames[res["best"]]["t"], str(cover), width=1080)
     _keep_ai(cover)
@@ -413,6 +414,31 @@ def analyze(job_id, video_path, channel, settings, model, caption_only=False, kn
     return {"item_key": res["item_key"], "confidence": res["confidence"], "ai_note": note,
             "caption": res["caption"], "hashtags": ", ".join(res["hashtags"]), "frames": frames,
             "cover_path": str(cover), "products": products, "cart_name": cart}
+
+
+def co_mui_ten(path) -> bool:
+    """Khung hình có dính nhãn dán mũi tên đỏ (hay đặt ở góc dưới bên trái, vùng phụ đề) không.
+    Đo tỉ lệ điểm đỏ rực ở vùng dưới khung: ảnh có mũi tên ~2%, ảnh sạch ~0%."""
+    try:
+        import numpy as np
+        from PIL import Image
+        a = np.asarray(Image.open(path).convert("RGB").resize((224, 398))).astype(int)
+        r, g, b = a[..., 0], a[..., 1], a[..., 2]
+        m = (r > 170) & (g < 80) & (b < 80) & (r - g > 120)
+        h = m.shape[0]
+        return float(m[int(h * .68):int(h * .92)].mean()) * 100 > 0.5
+    except Exception:
+        return False
+
+
+def bo_mui_ten(frames, best, settings) -> int:
+    """Luật nhớ trong app: không lấy khung dính mũi tên đỏ làm ảnh bìa -> lấy khung sạch gần nhất."""
+    if not (settings or {}).get("bia_tranh_mui_ten", True) or not frames:
+        return best
+    if not co_mui_ten(frames[best]["thumb"]):
+        return best
+    sach = [i for i, f in enumerate(frames) if not co_mui_ten(f["thumb"])]
+    return min(sach, key=lambda i: abs(i - best)) if sach else best
 
 
 def _keep_ai(cover):
@@ -533,6 +559,7 @@ def analyze_fb(job_id, video_path, page, settings, model) -> dict:
         res = {"caption": f"Mẹo làm vườn hay, bác xem tới cuối nha 🌱\nTheo dõi {name} để xem mẹo mỗi ngày.",
                "hashtags": fixed or ["lamvuon", "meolamvuon", "nongnghiep"], "best": len(frames) // 2,
                "note": note + "Caption mẫu"}
+    res["best"] = bo_mui_ten(frames, res["best"], settings)
     cover = work / "cover.jpg"
     export_frame(video_path, frames[res["best"]]["t"], str(cover), width=720)
     _keep_ai(cover)

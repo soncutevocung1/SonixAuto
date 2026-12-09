@@ -440,6 +440,12 @@ def tab_dang(S):
         ai0 = c.get("ai") if c.get("ai") in ais else ais[0]
         ai = o[4].selectbox("AI viết caption", ais, index=ais.index(ai0), key="tda_ai",
                             format_func=lambda m: MODELS.get(m, NO_AI_LABEL).split("·")[0].strip())
+        mt = st.toggle("Ảnh bìa: không chọn khung dính mũi tên đỏ", bool(S.get("bia_tranh_mui_ten", True)),
+                       key="tda_mui_ten", help="App tự bỏ các khung có nhãn dán mũi tên đỏ, lấy khung sạch gần nhất "
+                       "làm ảnh bìa (áp dụng cho mọi video, kể cả duyệt tay).")
+        if mt != bool(S.get("bia_tranh_mui_ten", True)):
+            S["bia_tranh_mui_ten"] = mt
+            save_settings(S)
     if not kenh:
         st.info("Chọn kênh đăng trước.")
         return
@@ -547,6 +553,7 @@ def tab_dang(S):
                                                  f"{ps[0].get('name', '')[:40]}") if ps else "⚠ KHÔNG CÓ → video không đăng",
                              "Tên giỏ trên video": tu_dong.ten_gio(S, kenh, k_, cm)})
         st.markdown(f"**Kiểm tra trước khi đăng** · Âm thanh: **{am}** · Người xem: **{VIS.get(cm['nguoi_xem'])}** · "
+                    f"Ảnh bìa: **{'bỏ khung có mũi tên đỏ' if S.get('bia_tranh_mui_ten', True) else 'AI tự chọn'}** · "
                     f"Bắt đầu: **{datetime.strptime(cm['tu_ngay'], '%Y-%m-%d').strftime('%d/%m') if cm.get('tu_ngay') else 'hôm nay'}**")
         if dong:
             st.dataframe(dong, hide_index=True, width="stretch")
