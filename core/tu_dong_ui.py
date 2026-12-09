@@ -155,7 +155,7 @@ def tab_dung(S):
     dang = tu_dong.dang_dung()
     thieu = "chưa chọn kênh" if not kenh else ("chưa có video nào" if not tong else ("" if co_ai else "chưa có AI"))
     gio_s = gio.strftime("%H:%M")
-    trai, phai = st.columns(2)
+    trai, giua, phai = st.columns(3)
     with trai.container(border=True):
         st.markdown("### 📅 Lên lịch hằng ngày")
         if c.get("bat"):
@@ -177,6 +177,33 @@ def tab_dung(S):
                     tu_dong.bo_qua_hom_nay(pc, "lên lịch sau giờ dựng: bắt đầu từ ngày mai")
                 tu_dong.luu_cai_dung(S, pc, {**moi, "bat": True})
                 st.rerun()
+    with giua.container(border=True):
+        st.markdown("### 🕐 Hẹn 1 lần")
+        hen = c.get("mot_lan") or ""
+        if hen:
+            st.markdown(_the(f"ĐÃ HẸN 1 LẦN · {hen[11:]} · {hen[8:10]}/{hen[5:7]}", "#2563eb,#06b6d4"),
+                        unsafe_allow_html=True)
+            st.caption(f"Đúng giờ đó app dựng {tong} video theo cài đặt trên rồi tự đăng, xong tự xoá hẹn. "
+                       "Hôm sau muốn làm nữa thì hẹn lại.")
+            if st.button("✖ Hủy hẹn", key=f"{k}_huy_hen", width="stretch"):
+                tu_dong.luu_cai_dung(S, pc, {**moi, "mot_lan": ""})
+                st.rerun()
+        else:
+            hc = st.columns(2)
+            ngay = hc[0].date_input("Ngày", date.today(), min_value=date.today(),
+                                    max_value=date.today() + timedelta(days=6), format="DD/MM/YYYY", key=f"{k}_hen_ngay")
+            gh = hc[1].time_input("Giờ", gio, step=300, key=f"{k}_hen_gio")
+            luc = datetime.combine(ngay, gh)
+            qua = luc <= datetime.now()
+            ten_ngay = "hôm nay" if ngay == date.today() else ngay.strftime("%d/%m")
+            st.caption("Chỉ chạy 1 lần vào đúng ngày giờ này, không lặp lại." + (" ⚠ Giờ này đã qua." if qua else ""))
+            if st.button(f"🕐 Hẹn {gh.strftime('%H:%M')} {ten_ngay} (1 lần) dựng {tong} video", type="primary",
+                         key=f"{k}_hen", width="stretch", disabled=bool(thieu) or qua or dang,
+                         help=thieu or ("Giờ đã qua" if qua else None)):
+                tu_dong.luu_cai_dung(S, pc, {**moi, "mot_lan": luc.strftime("%Y-%m-%d %H:%M")})
+                st.rerun()
+        if c.get("bat") and hen:
+            st.caption("Lịch mỗi ngày cũng đang bật: hẹn 1 lần chạy trước thì hôm đó lịch mỗi ngày không dựng lại.")
     with phai.container(border=True):
         st.markdown("### ⚡ Làm ngay (1 lần)")
         st.caption("Dựng luôn bây giờ, không đợi giờ hẹn. Lúc xuất video tool điều khiển CapCut: "

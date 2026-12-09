@@ -61,7 +61,8 @@ def cai_dung(S: dict, pc: str) -> dict:
     c.setdefault("sp", {"dam_ca": 10, "tc01": 10, "top_one": 10})
     c.setdefault("nhac", "none")       # nhạc nền trong video CapCut: none = không nhạc, "" = ngẫu nhiên, hoặc đường dẫn
     c.setdefault("kenh", cai(S)["kenh"])
-    c.setdefault("tat_may", False)     # xong hết (video đã lên TikTok hẹn giờ) thì tắt máy
+    c.setdefault("tat_may", False)
+    c.setdefault("mot_lan", "")        # hẹn dựng 1 lần "YYYY-MM-DD HH:MM" (chạy xong tự xoá)     # xong hết (video đã lên TikTok hẹn giờ) thì tắt máy
     return c
 
 
@@ -196,6 +197,21 @@ def chu_ky(S: dict, log=print):
     now = datetime.now()
     from . import edit_job
     from .config import edit_co_ai
+    ban = lambda: dang_dung() or any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")  # noqa: E731
+                                     if f.stem.startswith(("hang_loat", "lam_video", "xuat", "xoay", "cai_khuon")))
+    for pc in list(S.get("edit_tu_dong") or {}):  # HẸN 1 LẦN: tới giờ dựng đúng 1 lần rồi xoá hẹn
+        c = cai_dung(S, pc)
+        hen = c.get("mot_lan") or ""
+        if not hen or now.strftime(FMT) < hen:
+            continue
+        if ban():
+            return  # đang có việc dùng CapCut khác -> đợi xong rồi làm
+        luu_cai_dung(S, pc, {**c, "mot_lan": ""})
+        if not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()) or not edit_co_ai(S):
+            log(f"Tự động ({pc}): bỏ hẹn 1 lần {hen} vì thiếu kênh / số video / AI viết lời")
+            continue
+        bat_dau_dung(S, pc, log, f"hẹn 1 lần {hen[11:]} {hen[8:10]}/{hen[5:7]}")
+        return
     for pc, c in lich_dung(S):
         if not c.get("kenh") or not any(int(v) > 0 for v in c["sp"].values()) or lan_hom_nay(pc):
             continue
@@ -205,8 +221,7 @@ def chu_ky(S: dict, log=print):
             h, m = 21, 0
         if (now.hour, now.minute) < (h, m):
             continue
-        if dang_dung() or any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")
-                              if f.stem.startswith(("hang_loat", "lam_video", "xuat", "xoay", "cai_khuon"))):
+        if ban():
             return  # đang có việc dùng CapCut khác -> đợi xong
         if not edit_co_ai(S):
             bo_qua_hom_nay(pc, "bỏ qua: chưa có AI viết lời")
