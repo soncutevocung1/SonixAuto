@@ -524,9 +524,14 @@ def dang(S, job, che_do="dang", log=print) -> dict:
             try:
                 (_dang_youtube if pf == "youtube" else _dang_shopee)(page, a, job, che_do, res)
             finally:
-                ctx.close()
                 if hidden:
+                    ctx.close()
                     _close(pf, name)
+                else:  # soạn sẵn: chỉ ngắt kết nối, giữ nguyên cửa sổ Chrome để bác bấm Đăng
+                    try:
+                        ctx._b.close()
+                    except Exception:
+                        pass
     except Exception as e:
         res["loi"] = str(e)[:300]
     if che_do == "dang":
