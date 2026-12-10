@@ -62,8 +62,8 @@ TAB_COLORS = ["#2563eb,#06b6d4", "#7c3aed,#db2777", "#0d9488,#22c55e", "#f59e0b,
 NAV_COLORS = {"home": ("#16a34a", "#84cc16", "Khu vườn vui vẻ: việc trong ngày và các khu làm việc"),
               "tiktok": ("#ec4899", "#06b6d4", "Đăng video TikTok tự động, hàng chờ, kênh và sản phẩm"),
               "facebook": ("#1877f2", "#38bdf8", "Đăng bài, Reels, nhóm; theo dõi tương tác và trả lời khách"),
-              "shopee": ("#f97316", "#facc15", "Dành cho Shopee (làm sau)"),
-              "youtube": ("#ef4444", "#f97316", "Dành cho YouTube Shorts (làm sau)"),
+              "shopee": ("#f97316", "#facc15", "Shopee Video: hàng chờ, duyệt, hẹn giờ"),
+              "youtube": ("#ef4444", "#f97316", "YouTube Shorts: hàng chờ, duyệt, hẹn giờ"),
               "edit": ("#7c3aed", "#6366f1", "Dựng video bằng CapCut, lồng tiếng, xuất hàng loạt"),
               "quanly": ("#475569", "#6366f1", "Cài đặt, nhật ký chạy và báo lỗi cho Admin")}
 

@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Máy chủ giao diện chạy lâu nên giữ bản cũ của các file giao diện trong bộ nhớ: file nào vừa đổi trên đĩa thì nạp lại
 # (để cập nhật xong không phải tắt hẳn tool mới thấy giao diện mới).
 import importlib  # noqa: E402
-_UI_MODS = ("ui", "home_ui", "tong_quan", "tg_ui", "fb_parse", "fb_nick", "fb_inbox_ai", "fb_post", "fb_nhom", "fb_ui", "edit_ui", "lich")  # file nào dùng file nào thì đứng sau
+_UI_MODS = ("ui", "home_ui", "tong_quan", "tg_ui", "fb_parse", "fb_nick", "fb_inbox_ai", "fb_post", "fb_nhom", "fb_ui", "vq", "vq_ui", "edit_ui", "lich")  # file nào dùng file nào thì đứng sau
 _mt = sys.modules.setdefault("_sx_mtimes", type(sys)("_sx_mtimes"))
 for _m in _UI_MODS:
     _name = "core." + _m
@@ -837,15 +837,9 @@ if _sec == SEC_EDIT:
     from core import edit_ui, tg_ui
     edit_ui.render(S)
     st.stop()
-if _sec == SEC_YT:
-    with st.container(border=True):
-        st.info("Mục này để dành cho YouTube Shorts (kênh Nhật Ký Sinh Tồn): đăng Shorts, hẹn giờ, theo dõi lượt xem. "
-                "Làm sau khi Facebook xong.")
-    st.stop()
-if _sec == SEC_SHOPEE:
-    with st.container(border=True):
-        st.info("Mục này để dành cho Shopee (đăng sản phẩm, video Shopee Video, theo dõi đơn). "
-                "Làm sau khi Facebook xong.")
+if _sec in (SEC_YT, SEC_SHOPEE):
+    from core import vq_ui
+    vq_ui.render(S, "youtube" if _sec == SEC_YT else "shopee")
     st.stop()
 
 if _sec == SEC_TIKTOK:

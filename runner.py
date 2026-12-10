@@ -572,6 +572,27 @@ def run_task(args):
         time.sleep(8)
 
 
+def run_vq_task(args):
+    """Việc phụ Shopee/YouTube: login:pf:tên | ai:pf:tên | soan:id | dang:id."""
+    from core import vq
+    settings = load_settings()
+    kind, _, rest = args.vq.partition(":")
+    try:
+        if kind == "login":
+            pf, _, name = rest.partition(":")
+            log(f"Đăng nhập {pf} · {name}: " + ("xong ✔" if vq.dang_nhap(settings, pf, name) else "chưa vào được trang quản lý ✖"))
+        elif kind == "ai":
+            pf, _, name = rest.partition(":")
+            n = vq.phan_tich_het(settings, pf, name, log)
+            log(f"AI viết xong {n} video")
+        elif kind in ("soan", "dang"):
+            job = db.get_job(int(rest))
+            r = vq.dang(settings, job, "soan" if kind == "soan" else "dang", log)
+            log(("xong ✔" if r["ok"] else "✖ " + r["loi"]))
+    except Exception as e:
+        log(f"✖ Lỗi Shopee/YouTube: {type(e).__name__}: {e}")
+
+
 def run_fb_task(args):
     """Việc phụ cho nick Facebook cá nhân (chạy ngoài bộ đăng, mở Chrome riêng của nick)."""
     from core import fb_nick
@@ -672,6 +693,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--login")
+    ap.add_argument("--vq")            # việc phụ Shopee/YouTube (login:pf:tên | ai:pf:tên | soan:id | dang:id)
     ap.add_argument("--fb-login")      # đăng nhập nick Facebook cá nhân (mở Chrome của nick)
     ap.add_argument("--fb-doc")        # đọc số liệu nick Facebook (chỉ đọc, không đăng)
     ap.add_argument("--fb-open")       # mở 1 địa chỉ Facebook trong Chrome của nick (kèm --fb-url)
@@ -693,6 +715,9 @@ def main():
     args = ap.parse_args()
     db.init_db()
     stats.init()
+    if args.vq:
+        run_vq_task(args)
+        return
     if args.fb_login or args.fb_doc or args.fb_open or args.fb_thread or args.fb_post or args.fb_nhom_doc or args.fb_nhom_vao or args.fb_nhom_roi or args.fb_nhom_tim or args.fb_nhom_bai or args.fb_mkt or args.fb_reels:
         run_fb_task(args)
         return
@@ -718,6 +743,11 @@ def main():
     _dk.low_priority()  # nhường CPU cho việc khác của bác (Chrome, ffmpeg tool mở cũng nhường theo)
     threading.Thread(target=_beat_forever, name="nhip-tim", daemon=True).start()
     db.reset_stuck()
+    try:
+        from core import vq as _vq
+        _vq.reset_stuck()
+    except Exception as e:
+        log(f"! Lỗi vq.reset_stuck: {e}")
     telegram.clean_records()
     stop_flag = DATA_DIR / "stop_runner.flag"
     stop_flag.unlink(missing_ok=True)
@@ -749,6 +779,11 @@ def main():
             fb_post.tu_dong_nhom(load_settings(), log)
         except Exception as e:
             log(f"! Lỗi bài hẹn giờ Facebook: {e}")
+        try:  # video Shopee / YouTube đã duyệt, tới giờ thì đăng
+            from core import vq
+            vq.chay_den_gio(load_settings(), log)
+        except Exception as e:
+            log(f"! Lỗi đăng Shopee/YouTube: {e}")
         for _ in range(4):
             if stop_flag.exists():  # người dùng bấm "Tắt hẳn tool" trong giao diện
                 stop_flag.unlink(missing_ok=True)

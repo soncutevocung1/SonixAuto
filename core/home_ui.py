@@ -141,7 +141,10 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
             return fb_item[1].split(": ", 1)[-1].capitalize(), ("#4ade80" if fb_item[0] else "#fbbf24")
         return "Chưa nối nick", "#fbbf24"
     if key in ("shopee", "youtube"):
-        return "Sắp khai trương", "#cbd5e1"
+        n, xong, cho, chua = _vq_stat(S, key)
+        if not n:
+            return "Chưa thêm tài khoản", "#cbd5e1"
+        return (f"{chua} tài khoản chưa đăng nhập", "#fbbf24") if chua else (f"{cho} video chờ đăng", "#4ade80")
     if key == "edit":
         return "Sẵn sàng", "#4ade80"
     return (f"{n_err} lỗi cần xem", "#f87171") if n_err else ("Mọi thứ ổn", "#4ade80")
@@ -231,6 +234,28 @@ def _pf_card(c, S):
            f".hv-pf.{nm} .dots i{{animation:{nm}d {dur:.1f}s linear infinite;background:rgba(255,255,255,.4)}}</style>")
     return (f'{css}<div class="hv-pf {nm}">{head}<div class="car"><div class="trk">{"".join(slides)}</div></div>'
             f'<div class="dots">{dots}</div></div>')
+
+
+def _vq_stat(S, pf):
+    """(số tài khoản, đã đăng hôm nay, đang chờ, chưa đăng nhập) cho thẻ Shopee/YouTube."""
+    try:
+        from . import vq
+        accs = vq.accounts(S, pf)
+        hom = datetime.now().strftime("%Y-%m-%d")
+        js = [j for a in accs for j in vq.jobs(pf, a["name"])]
+        return (len(accs), sum(1 for j in js if j["status"] == "vq_xong" and (j.get("updated_at") or "").startswith(hom)),
+                sum(1 for j in js if j["status"] in vq.OPEN), sum(1 for a in accs if not a.get("logged_in")))
+    except Exception:
+        return 0, 0, 0, 0
+
+
+def _vq_card(S, pf, ico, name):
+    n, xong, cho, chua = _vq_stat(S, pf)
+    if not n:
+        return _soon_card(ico, name, "Chưa có tài khoản, bấm vào để thêm")
+    note = f"{cho} video đang chờ" + (f" · {chua} chưa đăng nhập" if chua else "")
+    return (f'<div class="hv-pf"><div class="h"><i>{_ic(ico)}</i>{name}</div><div class="big">{xong}</div><div class="u">{note}</div>'
+            f'<div class="pb"><b style="width:{min(100, xong * 34)}%"></b></div><span class="hv-badge {"off" if chua else ""}">đăng hôm nay</span></div>')
 
 
 def _soon_card(ico, name, note):
@@ -334,8 +359,8 @@ def render(S, alive, goto, start, avatar, render_log=None):
     img = f'<img class="hv-av" src="{avatar}" alt="">' if avatar else '<div class="hv-av"></div>'
     cards = tong_quan.today_cards(S)
     by = {c["key"]: _pf_card(c, S) for c in cards}  # thứ tự: TikTok, Facebook, Shopee, YouTube, Edit video
-    pf_html = (by["tiktok"] + by["facebook"] + _soon_card("shopee", "Shopee", "Sẽ mở sau khi Facebook xong")
-               + _soon_card("youtube", "YouTube", "Shorts kênh Nhật Ký Sinh Tồn") + by["edit"])
+    pf_html = (by["tiktok"] + by["facebook"] + _vq_card(S, "shopee", "shopee", "Shopee")
+               + _vq_card(S, "youtube", "youtube", "YouTube") + by["edit"])
     st.markdown(CSS + _icon_css() + f"""<div class="hv-hero"><div class="hv-top">{img}
 <div class="hv-hi"><div class="hv-date">{wd}, {now:%d/%m/%Y}</div>
 <div class="hv-h1">Chào {name}, buổi {part} nhé!</div><div class="hv-sub">{sub}</div></div>

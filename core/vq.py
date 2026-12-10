@@ -1,0 +1,584 @@
+"""Shopee Video và YouTube Shorts: hàng chờ video giống TikTok (quét video → AI viết nội dung → bác duyệt, xếp giờ → tới giờ tool đăng).
+
+Mỗi tài khoản (1 kênh YouTube, 1 shop Shopee) có 1 hồ sơ Chrome riêng; bác tự đăng nhập, tool không thấy mật khẩu.
+Video lấy RIÊNG từ thư mục của tài khoản, hoặc DÙNG CHUNG: chép từ thư mục 1 kênh TikTok (không đụng file gốc của TikTok).
+
+Trạng thái video dùng tên riêng (vq_*) để bộ đăng TikTok / Facebook không đụng vào:
+  vq_ai (đang chờ AI) → vq_nhap (chờ duyệt) → vq_cho (đã duyệt, chờ tới giờ) → vq_dang → vq_xong | vq_loi | vq_lo (lỡ giờ)
+Cột dùng lại trong bảng jobs: cart_name = tiêu đề YouTube; caption + hashtags = mô tả.
+"""
+import json
+import random
+import re
+import shutil
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from . import db
+from .config import DATA_DIR, FOLDER_DONE, FOLDER_TODO, LOG_DIR, VIDEO_EXTS, load_settings, save_settings, slug
+
+FMT = db.TIME_FMT
+PF = {"youtube": {"ten": "YouTube", "ky": "yt_", "login": "https://studio.youtube.com/", "tối_đa": 3},
+      "shopee": {"ten": "Shopee", "ky": "sp_", "login": "https://banhang.shopee.vn/", "tối_đa": 3}}
+DEFAULT_URL = {"youtube": "https://studio.youtube.com/",
+               "shopee": "https://banhang.shopee.vn/creator-center/insight/video?is_from_login=true"}
+OPEN = ["vq_ai", "vq_nhap", "vq_cho", "vq_dang"]
+LABEL = {"vq_ai": "Đang chờ AI viết", "vq_nhap": "Chờ duyệt", "vq_cho": "Đã duyệt, chờ tới giờ", "vq_dang": "Đang đăng",
+         "vq_xong": "Đã đăng", "vq_loi": "Lỗi", "vq_lo": "Lỡ giờ (chờ bác chọn)"}
+DEBUG_DIR = LOG_DIR / "vq_debug"
+QUA_HAN_PHUT = 180  # lỡ giờ quá 3 tiếng thì không đăng muộn
+
+
+def key(pf, name) -> str:
+    """Tên nội bộ của hồ sơ Chrome (khác kênh TikTok và nick Facebook)."""
+    return PF[pf]["ky"] + slug(name)
+
+
+# ---------------- tài khoản ----------------
+def accounts(S, pf) -> list:
+    return [a for a in S.get("vq_acc", []) if a.get("pf") == pf and a.get("name")]
+
+
+def acc(S, pf, name):
+    return next((a for a in accounts(S, pf) if a["name"] == name), None)
+
+
+def add_acc(S, pf, name, url="") -> str:
+    name = " ".join((name or "").split())
+    if not name:
+        return "Bác nhập tên tài khoản (tự đặt) rồi bấm Thêm."
+    if acc(S, pf, name) or any(key(pf, a["name"]) == key(pf, name) for a in accounts(S, pf)):
+        return f"Đã có tài khoản tên «{name}»."
+    S.setdefault("vq_acc", []).append({"pf": pf, "name": name, "url": url.strip() or DEFAULT_URL[pf], "nguon": "rieng", "folder": "",
+                                      "kenh": "", "giai_doan": ["ĐÃ UP"], "times": "11:30, 19:30", "per_day": PF[pf]["tối_đa"],
+                                      "logged_in": False, "login_at": ""})
+    save_settings(S)
+    return ""
+
+
+def set_acc(S, pf, name, **kw):
+    a = acc(S, pf, name)
+    if a is not None:
+        a.update(kw)
+        save_settings(S)
+
+
+def remove_acc(S, pf, name, delete_profile=False):
+    S["vq_acc"] = [a for a in S.get("vq_acc", []) if not (a.get("pf") == pf and a.get("name") == name)]
+    save_settings(S)
+    try:
+        from . import chrome_kenh
+        chrome_kenh.close_chrome(key(pf, name))
+    except Exception:
+        pass
+    if delete_profile:
+        from .config import PROFILES_DIR
+        shutil.rmtree(PROFILES_DIR / slug(key(pf, name)), ignore_errors=True)
+
+
+def folder(S, a, sub=FOLDER_TODO) -> Path:
+    """Thư mục làm việc của tài khoản (CHƯA UP / ĐÃ UP / VIDEO LỖI)."""
+    if (a.get("folder") or "").strip():
+        base = Path(a["folder"].strip())
+    else:
+        base = Path(S.get("root_folder") or DATA_DIR) / PF[a["pf"]]["ten"].upper() / a["name"]
+    return base / sub
+
+
+def times_of(a) -> list:
+    out = []
+    for x in re.split(r"[,;\s]+", str(a.get("times") or "")):
+        try:
+            out.append(datetime.strptime(x.strip(), "%H:%M").strftime("%H:%M"))
+        except ValueError:
+            pass
+    return sorted(set(out)) or ["11:30", "19:30"]
+
+
+# ---------------- quét video ----------------
+def _natural(p: Path):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", p.stem)]
+
+
+def _known(pf, name) -> set:
+    with db.conn() as c:
+        return {r[0] for r in c.execute("SELECT video_path FROM jobs WHERE platform=? AND channel=?", (pf, name))}
+
+
+def _da_chep_file(pf, name) -> Path:
+    return DATA_DIR / "vq" / f"{key(pf, name)}_da_chep.json"
+
+
+def _doc_da_chep(pf, name) -> set:
+    try:
+        return set(json.loads(_da_chep_file(pf, name).read_text(encoding="utf-8")))
+    except Exception:
+        return set()
+
+
+def chep_chung(S, a) -> int:
+    """Dùng chung: chép video mới từ thư mục kênh TikTok vào CHƯA UP của tài khoản (file gốc giữ nguyên). Trả về số file chép."""
+    from . import channels
+    root = S.get("root_folder")
+    if not (root and a.get("kenh")):
+        return 0
+    da = _doc_da_chep(a["pf"], a["name"])
+    dst = folder(S, a)
+    dst.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for gd in a.get("giai_doan") or [FOLDER_DONE]:
+        src = channels.channel_dir(root, a["kenh"]) / gd
+        if not src.is_dir():
+            continue
+        files = []
+        for p in src.rglob("*"):
+            try:
+                if p.is_file() and p.suffix.lower() in VIDEO_EXTS and time.time() - p.stat().st_mtime > 30:
+                    files.append(p)
+            except OSError:
+                pass
+        for p in sorted(files, key=_natural):
+            k = str(p).lower()
+            if k in da:
+                continue
+            t = dst / f"{p.parent.name}_{p.name}" if p.parent.name != gd else dst / p.name
+            i = 1
+            while t.exists():
+                t = t.with_name(f"{t.stem}_{i}{t.suffix}")
+                i += 1
+            shutil.copy2(p, t)
+            da.add(k)
+            n += 1
+    _da_chep_file(a["pf"], a["name"]).parent.mkdir(parents=True, exist_ok=True)
+    _da_chep_file(a["pf"], a["name"]).write_text(json.dumps(sorted(da), ensure_ascii=False), encoding="utf-8")
+    return n
+
+
+def quet(S, a) -> dict:
+    """Đưa video mới trong CHƯA UP vào hàng chờ AI. Dùng chung thì chép trước. Trả về {chep, them}."""
+    out = {"chep": 0, "them": 0}
+    if a.get("nguon") == "chung":
+        out["chep"] = chep_chung(S, a)
+    d = folder(S, a)
+    if not d.is_dir():
+        d.mkdir(parents=True, exist_ok=True)
+    busy, now = _known(a["pf"], a["name"]), time.time()
+    for p in sorted([p for p in d.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTS], key=_natural):
+        try:
+            if str(p) in busy or now - p.stat().st_mtime < 20:
+                continue
+        except OSError:
+            continue
+        db.add_job(platform=a["pf"], channel=a["name"], video_path=str(p), status="vq_ai", ai_model=S.get("fb_ai_chon") or S.get("ai_model") or "")
+        out["them"] += 1
+    return out
+
+
+def jobs(pf, name, statuses=None) -> list:
+    return db.list_jobs(statuses, pf, name)
+
+
+# ---------------- AI viết nội dung ----------------
+def viet_noi_dung(S, job, log=print) -> str:
+    """AI xem khung hình video và viết tiêu đề + mô tả. Trả về '' nếu ổn, hoặc nội dung lỗi."""
+    from . import analyze, fb_post
+    from .config import MODELS, NO_AI, ai_key
+    pf = job["platform"]
+    model = job.get("ai_model") or ""
+    if model == NO_AI or model not in MODELS or not ai_key(S, model):
+        model = fb_post.fb_model(S)
+    try:
+        r = analyze.analyze_fb(job["id"], job["video_path"], job["channel"], S, model)
+    except Exception as e:
+        db.update_job(job["id"], status="vq_nhap", ai_note=f"Phân tích lỗi: {str(e)[:150]} → bác tự viết nội dung hoặc bấm AI viết lại")
+        return f"{Path(job['video_path']).name}: {e}"
+    note = r.get("ai_note", "")
+    title = note.split("AI: ", 1)[1].split(" |")[0].strip() if "AI: " in note else ""
+    if pf == "youtube":
+        title = (title or Path(job["video_path"]).stem.replace("_", " "))[:95]
+        tags = [t.strip().lstrip("#") for t in (r.get("hashtags") or "").split(",") if t.strip()]
+        if not any(t.lower() == "shorts" for t in tags):
+            tags.append("Shorts")
+        r["hashtags"] = ", ".join(tags[:7])
+    r["cart_name"] = title
+    db.update_job(job["id"], status="vq_nhap", **r)
+    return ""
+
+
+def phan_tich_het(S, pf, name, log=print) -> int:
+    """Viết nội dung cho mọi video đang chờ AI của tài khoản, rồi xếp giờ cho video chưa có giờ."""
+    n = 0
+    for j in jobs(pf, name, ["vq_ai"]):
+        err = viet_noi_dung(S, j, log)
+        log(("✖ " + err) if err else "✔ " + Path(j["video_path"]).name)
+        n += 1
+    a = acc(S, pf, name)
+    if a:
+        xep_gio(S, a)
+    return n
+
+
+# ---------------- xếp giờ ----------------
+def taken(pf, name, exclude=()) -> set:
+    with db.conn() as c:
+        rows = c.execute("SELECT id, scheduled_at FROM jobs WHERE platform=? AND channel=? AND scheduled_at!='' "
+                         "AND status IN ('vq_nhap','vq_cho','vq_dang','vq_xong')", (pf, name)).fetchall()
+    return {r[1] for r in rows if r[0] not in set(exclude)}
+
+
+def next_slots(a, n, start=None, exclude=()) -> list:
+    used = taken(a["pf"], a["name"], exclude)
+    per = int(a.get("per_day") or PF[a["pf"]]["tối_đa"])
+    soon = datetime.now() + timedelta(minutes=30)
+    start = max(start or soon, soon)
+    day, out = start.date(), []
+    for _ in range(400):
+        if len(out) >= n:
+            break
+        dem = sum(1 for u in used if u[:10] == day.strftime("%Y-%m-%d"))
+        for hm in times_of(a):
+            t = datetime.combine(day, datetime.strptime(hm, "%H:%M").time())
+            s_ = t.strftime(FMT)
+            if t >= start and s_ not in used and dem < per:
+                out.append(t)
+                used.add(s_)
+                dem += 1
+                if len(out) >= n:
+                    break
+        day += timedelta(days=1)
+    return out
+
+
+def xep_gio(S, a) -> int:
+    """Xếp giờ cho video chờ duyệt chưa có giờ (nối tiếp sau video có lịch muộn nhất)."""
+    todo = [j for j in jobs(a["pf"], a["name"], ["vq_nhap"]) if not j.get("scheduled_at")]
+    todo.sort(key=lambda j: _natural(Path(j["video_path"])))
+    last = max(taken(a["pf"], a["name"]) or [""])
+    start = datetime.strptime(last, FMT) + timedelta(minutes=1) if last else None
+    slots = next_slots(a, len(todo), start)
+    for j, t in zip(todo, slots):
+        db.update_job(j["id"], scheduled_at=t.strftime(FMT))
+    return len(slots)
+
+
+def xac_nhan(job_id):
+    j = db.get_job(job_id)
+    if j and j["status"] == "vq_nhap" and j.get("scheduled_at"):
+        db.update_job(job_id, status="vq_cho")
+        return True
+    return False
+
+
+def move(S, a, video_path, sub) -> str:
+    src = Path(video_path)
+    if not src.exists():
+        return video_path
+    d = folder(S, a, sub)
+    d.mkdir(parents=True, exist_ok=True)
+    dst, i = d / src.name, 1
+    while dst.exists():
+        dst = d / f"{src.stem}_{i}{src.suffix}"
+        i += 1
+    shutil.move(str(src), str(dst))
+    return str(dst)
+
+
+# ---------------- trình duyệt: đăng nhập và đăng ----------------
+class VqError(Exception):
+    pass
+
+
+def _launch(p, S, k, hidden=False):
+    from . import chrome_kenh, tiktok
+    chrome = tiktok.chrome_exe()
+    if not chrome:
+        raise VqError("Máy chưa có Google Chrome.")
+    chrome_kenh.open_chrome(S, k, chrome, url="about:blank", hidden=hidden)
+    return tiktok.launch(p, S, k, headless=hidden)
+
+
+def _page(ctx):
+    try:
+        for pg in ctx._c.pages:
+            if not pg.is_closed() and pg.url in ("about:blank", "chrome://newtab/", "chrome://new-tab-page/"):
+                ctx._own.append(pg)
+                return pg
+    except Exception:
+        pass
+    return ctx.new_page()
+
+
+def _close(pf, name):
+    try:
+        from . import chrome_kenh
+        chrome_kenh.close_chrome(key(pf, name))
+    except Exception:
+        pass
+
+
+def _pause(a=2.0, b=5.0):
+    time.sleep(random.uniform(a, b))
+
+
+def _shot(page, pf, name, tag):
+    try:
+        DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(DEBUG_DIR / f"{key(pf, name)}_{tag}.png"))
+    except Exception:
+        pass
+
+
+def _het_dang_nhap(page, pf) -> bool:
+    u = page.url.lower()
+    if pf == "youtube":
+        return "accounts.google" in u or "signin" in u or "servicelogin" in u
+    return "/login" in u or "authenticate" in u or "account/login" in u
+
+
+def dang_nhap(S, pf, name):
+    """Mở Chrome của tài khoản tới trang đăng nhập; bác tự đăng nhập xong bấm nút vàng. Trả về ok."""
+    from playwright.sync_api import sync_playwright
+    from . import tiktok
+    a = acc(S, pf, name) or {}
+    with tiktok.ProfileLock(key(pf, name)) as lock, sync_playwright() as p:
+        ctx = _launch(p, S, key(pf, name))
+        page = _page(ctx)
+        try:
+            page.goto(a.get("url") or DEFAULT_URL[pf])
+            tiktok.ask_user(page, f"Đăng nhập {PF[pf]['ten']} cho tài khoản «{name}». Bác tự gõ tài khoản và mật khẩu trong cửa sổ này "
+                                  f"(tool không thấy mật khẩu). Đăng nhập xong, vào được trang quản lý rồi bấm nút vàng →",
+                            "✅ ĐĂNG NHẬP XONG", timeout_min=30, lock=lock)
+            _pause(1.5, 2.5)
+            ok = not _het_dang_nhap(page, pf)
+        finally:
+            ctx.close()
+            _close(pf, name)
+    S2 = load_settings()
+    set_acc(S2, pf, name, logged_in=bool(ok), login_at=datetime.now().strftime("%Y-%m-%d %H:%M") if ok else "")
+    return ok
+
+
+def _go_text(page, text):
+    """Gõ vào ô đang chọn như người: từng đoạn, nghỉ ngẫu nhiên; xuống dòng bằng Enter."""
+    for i, ln in enumerate(text.split("\n")):
+        if i:
+            page.keyboard.press("Enter")
+        j = 0
+        while j < len(ln):
+            n = random.randint(4, 10)
+            page.keyboard.type(ln[j:j + n], delay=random.randint(25, 70))
+            j += n
+            if random.random() < 0.1:
+                time.sleep(random.uniform(0.3, 1.0))
+
+
+def _noi_dung(job) -> tuple:
+    """(tiêu đề, mô tả) cuối cùng gửi lên nền tảng."""
+    tags = " ".join("#" + t.strip().lstrip("#") for t in (job.get("hashtags") or "").split(",") if t.strip())
+    desc = (job.get("caption") or "").strip()
+    if tags:
+        desc = (desc + "\n\n" + tags).strip()
+    return (job.get("cart_name") or "").strip(), desc
+
+
+def _dang_youtube(page, a, job, che_do, res):
+    base = (a.get("url") or DEFAULT_URL["youtube"]).split("?")[0].rstrip("/")
+    if "/channel/" in base:
+        base = base.split("/videos")[0].split("/analytics")[0].split("/content")[0]
+        url = base + "/videos/upload?d=ud"
+    else:
+        url = "https://studio.youtube.com/"
+    page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    _pause(5, 8)
+    if _het_dang_nhap(page, "youtube"):
+        raise VqError("YouTube đòi đăng nhập lại. Bác bấm «Đăng nhập» của tài khoản này rồi thử lại.")
+    if "upload" not in page.url:  # Studio không tự mở hộp tải lên -> bấm nút Tạo > Tải video lên
+        try:
+            page.locator("#create-icon, ytcp-button#create-icon").first.click(timeout=10000)
+            _pause(1, 2)
+            page.locator("#text-item-0, tp-yt-paper-item:has-text('Tải video lên'), tp-yt-paper-item:has-text('Upload video')").first.click(timeout=8000)
+            _pause(2, 3)
+        except Exception:
+            raise VqError("Không mở được hộp tải video lên của YouTube Studio. Bác kiểm tra đường dẫn kênh trong Cài đặt.")
+    try:
+        page.locator('input[type="file"]').first.set_input_files(job["video_path"], timeout=30000)
+    except Exception:
+        raise VqError("Không chèn được video vào YouTube Studio (không thấy ô tải lên).")
+    _pause(6, 10)
+    _shot(page, "youtube", a["name"], "1_tai_len")
+    tieu_de, mo_ta = _noi_dung(job)
+    try:
+        t = page.locator("#title-textarea #textbox, ytcp-social-suggestions-textbox#title-textarea #textbox").first
+        t.click(timeout=20000)
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Delete")
+        _go_text(page, tieu_de[:100])
+        _pause(0.8, 1.6)
+        if mo_ta:
+            d = page.locator("#description-textarea #textbox, ytcp-social-suggestions-textbox#description-textarea #textbox").first
+            d.click(timeout=10000)
+            _go_text(page, mo_ta[:4800])
+    except Exception:
+        res["thieu"].append("tiêu đề/mô tả")
+    try:  # bắt buộc chọn: video không dành cho trẻ em
+        page.locator('[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]').first.click(timeout=10000)
+    except Exception:
+        res["thieu"].append("chọn «không dành cho trẻ em»")
+    try:  # câu hỏi nội dung AI/tổng hợp (nếu YouTube hiện): chọn Không
+        page.locator('[name="VIDEO_HAS_ALTERED_CONTENT_NO"]').first.click(timeout=3000)
+    except Exception:
+        pass
+    _shot(page, "youtube", a["name"], "2_chi_tiet")
+    if che_do == "soan":
+        res["ok"] = True
+        return
+    if res["thieu"]:
+        raise VqError("Chưa điền được: " + ", ".join(res["thieu"]) + ". Không tự đăng, bác dùng «Soạn sẵn» rồi điền nốt.")
+    for _ in range(3):  # Chi tiết → Thành phần video → Kiểm tra → Chế độ hiển thị
+        page.locator("#next-button").first.click(timeout=15000)
+        _pause(2, 3.5)
+    page.locator('[name="PUBLIC"]').first.click(timeout=15000)
+    _pause(1.5, 2.5)
+    _shot(page, "youtube", a["name"], "3_hien_thi")
+    done = page.locator("#done-button").first
+    end = time.time() + 600  # chờ YouTube tải lên và kiểm tra xong (nút Xong sáng lên)
+    while time.time() < end:
+        try:
+            if done.get_attribute("aria-disabled") in (None, "false") and not done.get_attribute("disabled"):
+                break
+        except Exception:
+            pass
+        time.sleep(4)
+    done.click(timeout=20000)
+    _pause(5, 8)
+    _shot(page, "youtube", a["name"], "4_xong")
+    res["ok"] = True
+    try:
+        res["link"] = page.locator('a[href*="youtu.be"], a[href*="/shorts/"], a[href*="watch?v="]').first.get_attribute("href", timeout=4000) or ""
+    except Exception:
+        res["link"] = ""
+
+
+_NUT_TAI = re.compile(r"Đăng video|Tải video|Tải lên|Tạo video|Đăng tải|Upload|Post video|Tạo mới|Thêm video", re.I)
+
+
+def _dang_shopee(page, a, job, che_do, res):
+    page.goto(a.get("url") or DEFAULT_URL["shopee"], wait_until="domcontentloaded", timeout=60000)
+    _pause(6, 10)
+    if _het_dang_nhap(page, "shopee"):
+        raise VqError("Shopee đòi đăng nhập lại (hoặc cần xác minh). Bác bấm «Đăng nhập» của tài khoản này rồi thử lại.")
+    _shot(page, "shopee", a["name"], "1_vao")
+    has_file = page.locator('input[type="file"]').count()
+    if not has_file:  # trang thống kê: tìm nút tải/đăng video
+        try:
+            page.get_by_role("button", name=_NUT_TAI).first.click(timeout=8000)
+        except Exception:
+            try:
+                page.get_by_text(_NUT_TAI).first.click(timeout=8000)
+            except Exception:
+                raise VqError("Chưa tìm thấy nút đăng video Shopee. Bác dán đúng đường dẫn trang ĐĂNG VIDEO vào Cài đặt của tài khoản.")
+        _pause(4, 7)
+    try:
+        page.locator('input[type="file"]').first.set_input_files(job["video_path"], timeout=30000)
+    except Exception:
+        raise VqError("Không chèn được video vào Shopee (không thấy ô tải lên).")
+    _pause(8, 14)
+    _shot(page, "shopee", a["name"], "2_tai_len")
+    tieu_de, mo_ta = _noi_dung(job)
+    text = (tieu_de + "\n" + mo_ta).strip() if tieu_de else mo_ta
+    try:
+        box = page.locator('textarea, [contenteditable="true"], input[type="text"]').first
+        box.click(timeout=15000)
+        _go_text(page, text[:480])
+    except Exception:
+        res["thieu"].append("mô tả")
+    _shot(page, "shopee", a["name"], "3_dien")
+    if che_do == "soan":
+        res["ok"] = True
+        return
+    if res["thieu"]:
+        raise VqError("Chưa điền được: " + ", ".join(res["thieu"]) + ". Không tự đăng, bác dùng «Soạn sẵn» rồi điền nốt.")
+    page.get_by_role("button", name=re.compile(r"^(Đăng|Đăng tải|Đăng video|Post|Publish)$", re.I)).last.click(timeout=20000)
+    _pause(8, 14)
+    _shot(page, "shopee", a["name"], "4_xong")
+    res["ok"] = True
+
+
+def dang(S, job, che_do="dang", log=print) -> dict:
+    """Đăng (hoặc soạn sẵn) 1 video. Trả về {ok, loi, thieu, link}. Đăng xong chuyển file sang ĐÃ UP."""
+    from playwright.sync_api import sync_playwright
+    from . import tiktok
+    pf, name = job["platform"], job["channel"]
+    a = acc(S, pf, name)
+    res = {"ok": False, "loi": "", "thieu": [], "che_do": che_do, "link": ""}
+    try:
+        if not a:
+            raise VqError(f"Không thấy tài khoản «{name}» trong tool.")
+        if not Path(job["video_path"]).exists():
+            raise VqError("Không thấy file video: " + job["video_path"])
+        hidden = che_do == "dang"
+        with tiktok.ProfileLock(key(pf, name)), sync_playwright() as p:
+            ctx = _launch(p, S, key(pf, name), hidden=hidden)
+            page = _page(ctx)
+            try:
+                (_dang_youtube if pf == "youtube" else _dang_shopee)(page, a, job, che_do, res)
+            finally:
+                ctx.close()
+                if hidden:
+                    _close(pf, name)
+    except Exception as e:
+        res["loi"] = str(e)[:300]
+    if che_do == "dang":
+        if res["ok"]:
+            new = move(S, a, job["video_path"], FOLDER_DONE)
+            db.update_job(job["id"], status="vq_xong", video_path=new, result=("Đã đăng " + res.get("link", "")).strip())
+        else:
+            db.update_job(job["id"], status="vq_loi", result=res["loi"])
+    else:
+        db.update_job(job["id"], result=("Đã soạn sẵn trong Chrome, bác bấm Đăng. " if res["ok"] else "") + res["loi"])
+    return res
+
+
+def claim(job_id) -> bool:
+    """Giành việc: chỉ 1 tiến trình được chuyển vq_cho → vq_dang."""
+    with db.conn() as c:
+        cur = c.execute("UPDATE jobs SET status='vq_dang', attempts=attempts+1, updated_at=? WHERE id=? AND status='vq_cho'",
+                        (db.now_str(), job_id))
+        return cur.rowcount == 1
+
+
+def reset_stuck():
+    """Bộ đăng khởi động lại: video đang đăng dở → vq_loi để bác kiểm tra (tránh đăng trùng)."""
+    with db.conn() as c:
+        c.execute("UPDATE jobs SET status='vq_loi', result='Tool bị tắt giữa chừng. Bác mở kênh xem video đã lên chưa; chưa lên thì bấm Đăng lại.' "
+                  "WHERE status='vq_dang'")
+
+
+def chay_den_gio(S, log=print):
+    """Bộ đăng tự động gọi mỗi vòng: video đã duyệt tới giờ thì đăng (mỗi lần 1 video)."""
+    now = datetime.now()
+    hom = now.strftime("%Y-%m-%d")
+    for j in db.list_jobs(["vq_cho"]):
+        if j.get("platform") not in PF or not j.get("scheduled_at"):
+            continue
+        t = datetime.strptime(j["scheduled_at"], FMT)
+        if now < t:
+            continue
+        if (now - t).total_seconds() > QUA_HAN_PHUT * 60:
+            db.update_job(j["id"], status="vq_lo", result=f"Lỡ giờ đăng {j['scheduled_at']} (máy tắt hoặc bộ đăng dừng). Bác chọn dời giờ hoặc đăng bù.")
+            continue
+        a = acc(S, j["platform"], j["channel"])
+        if not a:
+            continue
+        with db.conn() as c:
+            dem = c.execute("SELECT COUNT(*) FROM jobs WHERE platform=? AND channel=? AND status='vq_xong' AND updated_at LIKE ?",
+                            (j["platform"], j["channel"], hom + "%")).fetchone()[0]
+        if dem >= int(a.get("per_day") or PF[j["platform"]]["tối_đa"]):
+            continue
+        if not claim(j["id"]):
+            continue
+        log(f"▶ #{j['id']} {PF[j['platform']]['ten'].upper()} · {j['channel']} · {Path(j['video_path']).name}")
+        r = dang(S, db.get_job(j["id"]), "dang", log)
+        log("  " + ("✔ đã đăng" if r["ok"] else "✖ " + r["loi"]))
+        return
