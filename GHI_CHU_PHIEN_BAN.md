@@ -1,5 +1,10 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.14.2 (BẢN THỬ, chỉ nhánh thử riêng)
+- **Vườn Shopee và Vườn YouTube** làm y như TikTok: 4 tab Đăng video, Duyệt & xác nhận (xếp lịch giờ vàng, đổi ảnh bìa, thao tác hàng loạt), Hàng chờ, Tài khoản & cài đặt. Mỗi tài khoản có sẵn thư mục CHƯA UP, ĐÃ UP, VIDEO LỖI; video lấy riêng hoặc dùng chung với kênh TikTok.
+- **Shopee hẹn giờ ngay trên Shopee**: video đã xác nhận được tải lên sớm (chạy ngầm) và hẹn giờ trên Shopee, tới giờ Shopee tự đăng. Phút làm tròn theo bước 5.
+- YouTube Shorts: tự điền tiêu đề, mô tả, chọn "không dành cho trẻ em", tự tắt bảng "Tải lại trang web?". Soạn sẵn giữ tab mở chờ bác bấm Đăng.
+
 ## 2.14.1
 - OmniVoice: nhận đúng số bản CUDA của driver NVIDIA mới; máy đã cài OmniVoice chỉ cần 8 GB trống để huấn luyện.
 

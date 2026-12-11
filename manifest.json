@@ -1,7 +1,7 @@
 {
- "version": "2.14.1",
- "built_at": "2026-12-11T08:14:57Z",
- "notes": "- OmniVoice: nhận đúng số bản CUDA của driver NVIDIA mới; máy đã cài OmniVoice chỉ cần 8 GB trống để huấn luyện.",
+ "version": "2.14.2",
+ "built_at": "2026-12-11T08:32:45Z",
+ "notes": "- **Vườn Shopee và Vườn YouTube** làm y như TikTok: 4 tab Đăng video, Duyệt & xác nhận (xếp lịch giờ vàng, đổi ảnh bìa, thao tác hàng loạt), Hàng chờ, Tài khoản & cài đặt. Mỗi tài khoản có sẵn thư mục CHƯA UP, ĐÃ UP, VIDEO LỖI; video lấy riêng hoặc dùng chung với kênh TikTok.\n- **Shopee hẹn giờ ngay trên Shopee**: video đã xác nhận được tải lên sớm (chạy ngầm) và hẹn giờ trên Shopee, tới giờ Shopee tự đăng. Phút làm tròn theo bước 5.\n- YouTube Shorts: tự điền tiêu đề, mô tả, chọn \"không dành cho trẻ em\", tự tắt bảng \"Tải lại trang web?\". Soạn sẵn giữ tab mở chờ bác bấm Đăng.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "3c070156db05006861e992ad8dd6941df2d0a322bd0eb573079e04673cb8af82",
-   "size": 69134
+   "sha256": "f440706c27cad6e9b629a30e856171c4fcf9c594ba2df5b55022d6e99ec1acd9",
+   "size": 69922
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,13 +75,13 @@
   },
   {
    "path": "VERSION",
-   "sha256": "164f496efb6f1299fd8994090d7d721f082cb24f5800d3bc6f9480be4333c779",
+   "sha256": "ff61287e4919f74fad1f4a26d45b21b89a89d96e17475420859dde6a84d90f2b",
    "size": 7
   },
   {
    "path": "app.py",
-   "sha256": "a7c1577223873143915fdec964c1be812ba7f491d93e79b7485330f5b02c8f98",
-   "size": 153294
+   "sha256": "cf6b0981738605a464d0a50ae98bd03e775db7f557ae3f0712e7ad8f1911ddc9",
+   "size": 152954
   },
   {
    "path": "assets/icons/capcut.png",
@@ -290,8 +290,8 @@
   },
   {
    "path": "core/home_ui.py",
-   "sha256": "318b3449d9d598dd976d6aa73bd3c3214ef13dd31370df3a550e70a341beece7",
-   "size": 24467
+   "sha256": "5fa9464b8be32a337c61f6dc6b81840c17c7ec2e145919462ea059b8dc20eeb1",
+   "size": 25773
   },
   {
    "path": "core/khuon.py",
@@ -430,8 +430,8 @@
   },
   {
    "path": "core/ui.py",
-   "sha256": "ace9957b01168cf5772d4eece1321044475e9586c8384a7c80172f4c567ee17e",
-   "size": 26640
+   "sha256": "e5775257c4ae8722df22c75ecc43cccd212fe4fb0901e0f6dcae8926b39fe3d4",
+   "size": 26674
   },
   {
    "path": "core/updater.py",
@@ -452,6 +452,16 @@
    "path": "core/video_utils.py",
    "sha256": "6a5b02da9ce6248a9d7f3c734a4b97b87b63d382d5d7a3609cd7799576bf5d44",
    "size": 8032
+  },
+  {
+   "path": "core/vq.py",
+   "sha256": "c46a2f673d04a543b4f3607f5d6deaaea8c6edc634b0c3e7b3dde9b447ec4623",
+   "size": 39764
+  },
+  {
+   "path": "core/vq_ui.py",
+   "sha256": "642e7d09d4cf7ecbb20ddf137563e5723f7e2d99f386d08e2cad7de8c4aaece1",
+   "size": 39398
   },
   {
    "path": "core/worker.py",
@@ -485,8 +495,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "453f4062490bcc1d431eadad6ab9c741e552fb98e09f7ed457f53429d16e5b0d",
-   "size": 39908
+   "sha256": "dcc1f48abf32460b3e192ec1e02cf6abb47904a783a07d8eca9fa581a3dace1f",
+   "size": 41406
   },
   {
    "path": "tao_manifest.py",
