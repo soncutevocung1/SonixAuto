@@ -171,30 +171,146 @@ def _tab_dang(S, pf, accs):
             st.toast("Đã chạy lại phân tích ở nền.")
 
 
-# ---------------- tab 2: Duyệt & xác nhận ----------------
-def _save(jid, field, key):
-    db.update_job(jid, **{field: st.session_state.get(key, "")})
+# ---------------- tab 2: Duyệt & xác nhận (y như TikTok) ----------------
+PER_PAGE = 10
+
+
+def _k(p, jid):
+    return f"vq2{p}_{jid}"
+
+
+def _fresh(jid):
+    """True nếu ô trên màn hình đang khớp bản trong máy (tránh ô cũ còn sót ghi đè nội dung AI vừa viết)."""
+    j = db.get_job(jid)
+    return bool(j) and st.session_state.get(_k("sig", jid)) == j.get("updated_at")
+
+
+def _mark(jid):
+    j = db.get_job(jid)
+    if j:
+        st.session_state[_k("sig", jid)] = j.get("updated_at")
+
+
+def _save(jid, field, p):
+    if not _fresh(jid):
+        return
+    db.update_job(jid, **{field: st.session_state.get(_k(p, jid), "")})
+    _mark(jid)
 
 
 def _save_time(jid):
-    d, t = st.session_state.get(f"vqd_{jid}"), st.session_state.get(f"vqt_{jid}")
+    if not _fresh(jid):
+        return
+    d, t = st.session_state.get(_k("d", jid)), st.session_state.get(_k("t", jid))
     if d and t:
         db.update_job(jid, scheduled_at=datetime.combine(d, t).strftime(FMT), time_by_user=1)
+        _mark(jid)
 
 
 def _init(j):
+    """Đổ nội dung trong máy vào ô. Nội dung trong máy đổi (AI viết xong, xếp lịch...) thì ô cập nhật theo."""
     jid = j["id"]
-    for key, val in ((f"vqti_{jid}", j.get("cart_name") or ""), (f"vqca_{jid}", j.get("caption") or ""),
-                     (f"vqha_{jid}", j.get("hashtags") or "")):
-        st.session_state.setdefault(key, val)
+    if st.session_state.get(_k("sig", jid)) == j.get("updated_at") and _k("ti", jid) in st.session_state:
+        return
+    st.session_state[_k("ti", jid)] = j.get("cart_name") or ""
+    st.session_state[_k("ca", jid)] = j.get("caption") or ""
+    st.session_state[_k("ha", jid)] = j.get("hashtags") or ""
     t = _when(j) or (datetime.now() + timedelta(hours=1)).replace(second=0, microsecond=0)
-    st.session_state.setdefault(f"vqd_{jid}", t.date())
-    st.session_state.setdefault(f"vqt_{jid}", t.time())
+    st.session_state[_k("d", jid)] = t.date()
+    st.session_state[_k("t", jid)] = t.time()
+    st.session_state[_k("sig", jid)] = j.get("updated_at")
 
 
 def _forget(jid):
-    for p in ("vqti_", "vqca_", "vqha_", "vqd_", "vqt_", "vqsel_", "vqplay_"):
-        st.session_state.pop(f"{p}{jid}", None)
+    for p in ("ti", "ca", "ha", "d", "t", "sig", "play"):
+        st.session_state.pop(_k(p, jid), None)
+
+
+def _plan(a):
+    return {"per_day": int(a.get("per_day") or vq.PF[a["pf"]]["tối_đa"]), "gap_min": int(a.get("gap_min") or 120),
+            "start": a.get("p_start") or "07:00", "end": a.get("p_end") or "21:30",
+            "golden_first": bool(a.get("golden_first", True)), "golden_per_slot": int(a.get("golden_per_slot") or 1)}
+
+
+def _xep(S, a, target, start_dt, p):
+    """Xếp giờ như TikTok: ưu tiên giờ vàng, mỗi ngày tối đa N video, cách nhau ít nhất X phút."""
+    from . import schedule as sch
+    ids = {j["id"] for j in target}
+    target = sorted(target, key=lambda j: vq._natural(Path(j["video_path"])))
+    times = sch.plan(len(target), start_dt, S.get("golden_hours") or [], p["per_day"], p["gap_min"], p["start"], p["end"],
+                     p["golden_first"], p["golden_per_slot"], taken=vq.taken(a["pf"], a["name"], exclude=ids))
+    for j, t in zip(target, times):
+        db.update_job(j["id"], scheduled_at=t.strftime(FMT), time_by_user=0)
+        _forget(j["id"])
+    return len(times)
+
+
+def _gold(S, s):
+    from . import schedule as sch
+    try:
+        return " <span class='gold'>giờ vàng</span>" if sch.is_golden(datetime.strptime(s, FMT), S.get("golden_hours") or []) else ""
+    except Exception:
+        return ""
+
+
+def _root(S):
+    return S.get("root_folder", "")
+
+
+def _use_theme(ids, theme, mk):
+    from . import covers as cov
+    ok, err = 0, ""
+    for i in ids:
+        j = db.get_job(i)
+        if not j:
+            continue
+        try:
+            db.update_job(i, cover_path=cov.make_cover(j, theme), cover_by_user=1)
+            _forget(i)
+            ok += 1
+        except Exception as e:
+            err = str(e)[:150]
+    st.session_state[mk] = (f"Đã đặt ảnh bìa «{Path(theme).name}» cho {ok} video." if ok else "") + (f" Lỗi: {err}" if err else "")
+
+
+def _ai_cover(ids, mk):
+    from . import analyze as ana
+    ok = 0
+    for i in ids:
+        j = db.get_job(i)
+        c = ana.ai_cover(j) if j else ""
+        if c:
+            db.update_job(i, cover_path=c, cover_by_user=1)
+            _forget(i)
+            ok += 1
+    st.session_state[mk] = f"Đã trả {ok} video về ảnh bìa AI chọn."
+
+
+def _set_frame(jid, idx):
+    from . import analyze as ana
+    j = db.get_job(jid)
+    db.update_job(jid, cover_path=ana.set_cover(j, idx), cover_by_user=1)
+    _forget(jid)
+
+
+def _upload(S, wkey, nkey, ids, mk):
+    from . import covers as cov
+    files = st.session_state.get(wkey) or []
+    files = files if isinstance(files, list) else [files]
+    st.session_state[nkey] = st.session_state.get(nkey, 0) + 1
+    if not _root(S):
+        st.session_state[mk] = "Chưa có thư mục gốc (tab TikTok > Đăng video) nên chưa lưu được ảnh."
+        return
+    saved, err = [], ""
+    for f in files:
+        try:
+            saved.append(cov.save_upload(_root(S), f.name, f.getvalue()))
+        except Exception as e:
+            err = f"{f.name}: không đọc được ảnh ({str(e)[:80]})"
+    if ids and saved:
+        _use_theme(ids, str(saved[-1]), mk)
+    else:
+        st.session_state[mk] = (f"Đã thêm {len(saved)} ảnh vào thư viện ảnh bìa." if saved else "") + (f" {err}" if err else "")
 
 
 def _tab_duyet(S, pf, accs):
@@ -205,6 +321,8 @@ def _tab_duyet(S, pf, accs):
     if not jobs_all:
         st.info("Chưa có video chờ duyệt. Qua tab **Đăng video** để phân tích.")
         return
+    st.markdown("**Giờ vàng:** " + " · ".join(f"<span class='gold'>{g}</span>" for g in S.get("golden_hours") or []),
+                unsafe_allow_html=True)
     for a in accs:
         jobs = [j for j in jobs_all if j["channel"] == a["name"]]
         if jobs:
@@ -212,51 +330,136 @@ def _tab_duyet(S, pf, accs):
 
 
 def _duyet_acc(S, pf, a, jobs):
+    from . import covers as cov
+    from . import schedule as sch
     name, ck = a["name"], _ak(pf, a["name"])
+    root = _root(S)
+    themes = [str(p) for p in cov.theme_files(root)] if root else []
     st.divider()
     st.header(f"{name} · {len(jobs)} video")
-    with st.expander("Xếp lịch tự động", expanded=False):
-        c = st.columns(3)
-        times = c[0].text_input("Giờ đăng trong ngày", a.get("times", "11:30, 19:30"), key=ck + "_ptm")
-        per = c[1].number_input("Số video/ngày", 1, 10, int(a.get("per_day") or 3), key=ck + "_ppd")
-        d0 = c[2].date_input("Bắt đầu từ ngày", datetime.now().date(), key=ck + "_pd0", format="DD/MM/YYYY")
-        if st.button("Xếp lịch", key=ck + "_pgo", type="primary",
-                     help="Xếp lại giờ cho video chờ duyệt (video bác tự đặt giờ thì giữ nguyên)"):
-            vq.set_acc(S, pf, name, times=times, per_day=int(per))
-            n = vq.xep_lai(S, vq.acc(S, pf, name), d0)
-            for j in jobs:
-                _forget(j["id"])
-            st.toast(f"Đã xếp giờ cho {n} video")
-            st.rerun()
-    sel = [j["id"] for j in jobs if st.session_state.get(f"vqsel_{j['id']}")]
+    sel_ids = [j["id"] for j in jobs if st.session_state.get(_k("sel", j["id"]))]
+    p = _plan(a)
 
+    # ----- Số video từng ngày -----
+    dem = {}
+    for s_ in vq.taken(pf, name):
+        dem[s_[:10]] = dem.get(s_[:10], 0) + 1
+    if dem:
+        days = sorted(dem)[:21]
+        thieu = [d for d in days[1:] if dem[d] < p["per_day"]]
+        with st.expander("Số video từng ngày" + (f" · {len(thieu)} ngày còn thiếu" if thieu else " · đủ"), expanded=False):
+            st.markdown(" ".join(
+                f'<span style="display:inline-block;margin:3px;padding:4px 10px;border-radius:10px;'
+                f'background:{"rgba(190,18,60,.18)" if dem[d] < p["per_day"] else "rgba(4,120,87,.18)"}">'
+                f'{datetime.strptime(d, "%Y-%m-%d"):%d/%m} <b>{dem[d]}/{p["per_day"]}</b></span>' for d in days),
+                unsafe_allow_html=True)
+
+    # ----- Xếp lịch -----
+    with st.expander("Xếp lịch tự động (ưu tiên giờ vàng)", expanded=False):
+        st.caption(f"Cài đặt này **lưu riêng cho {name}**: lần sau tự điền sẵn. Giờ vàng ngoài khung 'Đăng từ - Đến' không dùng.")
+        a1, a2, a3, a4 = st.columns(4)
+        sd = a1.date_input("Từ ngày", datetime.now().date(), key=ck + "_pld", format="DD/MM/YYYY")
+        stt = a2.time_input("Ngày đầu: bắt đầu lúc", sch.round5(datetime.now() + timedelta(minutes=30)).time(),
+                            key=ck + "_plt", step=300)
+        per_day = a3.number_input("Số video/ngày", 1, 30, p["per_day"], key=ck + "_pln")
+        gap = a4.number_input("Cách nhau ít nhất (phút)", 5, 1440, p["gap_min"], 5, key=ck + "_plg")
+        b1, b2, b3, b4 = st.columns(4)
+        w0 = b1.text_input("Mỗi ngày chỉ đăng từ (giờ)", p["start"], key=ck + "_plw0")
+        w1 = b2.text_input("Mỗi ngày đăng đến (giờ)", p["end"], key=ck + "_plw1")
+        gf = b3.checkbox("Ưu tiên giờ vàng", p["golden_first"], key=ck + "_plgf")
+        gps = b4.number_input("Số video mỗi khung giờ vàng", 1, 5, p["golden_per_slot"], key=ck + "_plgp")
+        scope = st.radio("Áp dụng cho", ["all", "sel"], horizontal=True, key=ck + "_plsc",
+                         format_func={"all": "Tất cả video tài khoản này", "sel": f"Video đang chọn ({len(sel_ids)})"}.get)
+        try:
+            bad_w = (datetime.strptime(w0.strip(), "%H:%M") >= datetime.strptime(w1.strip(), "%H:%M")
+                     and "giờ bắt đầu phải nhỏ hơn giờ kết thúc")
+        except ValueError:
+            bad_w = "giờ phải ghi dạng HH:MM, ví dụ 14:50"
+        if bad_w:
+            st.error(f"Khung 'Đăng từ - Đến' chưa đúng: {bad_w}.")
+        else:
+            st.caption(f"Ngày {sd:%d/%m} bắt đầu lúc **{stt:%H:%M}** · các ngày sau đăng từ **{w0.strip()}** đến **{w1.strip()}**.")
+        if st.button("Xếp lịch", key=ck + "_plgo", disabled=bool(bad_w), type="primary"):
+            np_ = dict(per_day=int(per_day), gap_min=int(gap), start=w0.strip(), end=w1.strip(), golden_first=bool(gf),
+                       golden_per_slot=int(gps))
+            vq.set_acc(S, pf, name, per_day=np_["per_day"], gap_min=np_["gap_min"], p_start=np_["start"], p_end=np_["end"],
+                       golden_first=np_["golden_first"], golden_per_slot=np_["golden_per_slot"])
+            target = jobs if scope == "all" else [j for j in jobs if j["id"] in sel_ids]
+            n = _xep(S, a, target, datetime.combine(sd, stt), np_)
+            st.session_state[ck + "_plmsg"] = f"Đã xếp {n} video."
+            st.rerun()
+        rows = {}
+        for j in jobs:
+            if j.get("scheduled_at"):
+                d, t = j["scheduled_at"].split(" ")
+                rows.setdefault(d, []).append(t)
+        if rows:
+            import pandas as pd
+            st.dataframe(pd.DataFrame([{"Ngày": datetime.strptime(d, "%Y-%m-%d").strftime("%d/%m"), "Số video": len(v),
+                                        "Giờ đăng": "  ·  ".join(sorted(v))} for d, v in sorted(rows.items())]),
+                         hide_index=True, width="stretch")
+    m_ = st.session_state.pop(ck + "_plmsg", None)
+    if m_:
+        st.success(m_)
+
+    # ----- Thao tác hàng loạt -----
     def _sel_all(v=True):
         for j in jobs:
-            st.session_state[f"vqsel_{j['id']}"] = v
+            st.session_state[_k("sel", j["id"])] = v
 
-    r = st.columns([1, 1, 1.5, 1.5])
-    r[0].button("Chọn tất cả", key=ck + "_sa", on_click=_sel_all, width="stretch")
-    r[1].button("Bỏ chọn", key=ck + "_sn", on_click=_sel_all, kwargs={"v": False}, width="stretch")
-    if r[2].button("AI viết lại nội dung", key=ck + "_redo", disabled=not sel, width="stretch",
-                   help="Viết lại tiêu đề + mô tả cho video đang chọn"):
-        for i in sel:
+    def _redo(ids):
+        for i in ids:
             db.update_job(i, status="vq_ai")
             _forget(i)
         _spawn(["--vq", f"ai:{pf}:{name}"])
-        st.toast("AI đang viết lại ở nền, bấm F5 sau ít phút.")
-        st.rerun()
-    with r[3].popover(f"Bỏ {len(sel)} video đã chọn", disabled=not sel, width="stretch"):
-        st.write("Chuyển các video đang chọn vào thư mục **VIDEO LỖI** và bỏ khỏi danh sách duyệt?")
-        if st.button("Xác nhận bỏ", key=ck + "_delx", type="primary"):
-            for i in sel:
-                j = db.get_job(i)
-                vq.move(S, a, j["video_path"], FOLDER_ERR)
-                db.delete_jobs([i])
-                _forget(i)
-            st.rerun()
-    for j in jobs:
-        _card_duyet(S, pf, a, j)
 
+    def _bo(ids, move_err=True):
+        for i in ids:
+            j = db.get_job(i)
+            if j and move_err:
+                vq.move(S, a, j["video_path"], FOLDER_ERR)
+            db.delete_jobs([i])
+            _forget(i)
+
+    mk = ck + "_thmsg"
+    with st.container(border=True, key=f"vqbulk_{ck}"):
+        st.markdown(f"**Thao tác hàng loạt** · đang chọn **{len(sel_ids)}/{len(jobs)}** video")
+        r1 = st.columns([1, 1, 1.5, 1.4])
+        r1[0].button("Chọn tất cả", key=ck + "_sa", on_click=_sel_all, width="stretch",
+                     type="primary" if len(sel_ids) == len(jobs) else "secondary")
+        r1[1].button("Bỏ chọn", key=ck + "_sn", on_click=_sel_all, kwargs={"v": False}, width="stretch", disabled=not sel_ids)
+        r1[2].button("AI viết lại tiêu đề & mô tả", key=ck + "_redo", disabled=not sel_ids, width="stretch",
+                     on_click=_redo, args=(sel_ids,), help="Giữ nguyên ảnh bìa và giờ đăng")
+        with r1[3].popover("Bỏ video", disabled=not sel_ids, width="stretch"):
+            st.write(f"Bỏ **{len(sel_ids)}** video đang chọn?")
+            st.button("Chuyển vào VIDEO LỖI", key=ck + "_delx", type="primary", on_click=_bo, args=(sel_ids,))
+            st.button("Chỉ bỏ khỏi danh sách (để lại thư mục)", key=ck + "_del", on_click=_bo, args=(sel_ids, False))
+        st.markdown('<div class="sx-grp" style="--c:#f59e0b">Ảnh bìa</div>', unsafe_allow_html=True)
+        rcv = st.columns([2.2, 1.2, 1.2, 1.4])
+        bth = rcv[0].selectbox("Ảnh bìa có sẵn (theme)", themes or [""], key=ck + "_bth", label_visibility="collapsed",
+                               format_func=lambda x: Path(x).name if x else "(chưa có ảnh theme, tải lên ở Thư viện)")
+        rcv[1].button("Áp dụng ảnh bìa", key=ck + "_btha", disabled=not (sel_ids and themes and bth), width="stretch",
+                      type="primary", on_click=lambda ids=sel_ids, v=bth: _use_theme(ids, v, mk))
+        rcv[2].button("Trả về bìa AI chọn", key=ck + "_baic", disabled=not sel_ids, width="stretch",
+                      on_click=_ai_cover, args=(sel_ids, mk))
+        with rcv[3].popover("Thư viện ảnh bìa", width="stretch"):
+            nk = ck + "_thn"
+            wk = f"{ck}_thup_{st.session_state.get(nk, 0)}"
+            st.file_uploader("Thêm ảnh theme (jpg, png, webp)", type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True,
+                             key=wk, on_change=_upload, args=(S, wk, nk, [], mk))
+            if root:
+                st.caption(f"Dùng chung thư viện ảnh bìa với TikTok: **{cov.cover_dir(root)}**")
+        m2 = st.session_state.pop(mk, None)
+        if m2:
+            st.info(m2)
+
+    # ----- Từng video -----
+    pages = max(1, (len(jobs) + PER_PAGE - 1) // PER_PAGE)
+    pg = st.selectbox("Trang", range(1, pages + 1), key=ck + "_pg") if pages > 1 else 1
+    for j in jobs[(pg - 1) * PER_PAGE: pg * PER_PAGE]:
+        _card_duyet(S, pf, a, j, themes)
+
+    # ----- Xác nhận -----
     def _confirm(ids):
         vq.xep_gio(S, vq.acc(S, pf, name))  # video chưa có giờ -> xếp giờ trước
         n = 0
@@ -264,31 +467,67 @@ def _duyet_acc(S, pf, a, jobs):
             if vq.xac_nhan(i):
                 n += 1
             _forget(i)
+            st.session_state.pop(_k("sel", i), None)
         st.session_state[ck + "_ok"] = n
 
     cc = st.columns(2)
-    cc[0].button(f"Xác nhận đăng {len(sel)} video đã chọn", key=ck + "_cfs", disabled=not sel, on_click=_confirm, args=(sel,))
+    cc[0].button(f"Xác nhận đăng {len(sel_ids)} video đã chọn", key=ck + "_cfs", disabled=not sel_ids,
+                 on_click=_confirm, args=(sel_ids,))
     cc[1].button(f"Xác nhận đăng TẤT CẢ {len(jobs)} video «{name}»", key=ck + "_cfa", type="primary",
                  on_click=_confirm, args=([j["id"] for j in jobs],))
     if st.session_state.get(ck + "_ok"):
         st.success(f"Đã xác nhận {st.session_state.pop(ck + '_ok')} video → tới giờ bộ đăng tự đăng. Theo dõi ở tab Hàng chờ.")
 
 
-def _card_duyet(S, pf, a, j):
+def _card_duyet(S, pf, a, j, themes):
     from .video_utils import make_preview
     from . import analyze as ana
+    from . import covers as cov
     jid = j["id"]
     _init(j)
     with st.container(border=True, key=f"vqcard_{jid}"):
         c0, c1, c2, c3 = st.columns([0.3, 1.25, 2.3, 2.6])
-        c0.checkbox("chọn", key=f"vqsel_{jid}", label_visibility="collapsed")
+        c0.checkbox("chọn", key=_k("sel", jid), label_visibility="collapsed")
         with c1:
             th = _thumb(j)
             if th:
                 st.image(th, width=170)
+                if j.get("cover_path") and cov.theme_name(j["cover_path"]):
+                    st.caption("Bìa theme: " + cov.theme_name(j["cover_path"]))
+            mk = f"vqthmsg_{jid}"
+            m_ = st.session_state.pop(mk, None)
+            if m_:
+                st.info(m_)
+            with st.popover("Đổi ảnh bìa"):
+                _ai = ana.ai_cover(j)
+                if _ai and j.get("cover_path") != _ai:
+                    st.button("Trả về ảnh bìa AI chọn", key=f"vqaic_{jid}", type="primary", on_click=_ai_cover, args=([jid], mk))
+                st.caption("Chọn khung hình đẹp nhất làm ảnh bìa")
+                fr = j.get("frames") or []
+                for r0 in range(0, len(fr), 5):
+                    cc = st.columns(5)
+                    for i in range(r0, min(r0 + 5, len(fr))):
+                        with cc[i - r0]:
+                            if Path(fr[i].get("thumb", "")).exists():
+                                st.image(fr[i]["thumb"], width=90)
+                            st.button("Chọn", key=f"vqcv_{jid}_{i}", on_click=_set_frame, args=(jid, i))
+                st.markdown("**Hoặc dùng ảnh bìa có sẵn (theme)**")
+                if themes:
+                    tc = st.columns([2, 1])
+                    tsel = tc[0].selectbox("Ảnh theme", themes, key=f"vqth_{jid}", format_func=lambda x: Path(x).name,
+                                           label_visibility="collapsed")
+                    tc[0].button("Dùng ảnh này", key=f"vqthb_{jid}", on_click=_use_theme, args=([jid], tsel, mk))
+                    try:
+                        tc[1].image(cov.thumb(tsel), width=80)
+                    except Exception:
+                        pass
+                nk = f"vqthn_{jid}"
+                wk = f"vqthup_{jid}_{st.session_state.get(nk, 0)}"
+                st.file_uploader("Tải ảnh lên, dùng luôn cho video này", type=["jpg", "jpeg", "png", "webp"],
+                                 key=wk, on_change=_upload, args=(S, wk, nk, [jid], mk))
             st.caption(Path(j["video_path"]).name)
             with st.popover("Xem video"):
-                if st.session_state.get(f"vqplay_{jid}"):
+                if st.session_state.get(_k("play", jid)):
                     try:
                         prv = ana.WORK_DIR / str(jid) / "xem_thu.mp4"
                         prv.parent.mkdir(parents=True, exist_ok=True)
@@ -296,27 +535,37 @@ def _card_duyet(S, pf, a, j):
                     except Exception as e:
                         st.error(str(e))
                 else:
-                    st.button("Phát", key=f"vqpl_{jid}", on_click=lambda i=jid: st.session_state.__setitem__(f"vqplay_{i}", True))
+                    st.button("Phát", key=f"vqpl_{jid}", on_click=lambda i=jid: st.session_state.__setitem__(_k("play", i), True))
+            with st.popover("Bỏ video"):
+                st.write("Chuyển video này vào thư mục **VIDEO LỖI** và bỏ khỏi danh sách duyệt?")
+                if st.button("Xác nhận chuyển", key=f"vqdx_{jid}", type="primary"):
+                    vq.move(S, a, j["video_path"], FOLDER_ERR)
+                    db.delete_jobs([jid])
+                    _forget(jid)
+                    st.rerun()
         with c2:
-            st.text_input("Tiêu đề" if pf == "youtube" else "Tiêu đề / dòng đầu", key=f"vqti_{jid}", max_chars=100,
-                          on_change=_save, args=(jid, "cart_name", f"vqti_{jid}"))
             if j.get("ai_note"):
                 st.caption(j["ai_note"])
+            st.text_input("Tiêu đề" if pf == "youtube" else "Tiêu đề / dòng đầu", key=_k("ti", jid), max_chars=100,
+                          on_change=_save, args=(jid, "cart_name", "ti"))
             if j.get("result"):
                 st.caption("Lần soạn gần nhất: " + str(j["result"])[:200])
-            b = st.columns(2)
-            if b[0].button("📝 Soạn sẵn", key=f"vqso_{jid}", width="stretch",
-                           help="Mở Chrome, tải video, điền nội dung rồi chờ bác tự bấm Đăng (để thử trước)"):
+            if st.button("📝 Soạn sẵn", key=f"vqso_{jid}",
+                         help="Mở Chrome, tải video, điền nội dung rồi chờ bác tự bấm Đăng (để thử trước)"):
                 _spawn(["--vq", f"soan:{jid}"])
                 st.toast("Đang mở Chrome soạn sẵn…")
         with c3:
-            st.text_area("Mô tả", key=f"vqca_{jid}", height=105, on_change=_save, args=(jid, "caption", f"vqca_{jid}"))
-            st.text_input("Hashtag (cách nhau dấu phẩy)", key=f"vqha_{jid}", on_change=_save, args=(jid, "hashtags", f"vqha_{jid}"))
+            st.text_area("Mô tả", key=_k("ca", jid), height=105, on_change=_save, args=(jid, "caption", "ca"))
+            st.text_input("Hashtag (cách nhau dấu phẩy)", key=_k("ha", jid), on_change=_save, args=(jid, "hashtags", "ha"))
             cc = st.columns([1.35, 0.9])
-            cc[0].date_input("Ngày đăng", key=f"vqd_{jid}", format="DD/MM/YYYY", on_change=_save_time, args=(jid,))
-            cc[1].time_input("Giờ", key=f"vqt_{jid}", step=300, on_change=_save_time, args=(jid,))
-            t = _when(j)
-            st.caption(f"Lịch: {WD[t.weekday()]} {t:%d/%m %H:%M}" if t else "Chưa có giờ: bấm Xác nhận tool tự xếp giờ.")
+            cc[0].date_input("Ngày đăng", key=_k("d", jid), format="DD/MM/YYYY", on_change=_save_time, args=(jid,))
+            cc[1].time_input("Giờ", key=_k("t", jid), step=300, on_change=_save_time, args=(jid,))
+            if j.get("scheduled_at"):
+                t = _when(j)
+                if t:
+                    st.markdown(f"{WD[t.weekday()]} {t:%d/%m %H:%M}" + _gold(S, j["scheduled_at"]), unsafe_allow_html=True)
+            else:
+                st.caption("Chưa có giờ: bấm Xếp lịch, hoặc bấm Xác nhận tool tự xếp giờ.")
 
 
 # ---------------- tab 3: Hàng chờ ----------------
