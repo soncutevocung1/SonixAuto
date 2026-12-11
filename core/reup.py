@@ -345,9 +345,11 @@ def dich(cau: list, S: dict, chu_de: str = "", log=print) -> list:
         prompt = (f"Dịch {len(cau)} câu thoại video Douyin sau sang tiếng Việt để LỒNG TIẾNG cho nông dân Việt Nam.\n"
                   f"- Giọng miền Nam, tự nhiên như người thật nói, xưng hô «{xh}».\n"
                   "- Mỗi câu dịch KHÔNG vượt số chữ cho phép (để đọc kịp thời gian), được rút gọn ý phụ.\n"
-                  "- Giữ đúng ý chuyên môn (tên bệnh, phân bón, cách làm); đổi đơn vị Trung Quốc sang đơn vị Việt "
-                  "(亩 = sào/công đất, 斤 = nửa ký); bỏ tên thương hiệu, tên shop, số điện thoại, lời kêu gọi mua hàng "
-                  "Trung Quốc.\n- Không thêm câu mới, trả đúng " + str(len(cau)) + " câu theo thứ tự.\n"
+                  "- Giữ đúng ý chuyên môn (tên bệnh, phân bón, cách làm). ĐỔI ĐƠN VỊ và TÍNH LẠI SỐ: 斤 = 0,5 kg "
+                  "(20斤 -> «10 ký»), 公斤 = ký, 亩 ≈ 667 m² (quy ra «1 công đất» = 1.000 m² và nhân số lượng theo, vd "
+                  "20斤/亩 -> «khoảng 15 ký mỗi công»), 元 = tệ (bỏ giá tiền Trung Quốc).\n"
+                  "- Bỏ tên thương hiệu, tên shop, số điện thoại, lời kêu gọi mua hàng / theo dõi kênh Trung Quốc "
+                  "(câu đó dịch thành câu trống \"\" cũng được).\n- Không thêm câu mới, trả đúng " + str(len(cau)) + " câu theo thứ tự.\n"
                   + (f"Chủ đề video: {chu_de}\n" if chu_de else "") + dong)
         try:
             r = _ai_json(prompt, SCHEMA_DICH, S, "Bạn là biên dịch viên Trung - Việt làm lồng tiếng video nông nghiệp.")
@@ -416,7 +418,14 @@ def long_tieng(cau: list, thu_muc: Path, dur: float, S: dict, log=print) -> Path
             continue
         f = gd / f"{i:03d}.mp3"
         if not f.exists() or f.stat().st_size < 500:
-            edit_video.tao_giong(txt, f, S2, log=lambda m: None)
+            try:
+                edit_video.tao_giong(txt, f, S2, log=lambda m: None)
+            except Exception as e:
+                if S2.get("edit_voice_engine") == "mien_phi":
+                    raise
+                log(f"   !! Giọng đã chọn lỗi ({str(e)[:160]}). Chuyển sang giọng miễn phí cho video này.")
+                S2["edit_voice_engine"] = "mien_phi"
+                edit_video.tao_giong(txt, f, S2, log=lambda m: None)
         a = _pcm(f, sr)
         trong = (cau[i + 1]["bd"] if i + 1 < len(cau) else dur) - c["bd"]
         dai = len(a) / sr
