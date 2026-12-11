@@ -595,6 +595,14 @@ def _dang_youtube(page, a, job, che_do, res, hen=None):
     _chon_tep(page, job["video_path"], re.compile(r"Chọn tệp|Chọn file|Select files", re.I), "Không chèn được video vào YouTube Studio.")
     _pause(6, 10)
     _shot(page, "youtube", a["name"], "1_tai_len")
+    try:  # kênh chưa xác minh số điện thoại: YouTube giới hạn số video tải lên mỗi ngày
+        if page.get_by_text(re.compile(r"giới hạn tải video lên hằng ngày|daily upload limit", re.I)).first.is_visible(timeout=2000):
+            raise VqError("YouTube báo kênh đã hết lượt tải video lên trong hôm nay. Bác vào YouTube Studio bấm «Xác minh» "
+                          "(xác minh số điện thoại 1 lần) để được tải nhiều hơn, hoặc đợi 24 giờ, rồi bấm «Đăng lại» cho video này.")
+    except VqError:
+        raise
+    except Exception:
+        pass
     tieu_de, mo_ta = _noi_dung(job)
     try:  # đợi màn «Chi tiết» hiện ra
         page.locator("#title-textarea #textbox, ytcp-social-suggestions-textbox#title-textarea #textbox").first.wait_for(timeout=60000)
