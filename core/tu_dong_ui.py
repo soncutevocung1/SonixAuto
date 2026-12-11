@@ -9,6 +9,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from .chon_kenh import chon_kenh
+
 from . import edit_job, kich_ban, tu_dong
 from . import products as prod
 from .config import save_settings
@@ -298,12 +300,11 @@ def tab_dung(S):
             _the(f"{kk} · {cc['pc']} · {_mo_ta_lich(cc)}",
                  "#16a34a,#22c55e" if (cc.get("bat") or cc.get("mot_lan")) else "#475569,#64748b", nho=True)
             for kk, cc in lenh.items()), unsafe_allow_html=True)
-    nho = st.session_state.get("tdd_kenh") or (next(iter(lenh)) if lenh else "")
-    kenh = st.selectbox(f"Cài lệnh cho kênh ({len(lenh)}/{tu_dong.TOI_DA_KENH} kênh có lệnh)", [""] + kenhs,
-                        index=([""] + kenhs).index(nho) if nho in kenhs else 0,
-                        format_func=lambda x: (x + ("  ✔ đã có lệnh" if x in lenh else "")) if x else "Chọn kênh",
-                        key="tdd_kenh", help="Mỗi kênh 1 lệnh riêng, cài 1 lần là nhớ. Tối đa "
-                        f"{tu_dong.TOI_DA_KENH} kênh. Tới giờ app tự dựng rồi tự đăng vào đúng kênh đó.")
+    nho = next(iter(lenh)) if lenh else ""
+    kenh = chon_kenh(f"Cài lệnh cho kênh ({len(lenh)}/{tu_dong.TOI_DA_KENH} kênh có lệnh)", kenhs, nho, "tdd_kenh_p",
+                     them=lambda x: "✔ đã có lệnh" if x in lenh else "", trong="Bấm 1 kênh để cài lệnh dựng.",
+                     help="Mỗi kênh 1 lệnh riêng, cài 1 lần là nhớ. Tối đa "
+                     f"{tu_dong.TOI_DA_KENH} kênh. Tới giờ app tự dựng rồi tự đăng vào đúng kênh đó.")
     if not kenh:
         trang_thai_dung()
         return
@@ -481,7 +482,7 @@ def tab_dung(S):
         st.caption("Xoá hẳn lệnh dựng tự động của kênh này (lịch mỗi ngày + hẹn 1 lần). Khuôn CapCut vẫn nhớ.")
         if st.button(f"🗑 Xoá lệnh {kenh}", key=f"{k}_xoa"):
             tu_dong.xoa_lenh(S, kenh)
-            st.session_state.pop("tdd_kenh", None)
+            st.session_state.pop("tdd_kenh_p", None)
             st.rerun()
     from .edit_ui import _job_box
     _job_box("tu_dong_x", "Làm tự động")
@@ -554,10 +555,10 @@ def tab_dang(S):
     nho = tu_dong.cai(S)["kenh"]
     with st.container(border=True):
         st.markdown("**1. Kênh & lịch đăng** · mỗi kênh 1 luật đăng riêng, cài 1 lần là nhớ")
-        h = st.columns([2, 1.2, 1.2, 1, 1], vertical_alignment="bottom")
-        kenh = h[0].selectbox("Kênh đăng", [""] + kenhs, index=([""] + kenhs).index(nho) if nho in kenhs else 0,
-                              format_func=lambda x: (x + ("  ✅ đã xác nhận" if tu_dong.da_xac_nhan(S, x) else ""))
-                              if x else "Chọn kênh", key="tda_kenh")
+        kenh = chon_kenh("Kênh đăng", kenhs, nho, "tda_kenh_p",
+                         them=lambda x: "✅ đã xác nhận" if tu_dong.da_xac_nhan(S, x) else "",
+                         trong="Bấm 1 kênh để xem / cài luật đăng.")
+        h = st.columns([0.01, 1.2, 1.2, 1, 1], vertical_alignment="bottom")
         if kenh and kenh != nho:  # nhớ kênh đang xem (không đổi luật của kênh nào)
             S.setdefault("tu_dong", {})["kenh"] = kenh
             save_settings(S)

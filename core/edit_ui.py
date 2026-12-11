@@ -6,6 +6,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from .chon_kenh import chon_kenh
+
 from . import capcut_draft, desktop, edit_job, edit_video, giong, kich_ban, vbee
 from .config import MODELS, NO_AI, save_settings
 
@@ -721,11 +723,11 @@ def _project(S, sp, kb, n_ok):
                           format_func=lambda x: {"": "Ngẫu nhiên", "none": "Không nhạc"}.get(x, Path(x).stem))
     luoi = c[2].checkbox("Khung 4 ô người dùng", value=True, key="ev_grid")
     kenhs = [c["name"] for c in S.get("channels", []) if c.get("enabled", True)]
-    k1, k3 = st.columns([1, 1])
     # 1 kênh chung cho mọi sản phẩm (trước đây nhớ riêng từng sản phẩm -> đổi sản phẩm là lặng lẽ đổi kênh)
     nho = (S.get("edit_kenh") or {}).get("reup", "")
-    kenh = k1.selectbox("Kênh nhận video", [""] + kenhs, index=([""] + kenhs).index(nho) if nho in kenhs else 0,
-                        format_func=lambda x: x or "Chỉ tạo dự án, không tự xuất", key="ev_kenh_reup")
+    kenh = chon_kenh("Kênh nhận video", kenhs, nho, "ev_kenh_reup_p",
+                     trong="Chưa chọn kênh: chỉ tạo dự án CapCut, không tự xuất.")
+    _k1, k3 = st.columns([1, 1])
     if kenh != nho:
         S.setdefault("edit_kenh", {})["reup"] = kenh
         save_settings(S)
@@ -963,9 +965,7 @@ def _xoay_ui(S, ten_pc):
         kenhs = [c["name"] for c in S.get("channels", []) if c.get("enabled", True)]
         nho_k = (S.get("edit_kenh") or {}).get("xoay", "")
         c = st.columns([2, 1, 1])
-        kenh = c[0].selectbox("Kênh nhận video", [""] + kenhs,
-                              index=([""] + kenhs).index(nho_k) if nho_k in kenhs else 0,
-                              format_func=lambda x: x or "— chọn kênh —", key="ev_x_kenh")
+        kenh = chon_kenh("Kênh nhận video", kenhs, nho_k, "ev_x_kenh_p", trong="Bấm 1 kênh để nhận video.")
         if kenh != nho_k:
             S.setdefault("edit_kenh", {})["xoay"] = kenh
             save_settings(S)
