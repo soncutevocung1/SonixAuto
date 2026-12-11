@@ -361,6 +361,13 @@ def _launch(p, S, k, hidden=False):
 def _page(ctx, host=""):
     """Lấy tab làm việc và tự tắt bảng «Tải lại trang web?» (Chrome hay hỏi khi đang tải video lên)."""
     pg = _page0(ctx, host)
+    try:  # Chrome chạy ngầm tự xưng «HeadlessChrome» -> YouTube Studio báo trình duyệt không hỗ trợ; đổi về Chrome thường
+        ua = pg.evaluate("() => navigator.userAgent")
+        if "Headless" in ua:
+            cdp = pg.context.new_cdp_session(pg)
+            cdp.send("Network.setUserAgentOverride", {"userAgent": ua.replace("HeadlessChrome", "Chrome"), "acceptLanguage": "vi-VN,vi"})
+    except Exception:
+        pass
     try:
         pg.on("dialog", lambda d: d.accept())
         pg.add_init_script("window.addEventListener('beforeunload', function (e) { e.stopImmediatePropagation(); }, true);")
