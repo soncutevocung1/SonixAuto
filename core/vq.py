@@ -665,20 +665,36 @@ def _hen_lich_shopee(page, t):
         raise VqError(f"Không đặt được giờ hẹn trên Shopee: lịch không cho chọn ngày {t:%d/%m/%Y}.")
     o.first.click(timeout=5000)
     time.sleep(1)
-    # --- giờ, phút ---
+    # --- giờ, phút (bảng giờ có nút «Xác nhận» ở chân, phải bấm mới ghi) ---
+    page.evaluate("() => { const e = document.querySelector('.eds-react-time-picker'); if (e) e.scrollIntoView({block: 'start'}); }")
+    time.sleep(0.6)
     page.locator(".eds-react-time-picker__input").first.click(timeout=10000)
     panel = page.locator(".eds-react-time-picker__panel").first
     panel.wait_for(state="visible", timeout=10000)
     cot = panel.locator(".eds-react-time-picker__tp-scrollbar")
-    for k, v in ((0, f"{t.hour:02d}"), (1, f"{t.minute:02d}")):
-        b = cot.nth(k).locator(".time-box", has_text=re.compile(rf"^\s*{v}\s*$")).first
-        b.scroll_into_view_if_needed(timeout=5000)
-        b.click(timeout=5000)
+    for k, v, buoc in ((0, t.hour, 1), (1, t.minute, 5)):
+        c = cot.nth(k)
+        b = c.locator(".time-box", has_text=re.compile(rf"^\s*{v:02d}\s*$")).first
+        try:
+            b.click(timeout=5000)
+        except Exception:
+            pass
         time.sleep(0.6)
+        for _ in range(30):  # chưa nhận thì bấm mũi tên lên/xuống của cột cho tới đúng số
+            sel = c.locator(".time-box.selected").first
+            try:
+                cur = int(sel.inner_text(timeout=2000).strip())
+            except Exception:
+                break
+            if cur == v:
+                break
+            c.locator(".btn-op-time.bottom" if cur < v else ".btn-op-time.top").first.click(timeout=3000)
+            time.sleep(0.35)
+    ok = page.locator(".eds-react-time-picker__footer button").first
     try:
-        page.get_by_text("Thời gian đăng bài", exact=True).first.click(timeout=3000)  # đóng bảng chọn
+        ok.click(timeout=5000)
     except Exception:
-        pass
+        ok.evaluate("b => b.click()")
     time.sleep(1)
     ngay, gio = t.strftime("%d-%m-%Y"), t.strftime("%H:%M")
     got = (_o_lich(page, "date").input_value(), _o_lich(page, "time").input_value())
