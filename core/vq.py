@@ -889,6 +889,16 @@ def reset_stuck():
                   "WHERE status='vq_dang'")
 
 
+HET_LUOT = "Chờ kênh mở lại lượt tải lên"
+HET_LUOT_GIO = 3
+
+
+def _cho_luot(j):
+    """Kênh hết lượt tải lên trong ngày: không tính là lỗi, trả video về hàng chờ; bộ đăng nghỉ kênh này 3 tiếng rồi thử lại."""
+    db.update_job(j["id"], status="vq_cho", video_path=j["video_path"],
+                  result=f"{HET_LUOT}: {PF[j['platform']]['ten']} báo đã hết lượt tải video trong ngày. Tool tự thử lại sau {HET_LUOT_GIO} tiếng.")
+
+
 def chay_den_gio(S, log=print):
     """Bộ đăng tự động gọi mỗi vòng (mỗi lần làm 1 video).
     Shopee và YouTube: như TikTok, video đã duyệt được tải lên sớm và HẸN GIỜ ngay trên kênh (tới giờ kênh tự đăng)."""
@@ -900,12 +910,15 @@ def chay_den_gio(S, log=print):
     moc = (now - timedelta(minutes=30)).strftime(FMT)
     with db.conn() as c:  # kênh vừa lỗi trong 30 phút -> tạm ngưng tải hẹn lịch (tránh lỗi dây chuyền cả loạt video)
         hen_loi = {(r[0], r[1]) for r in c.execute("SELECT DISTINCT platform, channel FROM jobs WHERE status='vq_loi' AND updated_at>=?", (moc,))}
+        moc_luot = (now - timedelta(hours=HET_LUOT_GIO)).strftime(FMT)  # kênh hết lượt tải lên trong ngày -> nghỉ vài tiếng rồi thử lại
+        het_luot = {(r[0], r[1]) for r in c.execute("SELECT DISTINCT platform, channel FROM jobs WHERE status='vq_cho' AND result LIKE ? AND updated_at>=?",
+                                                       (HET_LUOT + "%", moc_luot))}
     for j in sorted(db.list_jobs(["vq_cho"]), key=lambda x: x.get("scheduled_at") or ""):
         if j.get("platform") not in PF or not j.get("scheduled_at"):
             continue
         t = datetime.strptime(j["scheduled_at"], FMT)
         a = acc(S, j["platform"], j["channel"])
-        if not a:
+        if not a or (j["platform"], j["channel"]) in het_luot:
             continue
         sp_hen = (t > now + timedelta(minutes=SHOPEE_HEN_SOM)
                   and t <= now + timedelta(days=SHOPEE_HEN_NGAY) and not str(j.get("result") or "").startswith("Không hẹn được"))
@@ -917,7 +930,9 @@ def chay_den_gio(S, log=print):
             log(f"▶ #{j['id']} {PF[j['platform']]['ten'].upper()} · {j['channel']} · {Path(j['video_path']).name} · hẹn {t:%H:%M %d/%m}")
             r = dang(S, db.get_job(j["id"]), "dang", log, hen=t)
             ten = PF[j["platform"]]["ten"]
-            if not r["ok"] and "giờ hẹn" in r["loi"]:  # kênh không nhận giờ hẹn -> để tới giờ đăng thẳng
+            if not r["ok"] and "hết lượt tải" in r["loi"]:
+                _cho_luot(j)
+            elif not r["ok"] and "giờ hẹn" in r["loi"]:  # kênh không nhận giờ hẹn -> để tới giờ đăng thẳng
                 db.update_job(j["id"], status="vq_cho", result=f"Không hẹn được trên {ten}: " + r["loi"] + " → tới giờ tool đăng thẳng.")
             log("  " + (f"✔ đã hẹn trên {ten}" if r["ok"] else "✖ " + r["loi"]))
             return
@@ -935,5 +950,7 @@ def chay_den_gio(S, log=print):
             continue
         log(f"▶ #{j['id']} {PF[j['platform']]['ten'].upper()} · {j['channel']} · {Path(j['video_path']).name}")
         r = dang(S, db.get_job(j["id"]), "dang", log)
+        if not r["ok"] and "hết lượt tải" in r["loi"]:
+            _cho_luot(j)
         log("  " + ("✔ đã đăng" if r["ok"] else "✖ " + r["loi"]))
         return
