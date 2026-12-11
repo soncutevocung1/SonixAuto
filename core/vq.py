@@ -157,23 +157,40 @@ def chep_chung(S, a) -> int:
     return n
 
 
-def quet(S, a) -> dict:
-    """Đưa video mới trong CHƯA UP vào hàng chờ AI. Dùng chung thì chép trước. Trả về {chep, them}."""
-    out = {"chep": 0, "them": 0}
-    if a.get("nguon") == "chung":
-        out["chep"] = chep_chung(S, a)
+def video_moi(S, a) -> list:
+    """Video trong CHƯA UP chưa đưa vào hàng chờ của tài khoản này (xếp theo tên file)."""
     d = folder(S, a)
     if not d.is_dir():
-        d.mkdir(parents=True, exist_ok=True)
+        return []
     busy, now = _known(a["pf"], a["name"]), time.time()
+    out = []
     for p in sorted([p for p in d.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTS], key=_natural):
         try:
             if str(p) in busy or now - p.stat().st_mtime < 20:
                 continue
         except OSError:
             continue
-        db.add_job(platform=a["pf"], channel=a["name"], video_path=str(p), status="vq_ai", ai_model=S.get("fb_ai_chon") or S.get("ai_model") or "")
-        out["them"] += 1
+        out.append(p)
+    return out
+
+
+def them_vao(S, a, paths, model="") -> int:
+    """Đưa các video đã chọn vào hàng chờ AI (trạng thái vq_ai)."""
+    n = 0
+    for p in paths:
+        db.add_job(platform=a["pf"], channel=a["name"], video_path=str(p), status="vq_ai",
+                   ai_model=model or S.get("fb_ai_chon") or S.get("ai_model") or "")
+        n += 1
+    return n
+
+
+def quet(S, a) -> dict:
+    """Đưa video mới trong CHƯA UP vào hàng chờ AI. Dùng chung thì chép trước. Trả về {chep, them}."""
+    out = {"chep": 0, "them": 0}
+    if a.get("nguon") == "chung":
+        out["chep"] = chep_chung(S, a)
+    folder(S, a).mkdir(parents=True, exist_ok=True)
+    out["them"] = them_vao(S, a, video_moi(S, a))
     return out
 
 
