@@ -131,7 +131,8 @@ def nap():
             torch.set_num_threads(os.cpu_count() or 4)
             _model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cpu", dtype=torch.float32)
         _model = load_lora_adapter(_model, os.path.join(GS, "lora"))
-        _prompt = VoiceClonePrompt.load(os.path.join(GS, "giong_son.pt"))
+        pt = os.path.join(GS, "giong.pt")  # giọng huấn luyện bằng app: giong.pt; giọng anh Sơn (cũ): giong_son.pt
+        _prompt = VoiceClonePrompt.load(pt if os.path.exists(pt) else os.path.join(GS, "giong_son.pt"))
     return _model, _prompt
 
 
@@ -237,7 +238,7 @@ def doc(loi, out, speed=1.0, log=print):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--giong", required=True, help="thư mục giọng: có lora\\ và giong_son.pt")
+    ap.add_argument("--giong", required=True, help="thư mục giọng: có lora\\ và giong.pt (hoặc giong_son.pt)")
     ap.add_argument("--text-file", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--speed", type=float, default=1.05)

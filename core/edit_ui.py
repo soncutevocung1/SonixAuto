@@ -1,5 +1,6 @@
 """Tab Edit video: kịch bản (AI học kênh tham khảo) -> giọng (Vbee / miễn phí) -> chọn cảnh -> dự án CapCut."""
 import json
+import os
 import time
 import tempfile
 from pathlib import Path
@@ -198,19 +199,19 @@ def _eleven(S):
 
 
 def _omnivoice(S):
-    from . import giong_cua_toi as omnivoice
+    from . import giong_cua_toi as omnivoice, omni_cai
     c = st.columns(2)
     c[0].text_input("Thư mục OmniVoice", S.get("omnivoice_dir") or omnivoice.THU_MUC_MAC_DINH, key="ev_omni_dir",
-                    on_change=_set, args=(S, "omnivoice_dir", "ev_omni_dir"))
+                    on_change=_set, args=(S, "omnivoice_dir", "ev_omni_dir"),
+                    help="Nơi cài bộ OmniVoice + lưu giọng. Đặt ở ổ còn trống từ 30 GB.")
     c[1].number_input("Tốc độ", 0.7, 1.5, float(S.get("omni_speed") or omnivoice.TOC_DO_MAC_DINH), 0.05,
                       key="ev_omni_speed", on_change=_set, args=(S, "omni_speed", "ev_omni_speed"))
+    d = omnivoice.thu_muc(S)
     ly_do = omnivoice.kiem_tra(S)
-    if ly_do:
-        st.warning(ly_do + ". Máy này sẽ tự dùng Vbee/giọng miễn phí thay.")
-    else:
-        st.caption("Đọc bằng giọng bác đã huấn luyện, chạy trên card đồ họa của máy, không tốn tiền. "
-                   "Mỗi 10 giây giọng mất khoảng 8-10 giây. Lỗi thì tự chuyển sang Vbee (nếu có mã) "
-                   "hoặc giọng miễn phí.")
+    if not ly_do:
+        st.success(f"Đang dùng giọng: **{omnivoice.thu_muc_giong(S).name}** ({omnivoice.thu_muc_giong(S)})")
+        st.caption("Đọc bằng giọng đã huấn luyện, chạy trên card đồ họa của máy, không tốn tiền. Mỗi 10 giây giọng "
+                   "mất khoảng 8-10 giây. Lỗi thì tự chuyển sang Vbee (nếu có mã) hoặc giọng miễn phí.")
         if st.button("Nghe thử giọng của tôi", key="ev_omni_test"):
             out = Path(tempfile.gettempdir()) / "sonix_omni_thu.mp3"
             with st.spinner("Đang đọc thử (lần đầu mất khoảng nửa phút để nạp mô hình)..."):
@@ -220,6 +221,102 @@ def _omnivoice(S):
                     st.audio(str(out))
                 except Exception as e:
                     st.error(str(e))
+    else:
+        st.warning(ly_do + ". Máy này sẽ tự dùng Vbee / giọng miễn phí thay, làm theo 3 bước dưới để có giọng riêng.")
+
+    with st.expander("① Yêu cầu cấu hình máy + kiểm tra máy này", expanded=bool(ly_do)):
+        st.dataframe([{"Mục": k, "Cần": v} for k, v in omni_cai.YEU_CAU], hide_index=True, width="stretch")
+        if st.button("Kiểm tra máy này", key="ev_omni_may") or "omni_may" not in st.session_state:
+            with st.spinner("Đang đo card đồ họa, RAM, ổ đĩa..."):
+                st.session_state["omni_may"] = omni_cai.kiem_tra_may(d)
+        m = st.session_state["omni_may"]
+        st.markdown(f"Máy này: card **{m['gpu'] or 'không có NVIDIA'}**"
+                    + (f" {m['vram']:.0f} GB (CUDA {m['cuda'][0]}.{m['cuda'][1]})" if m["gpu"] else "")
+                    + f" · RAM **{m['ram']:.0f} GB** · ổ {m['o']} trống **{m['o_dia']:.0f} GB**")
+        if m["loi_hl"]:
+            st.error("Máy này CHƯA cài / huấn luyện được:\n\n- " + "\n- ".join(m["loi_hl"]))
+        else:
+            st.success("Máy đủ cấu hình: cài và huấn luyện được.")
+
+    may_ok = not st.session_state.get("omni_may", {}).get("loi_hl", ["?"])
+    with st.expander("② Cài OmniVoice tự động", expanded=bool(ly_do) and not omni_cai.da_cai(d)):
+        st.caption("Bộ OmniVoice nặng khoảng 8-10 GB (PyTorch + mô hình giọng) nên không gói sẵn trong bản cập nhật: "
+                   "bấm nút là app tự tải và cài vào thư mục OmniVoice ở trên (30-60 phút tùy mạng). Đang cài vẫn "
+                   "dùng app bình thường; tắt máy giữa chừng thì bấm lại, bước đã xong sẽ bỏ qua.")
+        _omni_viec(omni_cai, "cai", "⬇ Cài OmniVoice" if not omni_cai.da_cai(d) else "Cài lại / sửa lỗi cài",
+                   [str(d)], disabled=not may_ok)
+        if omni_cai.da_cai(d):
+            st.success("Đã cài OmniVoice trên máy này.")
+
+    with st.expander("③ Giọng: gắn giọng có sẵn hoặc huấn luyện giọng mới", expanded=bool(ly_do)):
+        cach = st.radio("Bác đang có", ["Đã có giọng huấn luyện sẵn", "Huấn luyện giọng mới"], horizontal=True,
+                        key="ev_omni_cach")
+        if cach.startswith("Đã có"):
+            st.caption("Thư mục giọng gồm thư mục **lora** và file **giong.pt** (hoặc giong_son.pt). Chép từ máy đã "
+                       "huấn luyện sang (vd D:\\OmniVoice\\giong_son) rồi dán đường dẫn vào đây.")
+            g = st.text_input("Thư mục giọng", S.get("omni_giong") or str(omnivoice.thu_muc_giong(S)),
+                              key="ev_omni_giong")
+            if st.button("Dùng giọng này", key="ev_omni_dung"):
+                if omnivoice.la_thu_muc_giong(Path(g.strip())):
+                    S["omni_giong"] = g.strip()
+                    save_settings(S)
+                    st.rerun()
+                else:
+                    st.error("Thư mục này không phải thư mục giọng (thiếu lora hoặc giong.pt).")
+        else:
+            ga = omni_cai.ghi_am_dir(d)
+            st.markdown(
+                "**Chuẩn bị dữ liệu:**\n"
+                "1. Ghi âm **30-60 phút** giọng của **chính bác** (hoặc người đã đồng ý cho dùng giọng): đọc kịch bản, "
+                "nói như quay video, giọng tự nhiên. Dùng điện thoại / micro cài áo, phòng yên tĩnh.\n"
+                "2. **1 người nói**, không nhạc nền, không tiếng quạt / xe lớn, không vọng phòng. Video cũ tự quay "
+                "(chỉ có tiếng bác) cũng dùng được.\n"
+                f"3. Chép file (mp3, m4a, wav, mp4...) vào thư mục **{ga}**, nhiều file cũng được.\n"
+                "4. Bấm Huấn luyện: app tự cắt câu, chép lời, loại đoạn ngập ngừng, học giọng (1-2 giờ trên card 6 GB).")
+            ga.mkdir(parents=True, exist_ok=True)
+            k = st.columns([1, 1, 2])
+            if k[0].button("Mở thư mục ghi âm", key="ev_omni_mo"):
+                os.startfile(str(ga))  # noqa
+            files = omni_cai.ds_ghi_am(d)
+            phut = omni_cai.tong_phut(files) if files else 0
+            k[1].metric("Đã có", f"{phut:.0f} phút", f"{len(files)} file")
+            if files and phut < 30:
+                k[2].warning("Nên có từ 30 phút trở lên (tối thiểu 15 phút) để giọng giống.")
+            ten = st.text_input("Tên giọng", "giong_moi", key="ev_omni_ten")
+            dong_y = st.checkbox("Tôi xác nhận đây là giọng của tôi, hoặc người nói đã đồng ý cho tôi dùng giọng "
+                                 "của họ", key="ev_omni_dongy")
+            _omni_viec(omni_cai, "huan_luyen", "🎙 Bắt đầu huấn luyện", [str(d), omni_cai.ten_giong(ten)],
+                       disabled=not (omni_cai.da_cai(d) and files and phut >= 15 and dong_y))
+            if not omni_cai.da_cai(d):
+                st.caption("Cài OmniVoice ở bước ② trước.")
+            kq = omni_cai.ket_qua("huan_luyen")
+            if kq.get("giong") and not omni_cai.dang_chay("huan_luyen"):
+                thu = Path(kq["giong"]) / "thu.wav"
+                if thu.exists():
+                    st.audio(str(thu))
+                if st.button(f"Dùng giọng này: {Path(kq['giong']).name}", key="ev_omni_dung_moi", type="primary"):
+                    S["omni_giong"] = kq["giong"]
+                    save_settings(S)
+                    st.rerun()
+
+
+def _omni_viec(omni_cai, viec, nhan, args, disabled=False):
+    """Nút chạy 1 việc nền (cài / huấn luyện) + nút dừng + log 14 dòng cuối."""
+    chay = omni_cai.dang_chay(viec)
+    c = st.columns([1.4, 1, 3])
+    if chay:
+        c[0].button("⏳ Đang chạy...", key=f"ev_omni_{viec}_dang", disabled=True)
+        if c[1].button("⏹ Dừng", key=f"ev_omni_{viec}_dung"):
+            omni_cai.dung(viec)
+            st.rerun()
+        if c[2].button("Làm mới", key=f"ev_omni_{viec}_moi"):
+            st.rerun()
+    elif c[0].button(nhan, key=f"ev_omni_{viec}", type="primary", disabled=disabled):
+        omni_cai.bat_dau(viec, *args)
+        st.rerun()
+    dong = omni_cai.doc_log(viec)
+    if dong:
+        st.code("\n".join(dong), language=None)
 
 
 def _voice_settings(S):

@@ -1,7 +1,7 @@
 {
- "version": "2.13.30",
- "built_at": "2026-12-09T09:47:15Z",
- "notes": "- Facebook: nút Đăng tự động, Hẹn giờ, Tạo chiến dịch (Marketplace, Reels cũng vậy) không còn bị xám khi chưa tick ô xác nhận. Bấm vào thì hiện nhắc rõ phải tick ô nào. Trước đây nút xám mà không nói lý do.\n- Đăng bài vào nhóm giờ kèm ảnh: có ô chọn ảnh riêng, hoặc dùng luôn ảnh đang chọn ở khung đăng tường. Ảnh lưu cố định cho chiến dịch dùng nhiều ngày. Chế độ đăng tự động mà chèn ảnh không được thì dừng, không đăng bài mất ảnh.",
+ "version": "2.14.0",
+ "built_at": "2026-12-11T08:13:27Z",
+ "notes": "- **Tự động dựng + đăng theo từng kênh** (tối đa 5 kênh/ngày): mỗi kênh có lệnh riêng (Lên lịch mỗi ngày, Hẹn 1 lần, Làm ngay). Mỗi lần dựng 1 kênh; lệnh trùng giờ thì xếp hàng, giờ hẹn đã qua thì làm ngay. Khung Bộ dựng hiện đang trống / đang chạy, xong mấy video, dự kiến xong lúc nào.\n- **Bộ đăng tự động liên kết với bộ dựng**: dựng xong cả lô mới xếp lịch; luật đăng riêng cho từng kênh (số video/ngày, chia giỏ NDTC/KTNNTC theo sản phẩm, nhạc TikTok, thứ tự đăng xen kẽ / ngẫu nhiên / theo thư mục). Tối đa 48 video hẹn giờ mỗi kênh, chỉ đưa lên TikTok trước cho hôm nay và ngày mai. Lỗi thì tự thử lại, lỡ giờ thì tự dời.\n- Bảng Lịch đăng tự động: mỗi ngày bao nhiêu video, thiếu/dư sản phẩm nào, gợi ý số video cần dựng (có nút Áp dụng gợi ý bên Edit).\n- Nhãn nền vàng và khuôn CapCut nhớ riêng từng kênh. Cảnh mở đầu không lặp giữa các video.\n- Ảnh bìa không chọn khung dính mũi tên đỏ. Video thiếu mã sản phẩm hoặc caption lệch sản phẩm thì để duyệt tay.\n- Dự án CapCut xuất lỗi thì tự dựng video mới thay cho đủ số. Claude hết tiền thì tự chuyển sang Gemini.\n- Chọn kênh bằng hàng nút màu (Edit Video, Tự động, TikTok Tự động). Hàng chờ hiện rõ nhãn shop NDTC / KTNNTC.\n- **Giọng OmniVoice (tùy chọn, mặc định vẫn là Vbee)**: Edit Video → Giọng đọc có hướng dẫn yêu cầu cấu hình, nút Kiểm tra máy, nút Cài OmniVoice tự động (tải khoảng 8-10 GB), huấn luyện giọng mới từ file ghi âm của chính bác (tối thiểu 15 phút), hoặc chọn thư mục giọng đã huấn luyện sẵn để dùng ngay.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "a0ab7b4e29c78f8462297621994651320cc3b220f4cd84999a78161ff6452712",
-   "size": 67582
+   "sha256": "2c7aa74b1200eda619d8bbbf9675d95680418936d1a4127ab5cdd21b3ea9f432",
+   "size": 68981
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,8 +75,8 @@
   },
   {
    "path": "VERSION",
-   "sha256": "90a68145a1f7fd10c1388cbd143a9439fab8ea69708ee51152e16a01a659d635",
-   "size": 8
+   "sha256": "36f3b0aa0b0b23b4fd1023df32f7f243ad1e83d1970b435b5bb3a431379ecbd6",
+   "size": 7
   },
   {
    "path": "app.py",
@@ -159,6 +159,11 @@
    "size": 5929
   },
   {
+   "path": "core/chon_kenh.py",
+   "sha256": "25d1cc218fe00f9cc614f26486f49818799fdfb4785a7cb2cc460ce1cacd25b1",
+   "size": 1136
+  },
+  {
    "path": "core/chrome_kenh.py",
    "sha256": "59f73cd3c82fb6b74b68b7520a7340d112e51e8089cb9935ea887d1ae3ac16cd",
    "size": 5624
@@ -205,13 +210,13 @@
   },
   {
    "path": "core/edit_ui.py",
-   "sha256": "89eff95c3c6441b8e92c296e8fc911402d33373defbbca2e77105b52ba71cef4",
-   "size": 61979
+   "sha256": "18434f3080749fd3d47b52d1b293906a593c76c49b6cb9ef14b6424937eff4fe",
+   "size": 68414
   },
   {
    "path": "core/edit_video.py",
-   "sha256": "ab424fea3ae8b0b4b4628f85afc226abb77d8845d89bf212f3b2a14df748aef6",
-   "size": 16387
+   "sha256": "7793f5f5cf837015c4860c2df8452b4eb19143b0d033b74a1b87fcef71033533",
+   "size": 17011
   },
   {
    "path": "core/elevenlabs.py",
@@ -275,13 +280,13 @@
   },
   {
    "path": "core/giong_cua_toi.py",
-   "sha256": "90eb32eab7b12fa5024c092d2e2535d7c24b376eaa3d3df86043ad638c9fa7e1",
-   "size": 4085
+   "sha256": "dac21dbd17b8890504b5eab87e8f42112329228922a65e60173273f30307d0bc",
+   "size": 4480
   },
   {
    "path": "core/giong_cua_toi_doc.py",
-   "sha256": "9a6132ce962e295d5dcf1e002d70bf723d9fea3b7e87153c2313165f74587694",
-   "size": 9709
+   "sha256": "63ab282549397a9dd17eb12dc5358d2f48d855fac035467a702d891584233675",
+   "size": 9884
   },
   {
    "path": "core/home_ui.py",
@@ -295,8 +300,8 @@
   },
   {
    "path": "core/kich_ban.py",
-   "sha256": "8caedfdd554c199befa53e38a425059024b1c409b8f261f60e6f506fbce99a85",
-   "size": 12680
+   "sha256": "d4d0f6c98b1f834eb04b30af0f99269660f0e74719747ebed9a4f539c4ab2235",
+   "size": 13526
   },
   {
    "path": "core/lich.py",
@@ -322,6 +327,26 @@
    "path": "core/nhan_dien.py",
    "sha256": "6ce406c4641dab83c6c5cf2989e6b36f968953f117a1725a667455dd4b3cc450",
    "size": 4531
+  },
+  {
+   "path": "core/omni_cai.py",
+   "sha256": "7015e9fa3b1fa25da3dd8fa066c4b67e6021d3a384bd85b1325f8249e7f43d4e",
+   "size": 9370
+  },
+  {
+   "path": "core/omni_chuan_bi.py",
+   "sha256": "08d89df3800b39b0e96b63d849c855e1e7be2efe5f22d7c0649a29e03e7365ed",
+   "size": 4561
+  },
+  {
+   "path": "core/omni_viec.py",
+   "sha256": "9fc12f95dca63b7aa40c98482bd695a9d25454ce28cc653967c7a480a16df0b9",
+   "size": 9664
+  },
+  {
+   "path": "core/omni_xuat.py",
+   "sha256": "56b59ddcee3944cb70b2304b24be133e6591ae981a9708b92046661dc1e4dbf1",
+   "size": 2469
   },
   {
    "path": "core/phong_cach.py",
@@ -350,8 +375,8 @@
   },
   {
    "path": "core/schedule.py",
-   "sha256": "bae293d293257c5352786fb60374a7abad4a51c15ece176a4fe36a5e1d0388d8",
-   "size": 4282
+   "sha256": "3c35257d71a0dae4aa0c4c7e6d23ce340e4e74ff517a0b3397c6f727fd575496",
+   "size": 4458
   },
   {
    "path": "core/sounds.py",
@@ -395,13 +420,13 @@
   },
   {
    "path": "core/tu_dong.py",
-   "sha256": "258989fba2a1a4c8d45ddf948fab2ec8ebe981d8a6ac1350c68fdd5e8da79459",
-   "size": 42469
+   "sha256": "484d8c470cec8a5e556a9f61c2d7b0ee60333c8d82b5c52b119048ad19433f29",
+   "size": 43395
   },
   {
    "path": "core/tu_dong_ui.py",
-   "sha256": "c866b103ebed6ab7ee057088f7cc55b0ed524c304d1cf5dc582257ec1d2436d6",
-   "size": 47476
+   "sha256": "208a6d751ef25f44b2b5d343b83fc0c2bd0407a12b1a4402c5c95797d35970dd",
+   "size": 47922
   },
   {
    "path": "core/ui.py",

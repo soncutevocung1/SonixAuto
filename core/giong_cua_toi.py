@@ -26,6 +26,16 @@ def thu_muc(S: dict) -> Path:
     return Path((S.get("omnivoice_dir") or THU_MUC_MAC_DINH).strip())
 
 
+def thu_muc_giong(S: dict) -> Path:
+    """Thư mục giọng đang dùng (có lora\\ + giong.pt). Chưa chọn thì lấy <OmniVoice>\\giong_son (giọng anh Sơn)."""
+    g = (S.get("omni_giong") or "").strip()
+    return Path(g) if g else thu_muc(S) / "giong_son"
+
+
+def la_thu_muc_giong(g: Path) -> bool:
+    return (g / "lora").is_dir() and ((g / "giong.pt").exists() or (g / "giong_son.pt").exists())
+
+
 def _python(d: Path) -> Path:
     return d / "env" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
 
@@ -35,8 +45,9 @@ def kiem_tra(S: dict) -> str:
     d = thu_muc(S)
     if not _python(d).exists():
         return f"Chưa cài OmniVoice ở {d} (thiếu env)"
-    if not (d / "giong_son" / "giong_son.pt").exists() or not (d / "giong_son" / "lora").exists():
-        return f"Chưa có giọng đã huấn luyện ở {d / 'giong_son'}"
+    g = thu_muc_giong(S)
+    if not la_thu_muc_giong(g):
+        return f"Chưa có giọng đã huấn luyện ở {g} (cần thư mục lora và file giong.pt)"
     return ""
 
 
@@ -56,7 +67,7 @@ def tao_giong(loi: str, out, S: dict, log=print) -> dict:
                    HF_HUB_DISABLE_SYMLINKS_WARNING="1", PYTHONIOENCODING="utf-8")
         for k in ("PYTHONPATH", "PYTHONHOME"):
             env.pop(k, None)
-        cmd = [str(_python(d)), "-I", "-X", "utf8", "-u", str(SCRIPT), "--giong", str(d / "giong_son"),
+        cmd = [str(_python(d)), "-I", "-X", "utf8", "-u", str(SCRIPT), "--giong", str(thu_muc_giong(S)),
                "--text-file", str(txt), "--out", str(wav),
                "--speed", str(float(S.get("omni_speed") or TOC_DO_MAC_DINH))]
         p = subprocess.Popen(cmd, cwd=str(d), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

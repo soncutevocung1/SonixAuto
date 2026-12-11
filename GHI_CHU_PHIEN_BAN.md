@@ -1,5 +1,15 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.14.0
+- **Tự động dựng + đăng theo từng kênh** (tối đa 5 kênh/ngày): mỗi kênh có lệnh riêng (Lên lịch mỗi ngày, Hẹn 1 lần, Làm ngay). Mỗi lần dựng 1 kênh; lệnh trùng giờ thì xếp hàng, giờ hẹn đã qua thì làm ngay. Khung Bộ dựng hiện đang trống / đang chạy, xong mấy video, dự kiến xong lúc nào.
+- **Bộ đăng tự động liên kết với bộ dựng**: dựng xong cả lô mới xếp lịch; luật đăng riêng cho từng kênh (số video/ngày, chia giỏ NDTC/KTNNTC theo sản phẩm, nhạc TikTok, thứ tự đăng xen kẽ / ngẫu nhiên / theo thư mục). Tối đa 48 video hẹn giờ mỗi kênh, chỉ đưa lên TikTok trước cho hôm nay và ngày mai. Lỗi thì tự thử lại, lỡ giờ thì tự dời.
+- Bảng Lịch đăng tự động: mỗi ngày bao nhiêu video, thiếu/dư sản phẩm nào, gợi ý số video cần dựng (có nút Áp dụng gợi ý bên Edit).
+- Nhãn nền vàng và khuôn CapCut nhớ riêng từng kênh. Cảnh mở đầu không lặp giữa các video.
+- Ảnh bìa không chọn khung dính mũi tên đỏ. Video thiếu mã sản phẩm hoặc caption lệch sản phẩm thì để duyệt tay.
+- Dự án CapCut xuất lỗi thì tự dựng video mới thay cho đủ số. Claude hết tiền thì tự chuyển sang Gemini.
+- Chọn kênh bằng hàng nút màu (Edit Video, Tự động, TikTok Tự động). Hàng chờ hiện rõ nhãn shop NDTC / KTNNTC.
+- **Giọng OmniVoice (tùy chọn, mặc định vẫn là Vbee)**: Edit Video → Giọng đọc có hướng dẫn yêu cầu cấu hình, nút Kiểm tra máy, nút Cài OmniVoice tự động (tải khoảng 8-10 GB), huấn luyện giọng mới từ file ghi âm của chính bác (tối thiểu 15 phút), hoặc chọn thư mục giọng đã huấn luyện sẵn để dùng ngay.
+
 ## 2.13.30 (BẢN THỬ, chỉ nhánh thử riêng)
 - Facebook: nút Đăng tự động, Hẹn giờ, Tạo chiến dịch (Marketplace, Reels cũng vậy) không còn bị xám khi chưa tick ô xác nhận. Bấm vào thì hiện nhắc rõ phải tick ô nào. Trước đây nút xám mà không nói lý do.
 - Đăng bài vào nhóm giờ kèm ảnh: có ô chọn ảnh riêng, hoặc dùng luôn ảnh đang chọn ở khung đăng tường. Ảnh lưu cố định cho chiến dịch dùng nhiều ngày. Chế độ đăng tự động mà chèn ảnh không được thì dừng, không đăng bài mất ảnh.
