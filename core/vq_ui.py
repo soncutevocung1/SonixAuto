@@ -78,6 +78,8 @@ def _ak(pf, name):
 # ---------------- trang chính ----------------
 def render(S, pf):
     from .queue_ui import CSS
+    for _a in vq.accounts(S, pf):  # tạo sẵn thư mục CHƯA UP / ĐÃ UP / VIDEO LỖI cho từng tài khoản
+        vq.tao_thu_muc(S, _a)
     st.markdown(CSS, unsafe_allow_html=True)
     ten = vq.PF[pf]["ten"]
     st.caption(GHI_CHU[pf])
@@ -730,9 +732,12 @@ def _settings(S, pf, a):
             st.caption("Chưa có kênh TikTok nào trong tool.")
         gd = st.multiselect("Lấy video ở thư mục nào của kênh đó?", [FOLDER_DONE, FOLDER_TODO],
                             default=[g for g in gd if g in (FOLDER_DONE, FOLDER_TODO)] or [FOLDER_DONE], key=k + "_gd")
-    mf = st.text_input("Thư mục video (để trống = tự tạo trong thư mục gốc)", value=a.get("folder", ""), key=k + "_fd",
-                       help="Trỏ thẳng vào thư mục chứa video (vd D:\\REUP\\CHƯA UP) cũng được.")
-    st.caption(f"Tool lấy video trong: {vq.folder(S, {**a, 'folder': mf}, FOLDER_TODO)}")
+    mf = st.text_input("Thư mục của tài khoản (tool tự tạo sẵn trong thư mục gốc, giống kênh TikTok)",
+                       value=str(vq.folder(S, a).parent), key=k + "_fd",
+                       help="Muốn dùng thư mục khác thì dán đường dẫn vào đây. Trỏ thẳng vào thư mục CHƯA UP cũng được.")
+    _b = vq.folder(S, {**a, 'folder': mf}).parent
+    st.caption(f"📥 Video chờ đăng bỏ vào: **{_b / FOLDER_TODO}**  \n📤 Đăng xong chuyển sang: {_b / FOLDER_DONE}  \n"
+               f"⚠️ Video lỗi: {_b / FOLDER_ERR}")
     chung = vq._chung_thu_muc(S, a)
     if chung:
         st.caption("📂 Thư mục này dùng chung với: " + ", ".join(f"{vq.PF[o['pf']]['ten']} «{o['name']}»" for o in chung)

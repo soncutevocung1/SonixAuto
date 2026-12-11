@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import db
-from .config import DATA_DIR, FOLDER_DONE, FOLDER_TODO, LOG_DIR, VIDEO_EXTS, load_settings, save_settings, slug
+from .config import DATA_DIR, FOLDER_DONE, FOLDER_ERR, FOLDER_TODO, LOG_DIR, VIDEO_EXTS, load_settings, save_settings, slug
 
 FMT = db.TIME_FMT
 PF = {"youtube": {"ten": "YouTube", "ky": "yt_", "login": "https://studio.youtube.com/", "tối_đa": 3},
@@ -53,6 +53,9 @@ def add_acc(S, pf, name, url="") -> str:
     S.setdefault("vq_acc", []).append({"pf": pf, "name": name, "url": url.strip() or DEFAULT_URL[pf], "nguon": "rieng", "folder": "",
                                       "kenh": "", "giai_doan": ["ĐÃ UP"], "times": "11:30, 19:30", "per_day": PF[pf]["tối_đa"],
                                       "logged_in": False, "login_at": ""})
+    a = S["vq_acc"][-1]
+    a["folder"] = str(goc(S, a))
+    tao_thu_muc(S, a)
     save_settings(S)
     return ""
 
@@ -77,15 +80,33 @@ def remove_acc(S, pf, name, delete_profile=False):
         shutil.rmtree(PROFILES_DIR / slug(key(pf, name)), ignore_errors=True)
 
 
+def goc(S, a) -> Path:
+    """Thư mục mặc định của tài khoản, giống TikTok: <thư mục gốc>/SHOPEE|YOUTUBE/<tên tài khoản>."""
+    return Path(S.get("root_folder") or DATA_DIR) / PF[a["pf"]]["ten"].upper() / a["name"]
+
+
 def folder(S, a, sub=FOLDER_TODO) -> Path:
     """Thư mục làm việc của tài khoản (CHƯA UP / ĐÃ UP / VIDEO LỖI)."""
     if (a.get("folder") or "").strip():
         base = Path(a["folder"].strip().strip('"'))
         if base.name.upper() in ("CHƯA UP", "ĐÃ UP", "VIDEO LỖI"):  # bác trỏ thẳng vào thư mục CHƯA UP -> dùng thư mục cha
             base = base.parent
+        elif base.name.upper() == PF[a["pf"]]["ten"].upper():  # trỏ vào thư mục SHOPEE/YOUTUBE -> thêm tên tài khoản
+            base = base / a["name"]
     else:
-        base = Path(S.get("root_folder") or DATA_DIR) / PF[a["pf"]]["ten"].upper() / a["name"]
+        base = goc(S, a)
     return base / sub
+
+
+def tao_thu_muc(S, a) -> Path:
+    """Tạo sẵn CHƯA UP / ĐÃ UP / VIDEO LỖI cho tài khoản (như kênh TikTok). Trả về thư mục tài khoản."""
+    base = folder(S, a).parent
+    for sub in (FOLDER_TODO, FOLDER_DONE, FOLDER_ERR):
+        try:
+            (base / sub).mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+    return base
 
 
 def times_of(a) -> list:
@@ -406,6 +427,8 @@ def dang_nhap(S, pf, name):
             _close(pf, name)
     S2 = load_settings()
     set_acc(S2, pf, name, logged_in=bool(ok), login_at=datetime.now().strftime("%Y-%m-%d %H:%M") if ok else "")
+    if ok and acc(S2, pf, name):
+        tao_thu_muc(S2, acc(S2, pf, name))
     return ok
 
 
