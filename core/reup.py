@@ -204,21 +204,22 @@ def _whisper():
     return _WHISPER
 
 
-def nghe(video: Path) -> list:
-    """Giọng nói trong video -> [{'bd','kt','goc'}] (giây, chữ gốc)."""
+def nghe(video: Path) -> tuple:
+    """Giọng nói trong video -> ([{'bd','kt','goc'}] (giây, chữ gốc), mã ngôn ngữ nghe ra).
+    Để Whisper tự nhận ngôn ngữ (ép tiếng Trung với video không phải tiếng Trung làm nó thử lại mãi, rất chậm)."""
     import numpy as np
     raw = _run([_ffmpeg(), "-v", "error", "-i", str(video), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]).stdout
     if not raw:
-        return []
+        return [], ""
     audio = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
-    segs, _ = _whisper().transcribe(audio, language="zh", vad_filter=True, beam_size=3,
-                                    initial_prompt="以下是普通话的句子。")
+    segs, info = _whisper().transcribe(audio, vad_filter=True, beam_size=2, condition_on_previous_text=False,
+                                       temperature=[0.0, 0.4])
     out = []
     for s in segs:
         t = (s.text or "").strip()
         if t:
             out.append({"bd": round(s.start, 2), "kt": round(s.end, 2), "goc": t})
-    return out
+    return out, info.language or ""
 
 
 _OCR = None
@@ -232,10 +233,13 @@ def _ocr():
     return _OCR
 
 
+_CO = {}
+
+
 def _khung(video: Path, t: float, rong: int = 540):
     """1 khung hình (numpy BGR) tại giây t, thu nhỏ về chiều rộng `rong`."""
     import numpy as np
-    info = probe(str(video))
+    info = _CO.get(str(video)) or _CO.setdefault(str(video), probe(str(video)))
     w, h = info.get("width") or 720, info.get("height") or 1280
     hh = int(round(h * rong / w / 2) * 2)
     raw = _run([_ffmpeg(), "-v", "error", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1",
@@ -245,10 +249,11 @@ def _khung(video: Path, t: float, rong: int = 540):
     return np.frombuffer(raw[:rong * hh * 3], np.uint8).reshape(hh, rong, 3)
 
 
-def doc_chu(video: Path, moi: float = 1.0, log=print) -> dict:
-    """Dò chữ Trung trên hình mỗi `moi` giây.
-    Trả {'vung': [[x,y,w,h] tỉ lệ 0-1 ...] vùng chữ hay xuất hiện, 'mau': [(t, [(text, box)...])]}."""
+def doc_chu(video: Path, moi: float = 0, log=print) -> dict:
+    """Dò chữ Trung trên hình mỗi `moi` giây (0 = tự chọn theo độ dài: ~1 giây/khung, video dài thưa hơn).
+    Trả {'vung': [[x,y,w,h] tỉ lệ 0-1 ...] vùng chữ hay xuất hiện, 'mau': [(t, [(text, box)...])], 'moi'}."""
     dur = probe(str(video)).get("duration") or 0
+    moi = moi or (1.0 if dur <= 40 else 1.5 if dur <= 120 else 2.5)
     mau = []
     n = max(1, int(dur / moi))
     for i in range(n):
@@ -289,11 +294,12 @@ def doc_chu(video: Path, moi: float = 1.0, log=print) -> dict:
             vung.append([round(x0, 4), round(y0, 4), round(x1 - x0, 4), round(y1 - y0, 4)])
     vung.sort(key=lambda v: -v[1])  # dải thấp nhất (thường là phụ đề) trước
     log(f"   dò chữ: {len(mau)} khung, {len(vung)} vùng chữ Trung cần xử lý")
-    return {"vung": vung, "mau": [[t, [[tx, list(b)] for tx, b in bx]] for t, bx in mau]}
+    return {"vung": vung, "mau": [[t, [[tx, list(b)] for tx, b in bx]] for t, bx in mau], "moi": moi}
 
 
-def cau_tu_chu(chu: dict, moi: float = 1.0) -> list:
+def cau_tu_chu(chu: dict) -> list:
     """Video không có lời nói: lấy phụ đề cứng (chữ trong dải phụ đề) làm các câu có mốc thời gian."""
+    moi = chu.get("moi") or 1.0
     if not chu.get("vung"):
         return []
     x, y, w, h = chu["vung"][0]
@@ -629,17 +635,24 @@ def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
             chu = doc_chu(goc, log=log)
             v["vung"] = chu["vung"]
             log("   Nghe giọng gốc...")
-            cau = nghe(goc)
+            cau, v["ngon_ngu"] = nghe(goc)
+            log(f"   nghe ra {len(cau)} câu, ngôn ngữ: {v['ngon_ngu'] or '?'}")
             noi = sum(c["kt"] - c["bd"] for c in cau)
+            cs_ = None
             if noi < 0.2 * dur:
                 cs = cau_tu_chu(chu)
                 if cs:
                     log(f"   ít lời nói ({noi:.0f}s): dịch theo phụ đề cứng trên hình ({len(cs)} câu)")
-                    cau = cs
+                    cau = cs_ = cs
             if not cau:
                 raise RuntimeError("Video không có lời nói và không đọc được phụ đề: không có gì để dịch.")
             log(f"   {len(cau)} câu. Dịch sang tiếng Việt...")
-            v["cau"] = dich(cau, S, chu_de=v["nguon"].get("mo_ta", ""), log=log)
+            if v.get("ngon_ngu") == "vi" and cau is not cs_:
+                for c in cau:  # video vốn tiếng Việt: giữ lời, chỉ lồng giọng mới
+                    c["viet"] = c["goc"]
+                v["cau"] = cau
+            else:
+                v["cau"] = dich(cau, S, chu_de=v["nguon"].get("mo_ta", ""), log=log)
             ghi_viec(v)
             if cai(S, "reup_dung_sua"):
                 v["trang_thai"] = "sua"
