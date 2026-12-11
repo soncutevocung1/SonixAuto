@@ -45,7 +45,6 @@ def _head(t, n, pf):
 
 
 def render(S, pf):
-    from . import fb_ui
     ten = vq.PF[pf]["ten"]
     st.markdown(f"## {'▶️' if pf == 'youtube' else '🛍️'} {ten}")
     st.caption(GHI_CHU[pf])
@@ -155,6 +154,14 @@ def _queue(S, pf, a):
             ("Đã duyệt, chờ giờ", cnt("vq_cho"), "#0ea5e9", "#22d3ee"), ("Đã đăng hôm nay", f"{xong_hom}/{a.get('per_day') or 3}", "#22c55e", "#4ade80"),
             ("Lỗi / lỡ giờ", cnt("vq_loi", "vq_lo"), "#ef4444", "#f87171")])
     b1, b2, b3 = st.columns(3)
+    with st.expander("🗓 Lịch đăng theo ngày: xếp lại giờ cả hàng chờ"):
+        st.caption(f"Mỗi ngày đăng tối đa {a.get('per_day') or 3} video vào các giờ: {', '.join(vq.times_of(a))} (đổi trong tab Cài đặt). "
+                   "Chỉ xếp lại video «Chờ duyệt» mà bác chưa tự đặt giờ; video đã duyệt giữ nguyên.")
+        d0 = st.date_input("Bắt đầu từ ngày", value=datetime.now().date(), key=k + "_d0")
+        if st.button("🗓 Xếp lại giờ theo ngày", key=k + "_xl"):
+            n = vq.xep_lai(S, a, d0)
+            st.toast(f"Đã xếp giờ cho {n} video")
+            st.rerun()
     if b1.button("🔍 Quét video mới", key=k + "_scan", help="Tìm video mới trong CHƯA UP (dùng chung thì chép từ kênh TikTok trước)."):
         r = vq.quet(S, a)
         st.toast(f"Chép {r['chep']} · thêm {r['them']} video vào hàng chờ")
@@ -172,7 +179,13 @@ def _queue(S, pf, a):
     done = [j for j in allj if j["status"] == "vq_xong"][-10:]
     if not shown:
         st.info(f"Hàng chờ trống. Thả video vào thư mục CHƯA UP rồi bấm «Quét video mới».\n\n{vq.folder(S, a)}")
-    for j in shown:
+    ngay = None
+    for j in sorted(shown, key=lambda x: (x.get("scheduled_at") or "9999", x["id"])):
+        d = (j.get("scheduled_at") or "")[:10] or "Chưa có giờ"
+        if d != ngay:
+            ngay = d
+            n_d = sum(1 for x in shown if ((x.get("scheduled_at") or "")[:10] or "Chưa có giờ") == d)
+            st.markdown(f"##### 📅 {d} · {n_d} video")
         _job(S, pf, a, j)
     if done:
         with st.expander(f"Đã đăng gần đây ({len(done)})"):

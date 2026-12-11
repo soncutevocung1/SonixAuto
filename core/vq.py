@@ -250,12 +250,23 @@ def next_slots(a, n, start=None, exclude=()) -> list:
     return out
 
 
-def xep_gio(S, a) -> int:
-    """Xếp giờ cho video chờ duyệt chưa có giờ (nối tiếp sau video có lịch muộn nhất)."""
+def xep_lai(S, a, tu_ngay=None) -> int:
+    """Xếp lại giờ cho các video CHỜ DUYỆT bác chưa tự đặt giờ (video đã duyệt hoặc bác tự đặt giờ thì giữ nguyên).
+    tu_ngay: bắt đầu xếp từ ngày này (date); không có thì từ lịch muộn nhất / bây giờ."""
+    for j in jobs(a["pf"], a["name"], ["vq_nhap"]):
+        if not int(j.get("time_by_user") or 0):
+            db.update_job(j["id"], scheduled_at="")
+    start = datetime.combine(tu_ngay, datetime.min.time()) if tu_ngay else None
+    return xep_gio(S, a, start)
+
+
+def xep_gio(S, a, start=None) -> int:
+    """Xếp giờ cho video chờ duyệt chưa có giờ (nối tiếp sau video có lịch muộn nhất, hoặc từ ngày `start`)."""
     todo = [j for j in jobs(a["pf"], a["name"], ["vq_nhap"]) if not j.get("scheduled_at")]
     todo.sort(key=lambda j: _natural(Path(j["video_path"])))
-    last = max(taken(a["pf"], a["name"]) or [""])
-    start = datetime.strptime(last, FMT) + timedelta(minutes=1) if last else None
+    if start is None:
+        last = max(taken(a["pf"], a["name"]) or [""])
+        start = datetime.strptime(last, FMT) + timedelta(minutes=1) if last else None
     slots = next_slots(a, len(todo), start)
     for j, t in zip(todo, slots):
         db.update_job(j["id"], scheduled_at=t.strftime(FMT))
@@ -373,6 +384,27 @@ def _go_text(page, text):
                 time.sleep(random.uniform(0.3, 1.0))
 
 
+def _nhap(page, box, text, thay=True):
+    """Bấm vào ô (contenteditable), xoá chữ cũ nếu thay=True (không thì chèn vào đầu), rồi chèn chữ bằng insert_text (ổn định hơn gõ từng phím)."""
+    box.scroll_into_view_if_needed(timeout=8000)
+    box.click(timeout=15000)
+    time.sleep(0.6)
+    if thay:
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Delete")
+    else:
+        page.keyboard.press("Control+Home")
+    time.sleep(0.3)
+    for i, ln in enumerate(text.split("\n")):
+        if i:
+            page.keyboard.press("Enter")
+        if ln:
+            page.keyboard.insert_text(ln)
+    time.sleep(0.8)
+    got = (box.inner_text(timeout=5000) or "").strip()
+    return text.strip()[:20] in got
+
+
 def _noi_dung(job) -> tuple:
     """(tiêu đề, mô tả) cuối cùng gửi lên nền tảng."""
     tags = " ".join("#" + t.strip().lstrip("#") for t in (job.get("hashtags") or "").split(",") if t.strip())
@@ -425,25 +457,38 @@ def _dang_youtube(page, a, job, che_do, res):
     _pause(6, 10)
     _shot(page, "youtube", a["name"], "1_tai_len")
     tieu_de, mo_ta = _noi_dung(job)
+    try:  # đợi màn «Chi tiết» hiện ra
+        page.locator("#title-textarea #textbox, ytcp-social-suggestions-textbox#title-textarea #textbox").first.wait_for(timeout=60000)
+    except Exception:
+        pass
+    _pause(1.5, 2.5)
     try:
         t = page.locator("#title-textarea #textbox, ytcp-social-suggestions-textbox#title-textarea #textbox").first
-        t.click(timeout=20000)
-        page.keyboard.press("Control+A")
-        page.keyboard.press("Delete")
-        _go_text(page, tieu_de[:100])
-        _pause(0.8, 1.6)
+        if tieu_de and not _nhap(page, t, tieu_de[:100], thay=True):
+            res["thieu"].append("tiêu đề")
+    except Exception as e:
+        res["thieu"].append("tiêu đề (" + str(e)[:60] + ")")
+    try:  # mô tả: chèn lên đầu, giữ nguyên mô tả mặc định của kênh bên dưới
         if mo_ta:
             d = page.locator("#description-textarea #textbox, ytcp-social-suggestions-textbox#description-textarea #textbox").first
-            d.click(timeout=10000)
-            _go_text(page, mo_ta[:4800])
+            if not _nhap(page, d, mo_ta[:4800] + "\n", thay=False):
+                res["thieu"].append("mô tả")
+    except Exception as e:
+        res["thieu"].append("mô tả (" + str(e)[:60] + ")")
+    try:  # bắt buộc chọn: nội dung KHÔNG dành cho trẻ em
+        r = page.get_by_role("radio", name=re.compile(r"Không, nội dung này không dành cho trẻ em|No, it's not made for kids", re.I)).first
+        r.scroll_into_view_if_needed(timeout=8000)
+        r.click(timeout=8000, force=True)
+        time.sleep(0.8)
+        if r.get_attribute("aria-checked") != "true":
+            raise RuntimeError("chưa chọn được")
     except Exception:
-        res["thieu"].append("tiêu đề/mô tả")
-    try:  # bắt buộc chọn: video không dành cho trẻ em
-        page.locator('[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]').first.click(timeout=10000)
-    except Exception:
-        res["thieu"].append("chọn «không dành cho trẻ em»")
+        try:
+            page.locator('[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]').first.click(timeout=5000, force=True)
+        except Exception:
+            res["thieu"].append("chọn «không dành cho trẻ em»")
     try:  # câu hỏi nội dung AI/tổng hợp (nếu YouTube hiện): chọn Không
-        page.locator('[name="VIDEO_HAS_ALTERED_CONTENT_NO"]').first.click(timeout=3000)
+        page.locator('[name="VIDEO_HAS_ALTERED_CONTENT_NO"]').first.click(timeout=3000, force=True)
     except Exception:
         pass
     _shot(page, "youtube", a["name"], "2_chi_tiet")
@@ -555,7 +600,8 @@ def dang(S, job, che_do="dang", log=print) -> dict:
         else:
             db.update_job(job["id"], status="vq_loi", result=res["loi"])
     else:
-        db.update_job(job["id"], result=("Đã soạn sẵn trong Chrome, bác bấm Đăng. " if res["ok"] else "") + res["loi"])
+        thieu = (" CHƯA ĐIỀN ĐƯỢC: " + ", ".join(res["thieu"]) + " (bác điền tay).") if res["thieu"] else ""
+        db.update_job(job["id"], result=("Đã soạn sẵn trong Chrome, bác bấm Đăng. " if res["ok"] else "") + thieu + res["loi"])
     return res
 
 
