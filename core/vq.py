@@ -263,7 +263,7 @@ def phan_tich_het(S, pf, name, log=print) -> int:
 def taken(pf, name, exclude=()) -> set:
     with db.conn() as c:
         rows = c.execute("SELECT id, scheduled_at FROM jobs WHERE platform=? AND channel=? AND scheduled_at!='' "
-                         "AND status IN ('vq_nhap','vq_cho','vq_dang','vq_xong')", (pf, name)).fetchall()
+                         "AND status IN ('vq_nhap','vq_cho','vq_dang','vq_hen','vq_xong')", (pf, name)).fetchall()
     return {r[1] for r in rows if r[0] not in set(exclude)}
 
 
@@ -616,46 +616,117 @@ def _dang_youtube(page, a, job, che_do, res):
 _NUT_TAI = re.compile(r"Đăng video|Tải video|Tải lên|Tạo video|Đăng tải|Upload|Post video|Tạo mới|Thêm video", re.I)
 
 
-def _dang_shopee(page, a, job, che_do, res):
-    page.goto(a.get("url") or DEFAULT_URL["shopee"], wait_until="domcontentloaded", timeout=60000)
-    _pause(6, 10)
+SHOPEE_UP = "https://banhang.shopee.vn/creator-center/video-upload/upload"
+SHOPEE_MAX = 150  # Shopee: tiêu đề + hashtag tối đa 150 ký tự
+SHOPEE_HEN_NGAY = 7  # hẹn lịch trước tối đa bao nhiêu ngày (xa hơn thì để tới gần mới tải lên)
+SHOPEE_HEN_SOM = 20  # còn ít hơn 20 phút thì đăng ngay, không hẹn
+
+
+def _shopee_text(job) -> str:
+    """Shopee chỉ có 1 ô chú thích 150 ký tự: tiêu đề (hoặc dòng đầu mô tả) + hashtag."""
+    ti = (job.get("cart_name") or "").strip() or (job.get("caption") or "").strip().split("\n")[0].strip()
+    tags = ["#" + t.strip().lstrip("#").replace(" ", "") for t in (job.get("hashtags") or "").split(",") if t.strip()]
+    text = ti[:SHOPEE_MAX]
+    for t in tags:
+        if len(text) + 1 + len(t) > SHOPEE_MAX:
+            break
+        text += " " + t
+    return text.strip()
+
+
+def _o_lich(page, which):
+    return page.locator(f".eds-react-{which}-picker input").first
+
+
+def _dat_o(page, box, val):
+    """Điền ô ngày/giờ của Shopee: gõ thẳng, không được thì đặt giá trị bằng JS (React)."""
+    try:
+        box.click(timeout=8000)
+        page.keyboard.press("Control+A")
+        page.keyboard.insert_text(val)
+        page.keyboard.press("Enter")
+        time.sleep(0.8)
+    except Exception:
+        pass
+    if (box.input_value(timeout=3000) or "").strip() == val:
+        return True
+    box.evaluate("""(el, v) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        set.call(el, v); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
+        el.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); }""", val)
+    time.sleep(0.8)
+    return (box.input_value(timeout=3000) or "").strip() == val
+
+
+def _hen_lich_shopee(page, t):
+    page.get_by_text("Lên lịch đăng bài sau", exact=True).first.click(timeout=10000)
+    time.sleep(1.5)
+    ngay, gio = t.strftime("%d-%m-%Y"), t.strftime("%H:%M")
+    ok_d = _dat_o(page, _o_lich(page, "date"), ngay)
+    ok_t = _dat_o(page, _o_lich(page, "time"), gio)
+    try:
+        page.get_by_text("Thời gian đăng bài", exact=True).first.click(timeout=3000)  # đóng bảng chọn
+    except Exception:
+        pass
+    time.sleep(1)
+    got = (_o_lich(page, "date").input_value(), _o_lich(page, "time").input_value())
+    if not (ok_d and ok_t) or got != (ngay, gio):
+        raise VqError(f"Không đặt được giờ hẹn trên Shopee (muốn {ngay} {gio}, trang đang để {got[0]} {got[1]}).")
+
+
+def _dang_shopee(page, a, job, che_do, res, hen=None):
+    url = a.get("url") or ""
+    page.goto(url if "video-upload" in url else SHOPEE_UP, wait_until="domcontentloaded", timeout=60000)
+    _pause(6, 9)
     if _het_dang_nhap(page, "shopee"):
         raise VqError("Shopee đòi đăng nhập lại (hoặc cần xác minh). Bác bấm «Đăng nhập» của tài khoản này rồi thử lại.")
+    if "video-upload" not in page.url:
+        page.goto(SHOPEE_UP, wait_until="domcontentloaded", timeout=60000)
+        _pause(5, 8)
     _shot(page, "shopee", a["name"], "1_vao")
-    has_file = page.locator('input[type="file"]').count()
-    if not has_file:  # trang thống kê: tìm nút tải/đăng video
-        try:
-            page.get_by_role("button", name=_NUT_TAI).first.click(timeout=8000)
-        except Exception:
-            try:
-                page.get_by_text(_NUT_TAI).first.click(timeout=8000)
-            except Exception:
-                raise VqError("Chưa tìm thấy nút đăng video Shopee. Bác dán đúng đường dẫn trang ĐĂNG VIDEO vào Cài đặt của tài khoản.")
-        _pause(4, 7)
-    _chon_tep(page, job["video_path"], re.compile(r"Chọn video|Chọn tệp|Tải lên|Upload|Select", re.I), "Không chèn được video vào Shopee.")
-    _pause(8, 14)
+    _chon_tep(page, job["video_path"], re.compile(r"Chọn Video|Chọn video|Tải lên|Upload", re.I), "Không chèn được video vào Shopee.")
+    for _ in range(150):  # chờ tải xong (tối đa ~10 phút)
+        time.sleep(4)
+        body = page.evaluate("() => document.body.innerText")
+        if "Tải thành công" in body:
+            break
+        if re.search(r"Tải lên thất bại|không hỗ trợ|quá dung lượng|Upload failed", body, re.I):
+            raise VqError("Shopee báo tải video lỗi: " + (re.search(r"[^\n]*(thất bại|không hỗ trợ|quá dung lượng|failed)[^\n]*", body, re.I).group(0)[:150]))
+    else:
+        raise VqError("Tải video lên Shopee quá 10 phút chưa xong.")
     _shot(page, "shopee", a["name"], "2_tai_len")
-    tieu_de, mo_ta = _noi_dung(job)
-    text = (tieu_de + "\n" + mo_ta).strip() if tieu_de else mo_ta
+    text = _shopee_text(job)
     try:
-        box = page.locator('textarea, [contenteditable="true"], input[type="text"]').first
-        box.click(timeout=15000)
-        _go_text(page, text[:480])
+        if not _nhap(page, page.locator('[class*="CaptionInput---editor"], [contenteditable="true"]').first, text):
+            res["thieu"].append("tiêu đề")
+        page.keyboard.press("Escape")  # đóng gợi ý hashtag nếu có
     except Exception:
-        res["thieu"].append("mô tả")
+        res["thieu"].append("tiêu đề")
+    if hen:
+        _hen_lich_shopee(page, hen)
     _shot(page, "shopee", a["name"], "3_dien")
     if che_do == "soan":
         res["ok"] = True
         return
     if res["thieu"]:
         raise VqError("Chưa điền được: " + ", ".join(res["thieu"]) + ". Không tự đăng, bác dùng «Soạn sẵn» rồi điền nốt.")
-    page.get_by_role("button", name=re.compile(r"^(Đăng|Đăng tải|Đăng video|Post|Publish)$", re.I)).last.click(timeout=20000)
-    _pause(8, 14)
+    page.get_by_role("button", name=re.compile(r"^\s*Đăng\s*$")).last.click(timeout=20000)
+    for _ in range(30):
+        time.sleep(2)
+        if "video-upload/upload" not in page.url:
+            break
+        body = page.evaluate("() => document.body.innerText")
+        m = re.search(r"[^\n]*(không thể|thất bại|lỗi|vi phạm)[^\n]*", body, re.I)
+        if m and "Tải thành công" not in m.group(0):
+            _shot(page, "shopee", a["name"], "4_loi")
+            raise VqError("Shopee báo: " + m.group(0)[:150])
     _shot(page, "shopee", a["name"], "4_xong")
+    if "video-upload/upload" in page.url:
+        raise VqError("Đã bấm Đăng nhưng trang Shopee chưa chuyển đi. Bác mở Shopee kiểm tra video đã lên/đã hẹn chưa.")
     res["ok"] = True
+    res["hen"] = bool(hen)
 
 
-def dang(S, job, che_do="dang", log=print) -> dict:
+def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
     """Đăng (hoặc soạn sẵn) 1 video. Trả về {ok, loi, thieu, link}. Đăng xong chuyển file sang ĐÃ UP."""
     from playwright.sync_api import sync_playwright
     from . import tiktok
@@ -672,7 +743,10 @@ def dang(S, job, che_do="dang", log=print) -> dict:
             ctx = _launch(p, S, key(pf, name), hidden=hidden)
             page = _page(ctx, "studio.youtube.com" if pf == "youtube" else "shopee.vn")
             try:
-                (_dang_youtube if pf == "youtube" else _dang_shopee)(page, a, job, che_do, res)
+                if pf == "youtube":
+                    _dang_youtube(page, a, job, che_do, res)
+                else:
+                    _dang_shopee(page, a, job, che_do, res, hen)
                 if not hidden and res["ok"]:  # soạn sẵn: giữ tab mở, chờ bác tự bấm Đăng (ngắt sớm thì Chrome đóng mất tab)
                     db.update_job(job["id"], result="Đã soạn sẵn, đang chờ bác bấm Đăng trong Chrome...")
                     try:
@@ -694,7 +768,11 @@ def dang(S, job, che_do="dang", log=print) -> dict:
     if che_do == "dang":
         if res["ok"]:
             new = move(S, a, job["video_path"], FOLDER_DONE)
-            db.update_job(job["id"], status="vq_xong", video_path=new, result=("Đã đăng " + res.get("link", "")).strip())
+            if res.get("hen"):
+                db.update_job(job["id"], status="vq_hen", video_path=new,
+                              result=f"Đã tải lên Shopee, hẹn đăng {hen:%H:%M %d/%m} (Shopee tự đăng, không cần mở máy).")
+            else:
+                db.update_job(job["id"], status="vq_xong", video_path=new, result=("Đã đăng " + res.get("link", "")).strip())
         else:
             db.update_job(job["id"], status="vq_loi", result=res["loi"])
     else:
@@ -719,20 +797,41 @@ def reset_stuck():
 
 
 def chay_den_gio(S, log=print):
-    """Bộ đăng tự động gọi mỗi vòng: video đã duyệt tới giờ thì đăng (mỗi lần 1 video)."""
+    """Bộ đăng tự động gọi mỗi vòng (mỗi lần làm 1 video).
+    Shopee: như TikTok, video đã duyệt được tải lên Shopee sớm và HẸN GIỜ ngay trên Shopee (tới giờ Shopee tự đăng).
+    YouTube: tới giờ thì đăng."""
     now = datetime.now()
     hom = now.strftime("%Y-%m-%d")
-    for j in db.list_jobs(["vq_cho"]):
+    with db.conn() as c:  # video đã hẹn trên Shopee, qua giờ hẹn -> coi như đã đăng
+        c.execute("UPDATE jobs SET status='vq_xong', updated_at=? WHERE status='vq_hen' AND scheduled_at!='' AND scheduled_at<=?",
+                  (db.now_str(), now.strftime(FMT)))
+    moc = (now - timedelta(minutes=30)).strftime(FMT)
+    with db.conn() as c:  # kênh Shopee vừa lỗi trong 30 phút -> tạm ngưng tải hẹn lịch (tránh lỗi dây chuyền cả loạt video)
+        hen_loi = {r[0] for r in c.execute("SELECT DISTINCT channel FROM jobs WHERE platform='shopee' AND status='vq_loi' AND updated_at>=?", (moc,))}
+    for j in sorted(db.list_jobs(["vq_cho"]), key=lambda x: x.get("scheduled_at") or ""):
         if j.get("platform") not in PF or not j.get("scheduled_at"):
             continue
         t = datetime.strptime(j["scheduled_at"], FMT)
+        a = acc(S, j["platform"], j["channel"])
+        if not a:
+            continue
+        sp_hen = (j["platform"] == "shopee" and t > now + timedelta(minutes=SHOPEE_HEN_SOM)
+                  and t <= now + timedelta(days=SHOPEE_HEN_NGAY) and not str(j.get("result") or "").startswith("Không hẹn được"))
+        if sp_hen:
+            if j["channel"] in hen_loi:
+                continue
+            if not claim(j["id"]):
+                continue
+            log(f"▶ #{j['id']} SHOPEE · {j['channel']} · {Path(j['video_path']).name} · hẹn {t:%H:%M %d/%m}")
+            r = dang(S, db.get_job(j["id"]), "dang", log, hen=t)
+            if not r["ok"] and "giờ hẹn" in r["loi"]:  # Shopee không nhận giờ hẹn -> để tới giờ đăng thẳng
+                db.update_job(j["id"], status="vq_cho", result="Không hẹn được trên Shopee: " + r["loi"] + " → tới giờ tool đăng thẳng.")
+            log("  " + ("✔ đã hẹn trên Shopee" if r["ok"] else "✖ " + r["loi"]))
+            return
         if now < t:
             continue
         if (now - t).total_seconds() > QUA_HAN_PHUT * 60:
             db.update_job(j["id"], status="vq_lo", result=f"Lỡ giờ đăng {j['scheduled_at']} (máy tắt hoặc bộ đăng dừng). Bác chọn dời giờ hoặc đăng bù.")
-            continue
-        a = acc(S, j["platform"], j["channel"])
-        if not a:
             continue
         with db.conn() as c:
             dem = c.execute("SELECT COUNT(*) FROM jobs WHERE platform=? AND channel=? AND status='vq_xong' AND updated_at LIKE ?",
