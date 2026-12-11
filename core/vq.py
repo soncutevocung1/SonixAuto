@@ -425,24 +425,53 @@ def _noi_dung(job) -> tuple:
     return (job.get("cart_name") or "").strip(), desc
 
 
+_TIM_O_FILE = """() => { const walk = (root) => { const el = root.querySelector('input[type=file]'); if (el) return el;
+  for (const n of root.querySelectorAll('*')) { if (n.shadowRoot) { const r = walk(n.shadowRoot); if (r) return r; } } return null; };
+  return walk(document); }"""
+
+
+def _gan_file_cdp(page, path) -> bool:
+    """Đưa thẳng đường dẫn file cho Chrome (Chrome chạy cùng máy) -> không phải truyền 40-100MB qua Playwright (hay quá giờ)."""
+    cdp = page.context.new_cdp_session(page)
+    try:
+        r = cdp.send("Runtime.evaluate", {"expression": f"({_TIM_O_FILE})()"})
+        oid = (r.get("result") or {}).get("objectId")
+        if not oid:
+            return False
+        cdp.send("DOM.setFileInputFiles", {"files": [str(Path(path).resolve())], "objectId": oid})
+        return True
+    finally:
+        try:
+            cdp.detach()
+        except Exception:
+            pass
+
+
 def _chon_tep(page, path, nut_re, loi):
-    """Chèn file video: ưu tiên bấm nút «Chọn tệp» rồi nhận hộp chọn file; không được thì chèn thẳng vào ô file ẩn."""
-    err = ""
+    """Chèn file video vào trang. Ô file chưa có thì bấm nút «Chọn tệp» (chặn hộp chọn file của Windows) để trang tạo ô file."""
+    errs = []
     try:
-        with page.expect_file_chooser(timeout=15000) as fc:
+        if not page.locator('input[type="file"]').count():
             try:
-                page.get_by_role("button", name=nut_re).first.click(timeout=8000)
-            except Exception:
-                page.get_by_text(nut_re).first.click(timeout=8000)
-        fc.value.set_files(path)
+                with page.expect_file_chooser(timeout=15000):
+                    try:
+                        page.get_by_role("button", name=nut_re).first.click(timeout=8000)
+                    except Exception:
+                        page.get_by_text(nut_re).first.click(timeout=8000)
+            except Exception as e:
+                errs.append("bấm chọn tệp: " + str(e)[:80])
+            time.sleep(1)
+        if _gan_file_cdp(page, path):
+            return
+        errs.append("không thấy ô file")
+    except Exception as e:
+        errs.append("cdp: " + str(e)[:100])
+    try:  # cách cũ, chờ lâu hơn
+        page.locator('input[type="file"]').first.set_input_files(path, timeout=180000)
         return
     except Exception as e:
-        err = str(e)[:120]
-    try:
-        page.locator('input[type="file"]').first.set_input_files(path, timeout=30000)
-        return
-    except Exception as e:
-        raise VqError(loi + f" ({err} | {str(e)[:100]})")
+        errs.append(str(e)[:100])
+    raise VqError(loi + " (" + " | ".join(errs) + ")")
 
 
 def _dang_youtube(page, a, job, che_do, res):
