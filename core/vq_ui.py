@@ -181,16 +181,21 @@ def _k(p, jid):
     return f"vq2{p}_{jid}"
 
 
+def _sig(j):
+    """Dấu nhận biết nội dung trong máy (không chỉ theo phút: AI viết xong cùng phút vẫn nhận ra)."""
+    return "|".join(str(j.get(k) or "") for k in ("updated_at", "status", "cart_name", "caption", "hashtags", "scheduled_at"))
+
+
 def _fresh(jid):
     """True nếu ô trên màn hình đang khớp bản trong máy (tránh ô cũ còn sót ghi đè nội dung AI vừa viết)."""
     j = db.get_job(jid)
-    return bool(j) and st.session_state.get(_k("sig", jid)) == j.get("updated_at")
+    return bool(j) and st.session_state.get(_k("sig", jid)) == _sig(j)
 
 
 def _mark(jid):
     j = db.get_job(jid)
     if j:
-        st.session_state[_k("sig", jid)] = j.get("updated_at")
+        st.session_state[_k("sig", jid)] = _sig(j)
 
 
 def _save(jid, field, p):
@@ -212,7 +217,7 @@ def _save_time(jid):
 def _init(j):
     """Đổ nội dung trong máy vào ô. Nội dung trong máy đổi (AI viết xong, xếp lịch...) thì ô cập nhật theo."""
     jid = j["id"]
-    if st.session_state.get(_k("sig", jid)) == j.get("updated_at") and _k("ti", jid) in st.session_state:
+    if st.session_state.get(_k("sig", jid)) == _sig(j) and _k("ti", jid) in st.session_state:
         return
     st.session_state[_k("ti", jid)] = j.get("cart_name") or ""
     st.session_state[_k("ca", jid)] = j.get("caption") or ""
@@ -220,7 +225,7 @@ def _init(j):
     t = _when(j) or (datetime.now() + timedelta(hours=1)).replace(second=0, microsecond=0)
     st.session_state[_k("d", jid)] = t.date()
     st.session_state[_k("t", jid)] = t.time()
-    st.session_state[_k("sig", jid)] = j.get("updated_at")
+    st.session_state[_k("sig", jid)] = _sig(j)
 
 
 def _forget(jid):
