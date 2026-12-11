@@ -638,39 +638,53 @@ def _o_lich(page, which):
     return page.locator(f".eds-react-{which}-picker input").first
 
 
-def _dat_o(page, box, val):
-    """Điền ô ngày/giờ của Shopee: gõ thẳng, không được thì đặt giá trị bằng JS (React)."""
-    try:
-        box.click(timeout=8000)
-        page.keyboard.press("Control+A")
-        page.keyboard.insert_text(val)
-        page.keyboard.press("Enter")
-        time.sleep(0.8)
-    except Exception:
-        pass
-    if (box.input_value(timeout=3000) or "").strip() == val:
-        return True
-    box.evaluate("""(el, v) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-        set.call(el, v); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
-        el.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); }""", val)
-    time.sleep(0.8)
-    return (box.input_value(timeout=3000) or "").strip() == val
-
-
 def _hen_lich_shopee(page, t):
+    """Chọn ngày giờ hẹn trên Shopee như người dùng: bấm lịch tháng, bấm ô ngày, bấm giờ/phút (phút bước 5).
+    Trả về giờ hẹn thật (phút làm tròn xuống bội số 5)."""
+    t = t.replace(minute=t.minute - t.minute % 5, second=0, microsecond=0)
     page.get_by_text("Lên lịch đăng bài sau", exact=True).first.click(timeout=10000)
     time.sleep(1.5)
-    ngay, gio = t.strftime("%d-%m-%Y"), t.strftime("%H:%M")
-    ok_d = _dat_o(page, _o_lich(page, "date"), ngay)
-    ok_t = _dat_o(page, _o_lich(page, "time"), gio)
+    # --- ngày ---
+    page.locator(".eds-react-date-picker__input").first.click(timeout=10000)
+    pop = page.locator(".eds-react-date-picker__popup").first
+    pop.wait_for(state="visible", timeout=10000)
+    for _ in range(14):
+        thang = pop.locator(".date-box .month").first.inner_text().strip()  # "Th12"
+        nam = pop.locator(".date-box .year").first.inner_text().strip()
+        m = re.search(r"\d+", thang)
+        cur = int(nam) * 12 + (int(m.group(0)) if m else 0)
+        want = t.year * 12 + t.month
+        if cur == want:
+            break
+        nut = ".icon-arrow-right" if cur < want else ".icon-arrow-left"
+        pop.locator(nut).first.locator("xpath=..").click(timeout=5000)
+        time.sleep(0.6)
+    o = pop.locator(".eds-react-date-picker__table-cell:not(.out-of-range):not(.disabled)",
+                    has_text=re.compile(rf"^\s*{t.day}\s*$"))
+    if o.count() == 0:
+        raise VqError(f"Không đặt được giờ hẹn trên Shopee: lịch không cho chọn ngày {t:%d/%m/%Y}.")
+    o.first.click(timeout=5000)
+    time.sleep(1)
+    # --- giờ, phút ---
+    page.locator(".eds-react-time-picker__input").first.click(timeout=10000)
+    panel = page.locator(".eds-react-time-picker__panel").first
+    panel.wait_for(state="visible", timeout=10000)
+    cot = panel.locator(".eds-react-time-picker__tp-scrollbar")
+    for k, v in ((0, f"{t.hour:02d}"), (1, f"{t.minute:02d}")):
+        b = cot.nth(k).locator(".time-box", has_text=re.compile(rf"^\s*{v}\s*$")).first
+        b.scroll_into_view_if_needed(timeout=5000)
+        b.click(timeout=5000)
+        time.sleep(0.6)
     try:
         page.get_by_text("Thời gian đăng bài", exact=True).first.click(timeout=3000)  # đóng bảng chọn
     except Exception:
         pass
     time.sleep(1)
+    ngay, gio = t.strftime("%d-%m-%Y"), t.strftime("%H:%M")
     got = (_o_lich(page, "date").input_value(), _o_lich(page, "time").input_value())
-    if not (ok_d and ok_t) or got != (ngay, gio):
+    if got != (ngay, gio):
         raise VqError(f"Không đặt được giờ hẹn trên Shopee (muốn {ngay} {gio}, trang đang để {got[0]} {got[1]}).")
+    return t
 
 
 def _dang_shopee(page, a, job, che_do, res, hen=None):
@@ -702,7 +716,7 @@ def _dang_shopee(page, a, job, che_do, res, hen=None):
     except Exception:
         res["thieu"].append("tiêu đề")
     if hen:
-        _hen_lich_shopee(page, hen)
+        res["hen_luc"] = _hen_lich_shopee(page, hen)
     _shot(page, "shopee", a["name"], "3_dien")
     if che_do == "soan":
         res["ok"] = True
@@ -770,7 +784,7 @@ def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
             new = move(S, a, job["video_path"], FOLDER_DONE)
             if res.get("hen"):
                 db.update_job(job["id"], status="vq_hen", video_path=new,
-                              result=f"Đã tải lên Shopee, hẹn đăng {hen:%H:%M %d/%m} (Shopee tự đăng, không cần mở máy).")
+                              result=f"Đã tải lên Shopee, hẹn đăng {res.get('hen_luc') or hen:%H:%M %d/%m} (Shopee tự đăng, không cần mở máy).")
             else:
                 db.update_job(job["id"], status="vq_xong", video_path=new, result=("Đã đăng " + res.get("link", "")).strip())
         else:
