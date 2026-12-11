@@ -186,8 +186,16 @@ def _sig(j):
     return "|".join(str(j.get(k) or "") for k in ("updated_at", "status", "cart_name", "caption", "hashtags", "scheduled_at"))
 
 
+def _vua_ve(jid, lui=0):
+    """Thẻ video này có được vẽ ở lần chạy trước không. Chuyển tab/trang rồi quay lại, Streamlit có thể gửi về giá trị ô cũ
+    (trống) như thể bác vừa sửa -> không được lưu những giá trị đó."""
+    return st.session_state.get(_k("ve", jid)) == st.session_state.get("_lan_chay", 0) - lui
+
+
 def _fresh(jid):
     """True nếu ô trên màn hình đang khớp bản trong máy (tránh ô cũ còn sót ghi đè nội dung AI vừa viết)."""
+    if not _vua_ve(jid):
+        return False
     j = db.get_job(jid)
     return bool(j) and st.session_state.get(_k("sig", jid)) == _sig(j)
 
@@ -217,7 +225,9 @@ def _save_time(jid):
 def _init(j):
     """Đổ nội dung trong máy vào ô. Nội dung trong máy đổi (AI viết xong, xếp lịch...) thì ô cập nhật theo."""
     jid = j["id"]
-    if st.session_state.get(_k("sig", jid)) == _sig(j) and _k("ti", jid) in st.session_state:
+    ve = _vua_ve(jid, 1)
+    st.session_state[_k("ve", jid)] = st.session_state.get("_lan_chay", 0)
+    if ve and st.session_state.get(_k("sig", jid)) == _sig(j) and _k("ti", jid) in st.session_state:
         return
     st.session_state[_k("ti", jid)] = j.get("cart_name") or ""
     st.session_state[_k("ca", jid)] = j.get("caption") or ""

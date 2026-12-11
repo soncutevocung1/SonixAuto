@@ -60,6 +60,7 @@ from datetime import date  # noqa: E402
 
 st.set_page_config(page_title=ui.APP_TITLE, layout="wide", initial_sidebar_state="collapsed",
                    page_icon=str(ui.AVATAR) if ui.AVATAR.exists() else None)
+st.session_state["_lan_chay"] = st.session_state.get("_lan_chay", 0) + 1  # số lần vẽ trang: ô nhập biết lần trước mình có trên màn hình không
 db.init_db()
 stats.init()
 worker.start()  # luồng phân tích ngầm
