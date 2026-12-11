@@ -16,6 +16,7 @@ ROOMS = [
     ("shopee", "Vườn Shopee", "Sắp khai trương", "#f97316", "#facc15", "shopee"),
     ("youtube", "Vườn YouTube", "Shorts kênh Nhật Ký Sinh Tồn (sắp khai trương)", "#ef4444", "#f97316", "youtube"),
     ("edit", "Xưởng Dựng Phim", "Dựng video CapCut, lồng tiếng", "#7c3aed", "#6366f1", "capcut"),
+    ("reup", "Xưởng Reup", "Video Douyin: dịch, lồng tiếng, phụ đề", "#0d9488", "#0ea5e9", "reup"),
     ("quanly", "Ban quản lý vườn", "Cài đặt, nhật ký, báo lỗi Admin", "#475569", "#64748b", "🧰"),
 ]
 
@@ -56,7 +57,7 @@ CSS = """<style>
 .hv-stat{border-radius:16px;padding:12px 15px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.35);
   backdrop-filter:blur(8px)}
 .hv-stat .l{font-size:12px;font-weight:600;opacity:.92}.hv-stat .v{font:800 28px/1.1 Montserrat,sans-serif}
-.hv-zones{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin:18px 0 22px}
+.hv-zones{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;margin:18px 0 22px}
 @media (max-width:1100px){.hv-zones{grid-template-columns:repeat(3,minmax(0,1fr))}.hv-stats{grid-template-columns:repeat(2,1fr)}}
 .hv-zone{position:relative;display:block;border-radius:20px;padding:16px 16px 14px;color:#fff!important;overflow:hidden;
   text-decoration:none!important;background:linear-gradient(145deg,var(--a),var(--b));
@@ -147,6 +148,19 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
         return (f"{chua} tài khoản chưa đăng nhập", "#fbbf24") if chua else (f"{cho} video chờ đăng", "#4ade80")
     if key == "edit":
         return "Sẵn sàng", "#4ade80"
+    if key == "reup":
+        try:
+            from . import reup
+            ds = reup.ds_viec()
+            sua = sum(v.get("trang_thai") == "sua" for v in ds)
+            cho = sum(v.get("trang_thai") in ("cho", "loi") for v in ds)
+            if sua:
+                return f"{sua} video chờ sửa bản dịch", "#fbbf24"
+            if cho:
+                return f"{cho} video chờ làm", "#fbbf24"
+        except Exception:
+            pass
+        return "Sẵn sàng", "#4ade80"
     return (f"{n_err} lỗi cần xem", "#f87171") if n_err else ("Mọi thứ ổn", "#4ade80")
 
 
@@ -154,7 +168,7 @@ PF_META = {"tiktok": ("TikTok", "tiktok"), "facebook": ("Facebook", "facebook"),
            "shopee": ("Shopee", "shopee"), "youtube": ("YouTube", "youtube")}
 
 # biểu tượng thương hiệu (assets/icons/*.png) nhúng 1 lần vào CSS, mỗi chỗ chỉ dùng class
-_ICON_KEYS = ("tiktok", "facebook", "shopee", "youtube", "capcut")
+_ICON_KEYS = ("tiktok", "facebook", "shopee", "youtube", "capcut", "reup")
 _ICON_CSS = None
 
 

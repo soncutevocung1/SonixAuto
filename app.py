@@ -754,10 +754,11 @@ def warn_nocover():
 
 
 # ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn cột trái) ----------
-SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_YT, SEC_EDIT, SEC_QL = (
-    "home", "tiktok", "facebook", "shopee", "youtube", "edit", "quanly")
+SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_YT, SEC_EDIT, SEC_REUP, SEC_QL = (
+    "home", "tiktok", "facebook", "shopee", "youtube", "edit", "reup", "quanly")
 SEC_TITLES = {SEC_HOME: "Trang chủ - Vườn Vui Vẻ", SEC_TIKTOK: "Vườn TikTok", SEC_FB: "Vườn Facebook",
-              SEC_SHOPEE: "Vườn Shopee", SEC_YT: "Vườn YouTube", SEC_EDIT: "Xưởng Dựng Phim", SEC_QL: "Ban quản lý vườn"}
+              SEC_SHOPEE: "Vườn Shopee", SEC_YT: "Vườn YouTube", SEC_EDIT: "Xưởng Dựng Phim", SEC_REUP: "Xưởng Reup",
+              SEC_QL: "Ban quản lý vườn"}
 st.markdown("<style>[data-testid=\"stSidebar\"],[data-testid=\"stSidebarCollapsedControl\"],"
             "[data-testid=\"stExpandSidebarButton\"]{display:none!important}"
             ".st-key-back_home button{font-weight:700}</style>", unsafe_allow_html=True)
@@ -836,6 +837,10 @@ if _sec == SEC_HOME:
 if _sec == SEC_EDIT:
     from core import edit_ui, tg_ui
     edit_ui.render(S)
+    st.stop()
+if _sec == SEC_REUP:
+    from core import reup_ui
+    reup_ui.render(S)
     st.stop()
 if _sec in (SEC_YT, SEC_SHOPEE):
     from core import vq_ui
