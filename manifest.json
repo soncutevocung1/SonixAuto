@@ -1,7 +1,7 @@
 {
- "version": "2.14.0",
- "built_at": "2026-12-11T08:13:27Z",
- "notes": "- **Tự động dựng + đăng theo từng kênh** (tối đa 5 kênh/ngày): mỗi kênh có lệnh riêng (Lên lịch mỗi ngày, Hẹn 1 lần, Làm ngay). Mỗi lần dựng 1 kênh; lệnh trùng giờ thì xếp hàng, giờ hẹn đã qua thì làm ngay. Khung Bộ dựng hiện đang trống / đang chạy, xong mấy video, dự kiến xong lúc nào.\n- **Bộ đăng tự động liên kết với bộ dựng**: dựng xong cả lô mới xếp lịch; luật đăng riêng cho từng kênh (số video/ngày, chia giỏ NDTC/KTNNTC theo sản phẩm, nhạc TikTok, thứ tự đăng xen kẽ / ngẫu nhiên / theo thư mục). Tối đa 48 video hẹn giờ mỗi kênh, chỉ đưa lên TikTok trước cho hôm nay và ngày mai. Lỗi thì tự thử lại, lỡ giờ thì tự dời.\n- Bảng Lịch đăng tự động: mỗi ngày bao nhiêu video, thiếu/dư sản phẩm nào, gợi ý số video cần dựng (có nút Áp dụng gợi ý bên Edit).\n- Nhãn nền vàng và khuôn CapCut nhớ riêng từng kênh. Cảnh mở đầu không lặp giữa các video.\n- Ảnh bìa không chọn khung dính mũi tên đỏ. Video thiếu mã sản phẩm hoặc caption lệch sản phẩm thì để duyệt tay.\n- Dự án CapCut xuất lỗi thì tự dựng video mới thay cho đủ số. Claude hết tiền thì tự chuyển sang Gemini.\n- Chọn kênh bằng hàng nút màu (Edit Video, Tự động, TikTok Tự động). Hàng chờ hiện rõ nhãn shop NDTC / KTNNTC.\n- **Giọng OmniVoice (tùy chọn, mặc định vẫn là Vbee)**: Edit Video → Giọng đọc có hướng dẫn yêu cầu cấu hình, nút Kiểm tra máy, nút Cài OmniVoice tự động (tải khoảng 8-10 GB), huấn luyện giọng mới từ file ghi âm của chính bác (tối thiểu 15 phút), hoặc chọn thư mục giọng đã huấn luyện sẵn để dùng ngay.",
+ "version": "2.14.1",
+ "built_at": "2026-12-11T08:14:57Z",
+ "notes": "- OmniVoice: nhận đúng số bản CUDA của driver NVIDIA mới; máy đã cài OmniVoice chỉ cần 8 GB trống để huấn luyện.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "2c7aa74b1200eda619d8bbbf9675d95680418936d1a4127ab5cdd21b3ea9f432",
-   "size": 68981
+   "sha256": "3c070156db05006861e992ad8dd6941df2d0a322bd0eb573079e04673cb8af82",
+   "size": 69134
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,7 +75,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "36f3b0aa0b0b23b4fd1023df32f7f243ad1e83d1970b435b5bb3a431379ecbd6",
+   "sha256": "164f496efb6f1299fd8994090d7d721f082cb24f5800d3bc6f9480be4333c779",
    "size": 7
   },
   {
@@ -330,8 +330,8 @@
   },
   {
    "path": "core/omni_cai.py",
-   "sha256": "7015e9fa3b1fa25da3dd8fa066c4b67e6021d3a384bd85b1325f8249e7f43d4e",
-   "size": 9370
+   "sha256": "4fdfa02113a6fa283370cd3d7f3929f54f66a1e95f9b100dddb9a33ce53feb75",
+   "size": 9557
   },
   {
    "path": "core/omni_chuan_bi.py",

@@ -62,7 +62,7 @@ def _nvidia() -> dict:
             return {}
         ten, mb = [x.strip() for x in r.stdout.strip().splitlines()[0].split(",")[:2]]
         r2 = subprocess.run([exe], capture_output=True, text=True, timeout=20, creationflags=_NO_WINDOW)
-        m = re.search(r"CUDA Version:\s*(\d+)\.(\d+)", r2.stdout or "")
+        m = re.search(r"CUDA[^:\n|]*Version:\s*(\d+)\.(\d+)", r2.stdout or "")
         return {"ten": ten, "vram": float(mb) / 1024, "cuda": (int(m[1]), int(m[2])) if m else (0, 0)}
     except Exception:
         return {}
@@ -90,13 +90,14 @@ def kiem_tra_may(thu_muc: Path) -> dict:
             kq["loi_hl"].append(f"Card {g['ten']} chỉ có {g['vram']:.0f} GB, cần từ {CAN['vram_hl']} GB để huấn luyện")
         if g["vram"] < CAN["vram_doc"] - 0.3:
             kq["loi_doc"].append(f"Card chỉ có {g['vram']:.0f} GB, cần từ {CAN['vram_doc']} GB để đọc nhanh")
-        if g["cuda"] < CAN["cuda"]:
+        if (0, 0) < g["cuda"] < CAN["cuda"]:  # (0, 0) = không đọc được số bản, không chặn
             kq["loi_hl"].append(f"Driver NVIDIA cũ (CUDA {g['cuda'][0]}.{g['cuda'][1]}), cần CUDA "
                                 f"{CAN['cuda'][0]}.{CAN['cuda'][1]} trở lên: cập nhật driver ở nvidia.com")
     if ram and ram < CAN["ram"] - 1:
         kq["loi_hl"].append(f"RAM {ram:.0f} GB, cần từ {CAN['ram']} GB")
-    if trong < CAN["o_dia"]:
-        kq["loi_hl"].append(f"Ổ {goc} còn trống {trong:.0f} GB, cần từ {CAN['o_dia']} GB (hoặc đổi thư mục "
+    can_o = 8 if da_cai(thu_muc) else CAN["o_dia"]  # đã cài rồi thì chỉ cần chỗ cho dữ liệu huấn luyện
+    if trong < can_o:
+        kq["loi_hl"].append(f"Ổ {goc} còn trống {trong:.0f} GB, cần từ {can_o} GB (hoặc đổi thư mục "
                             "OmniVoice sang ổ khác)")
     return kq
 

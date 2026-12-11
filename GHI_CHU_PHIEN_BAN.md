@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.14.1
+- OmniVoice: nhận đúng số bản CUDA của driver NVIDIA mới; máy đã cài OmniVoice chỉ cần 8 GB trống để huấn luyện.
+
 ## 2.14.0
 - **Tự động dựng + đăng theo từng kênh** (tối đa 5 kênh/ngày): mỗi kênh có lệnh riêng (Lên lịch mỗi ngày, Hẹn 1 lần, Làm ngay). Mỗi lần dựng 1 kênh; lệnh trùng giờ thì xếp hàng, giờ hẹn đã qua thì làm ngay. Khung Bộ dựng hiện đang trống / đang chạy, xong mấy video, dự kiến xong lúc nào.
 - **Bộ đăng tự động liên kết với bộ dựng**: dựng xong cả lô mới xếp lịch; luật đăng riêng cho từng kênh (số video/ngày, chia giỏ NDTC/KTNNTC theo sản phẩm, nhạc TikTok, thứ tự đăng xen kẽ / ngẫu nhiên / theo thư mục). Tối đa 48 video hẹn giờ mỗi kênh, chỉ đưa lên TikTok trước cho hôm nay và ngày mai. Lỗi thì tự thử lại, lỡ giờ thì tự dời.
