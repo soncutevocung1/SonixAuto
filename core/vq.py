@@ -532,7 +532,48 @@ def _chon_tep(page, path, nut_re, loi):
     raise VqError(loi + " (" + " | ".join(errs) + ")")
 
 
-def _dang_youtube(page, a, job, che_do, res):
+YT_THANG = "thg"  # YouTube Studio tiếng Việt ghi ngày dạng «12 thg 12, 2026»
+
+
+def _hen_lich_youtube(page, t):
+    """Bước «Chế độ hiển thị»: mở «Lên lịch», nhập ngày + giờ. Trả về t (đã kiểm tra lại trên trang)."""
+    page.locator("#second-container-expand-button").first.click(timeout=15000)
+    _pause(1.5, 2.5)
+    ngay = f"{t.day} {YT_THANG} {t.month}, {t.year}"
+    page.locator("#datepicker-trigger").first.click(timeout=10000)
+    _pause(1, 1.5)
+    o = page.locator("ytcp-date-picker tp-yt-paper-input#textbox input").first
+    o.click(timeout=8000)
+    o.press("Control+A")
+    o.type(ngay, delay=40)
+    o.press("Enter")
+    _pause(1, 1.5)
+    try:  # hộp lịch còn mở thì đóng lại
+        if page.locator("ytcp-date-picker tp-yt-paper-dialog").first.is_visible():
+            page.keyboard.press("Escape")
+            _pause(0.5, 1)
+    except Exception:
+        pass
+    gio = f"{t:%H:%M}"
+    g = page.locator("ytcp-datetime-picker #time-of-day-container input").first
+    g.click(timeout=8000)
+    g.press("Control+A")
+    g.type(gio, delay=60)
+    g.press("Enter")
+    _pause(1, 1.5)
+    try:
+        page.keyboard.press("Escape")  # đóng danh sách giờ gợi ý
+    except Exception:
+        pass
+    _pause(0.8, 1.2)
+    da_ngay = (page.locator("#datepicker-trigger .dropdown-trigger-text").first.inner_text(timeout=5000) or "").strip()
+    da_gio = (g.input_value(timeout=5000) or "").strip()
+    if da_ngay != ngay or da_gio != gio:
+        raise VqError(f"Không đặt được giờ hẹn trên YouTube (trang đang ghi «{da_ngay} {da_gio}», cần «{ngay} {gio}»).")
+    return t
+
+
+def _dang_youtube(page, a, job, che_do, res, hen=None):
     base = (a.get("url") or DEFAULT_URL["youtube"]).split("?")[0].rstrip("/")
     if "/channel/" in base:
         base = base.split("/videos")[0].split("/analytics")[0].split("/content")[0]
@@ -598,9 +639,15 @@ def _dang_youtube(page, a, job, che_do, res):
     for _ in range(3):  # Chi tiết → Thành phần video → Kiểm tra → Chế độ hiển thị
         page.locator("#next-button").first.click(timeout=15000)
         _pause(2, 3.5)
-    page.locator('[name="PUBLIC"]').first.click(timeout=15000)
+    if hen:  # hẹn giờ ngay trên YouTube (tới giờ YouTube tự công khai)
+        res["hen_luc"] = _hen_lich_youtube(page, hen)
+    else:
+        page.locator('[name="PUBLIC"]').first.click(timeout=15000)
     _pause(1.5, 2.5)
     _shot(page, "youtube", a["name"], "3_hien_thi")
+    if che_do == "thu_hen":  # chỉ kiểm tra bước hẹn giờ, không bấm Lên lịch
+        res["ok"] = True
+        return
     done = page.locator("#done-button").first
     end = time.time() + 600  # chờ YouTube tải lên và kiểm tra xong (nút Xong sáng lên)
     while time.time() < end:
@@ -614,6 +661,7 @@ def _dang_youtube(page, a, job, che_do, res):
     _pause(5, 8)
     _shot(page, "youtube", a["name"], "4_xong")
     res["ok"] = True
+    res["hen"] = bool(hen)
     try:
         res["link"] = page.locator('a[href*="youtu.be"], a[href*="/shorts/"], a[href*="watch?v="]').first.get_attribute("href", timeout=4000) or ""
     except Exception:
@@ -775,13 +823,13 @@ def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
             raise VqError(f"Không thấy tài khoản «{name}» trong tool.")
         if not Path(job["video_path"]).exists():
             raise VqError("Không thấy file video: " + job["video_path"])
-        hidden = che_do == "dang"
+        hidden = che_do in ("dang", "thu_hen")
         with tiktok.ProfileLock(key(pf, name)) as lock, sync_playwright() as p:
             ctx = _launch(p, S, key(pf, name), hidden=hidden)
             page = _page(ctx, "studio.youtube.com" if pf == "youtube" else "shopee.vn")
             try:
                 if pf == "youtube":
-                    _dang_youtube(page, a, job, che_do, res)
+                    _dang_youtube(page, a, job, che_do, res, hen)
                 else:
                     _dang_shopee(page, a, job, che_do, res, hen)
                 if not hidden and res["ok"]:  # soạn sẵn: giữ tab mở, chờ bác tự bấm Đăng (ngắt sớm thì Chrome đóng mất tab)
@@ -807,7 +855,7 @@ def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
             new = move(S, a, job["video_path"], FOLDER_DONE)
             if res.get("hen"):
                 db.update_job(job["id"], status="vq_hen", video_path=new,
-                              result=f"Đã tải lên Shopee, hẹn đăng {res.get('hen_luc') or hen:%H:%M %d/%m} (Shopee tự đăng, không cần mở máy).")
+                              result=f"Đã tải lên {PF[pf]['ten']}, hẹn đăng {res.get('hen_luc') or hen:%H:%M %d/%m} ({PF[pf]['ten']} tự đăng, không cần mở máy).")
             else:
                 db.update_job(job["id"], status="vq_xong", video_path=new, result=("Đã đăng " + res.get("link", "")).strip())
         else:
@@ -835,16 +883,15 @@ def reset_stuck():
 
 def chay_den_gio(S, log=print):
     """Bộ đăng tự động gọi mỗi vòng (mỗi lần làm 1 video).
-    Shopee: như TikTok, video đã duyệt được tải lên Shopee sớm và HẸN GIỜ ngay trên Shopee (tới giờ Shopee tự đăng).
-    YouTube: tới giờ thì đăng."""
+    Shopee và YouTube: như TikTok, video đã duyệt được tải lên sớm và HẸN GIỜ ngay trên kênh (tới giờ kênh tự đăng)."""
     now = datetime.now()
     hom = now.strftime("%Y-%m-%d")
-    with db.conn() as c:  # video đã hẹn trên Shopee, qua giờ hẹn -> coi như đã đăng
+    with db.conn() as c:  # video đã hẹn trên kênh, qua giờ hẹn -> coi như đã đăng
         c.execute("UPDATE jobs SET status='vq_xong', updated_at=? WHERE status='vq_hen' AND scheduled_at!='' AND scheduled_at<=?",
                   (db.now_str(), now.strftime(FMT)))
     moc = (now - timedelta(minutes=30)).strftime(FMT)
-    with db.conn() as c:  # kênh Shopee vừa lỗi trong 30 phút -> tạm ngưng tải hẹn lịch (tránh lỗi dây chuyền cả loạt video)
-        hen_loi = {r[0] for r in c.execute("SELECT DISTINCT channel FROM jobs WHERE platform='shopee' AND status='vq_loi' AND updated_at>=?", (moc,))}
+    with db.conn() as c:  # kênh vừa lỗi trong 30 phút -> tạm ngưng tải hẹn lịch (tránh lỗi dây chuyền cả loạt video)
+        hen_loi = {(r[0], r[1]) for r in c.execute("SELECT DISTINCT platform, channel FROM jobs WHERE status='vq_loi' AND updated_at>=?", (moc,))}
     for j in sorted(db.list_jobs(["vq_cho"]), key=lambda x: x.get("scheduled_at") or ""):
         if j.get("platform") not in PF or not j.get("scheduled_at"):
             continue
@@ -852,18 +899,19 @@ def chay_den_gio(S, log=print):
         a = acc(S, j["platform"], j["channel"])
         if not a:
             continue
-        sp_hen = (j["platform"] == "shopee" and t > now + timedelta(minutes=SHOPEE_HEN_SOM)
+        sp_hen = (t > now + timedelta(minutes=SHOPEE_HEN_SOM)
                   and t <= now + timedelta(days=SHOPEE_HEN_NGAY) and not str(j.get("result") or "").startswith("Không hẹn được"))
         if sp_hen:
-            if j["channel"] in hen_loi:
+            if (j["platform"], j["channel"]) in hen_loi:
                 continue
             if not claim(j["id"]):
                 continue
-            log(f"▶ #{j['id']} SHOPEE · {j['channel']} · {Path(j['video_path']).name} · hẹn {t:%H:%M %d/%m}")
+            log(f"▶ #{j['id']} {PF[j['platform']]['ten'].upper()} · {j['channel']} · {Path(j['video_path']).name} · hẹn {t:%H:%M %d/%m}")
             r = dang(S, db.get_job(j["id"]), "dang", log, hen=t)
-            if not r["ok"] and "giờ hẹn" in r["loi"]:  # Shopee không nhận giờ hẹn -> để tới giờ đăng thẳng
-                db.update_job(j["id"], status="vq_cho", result="Không hẹn được trên Shopee: " + r["loi"] + " → tới giờ tool đăng thẳng.")
-            log("  " + ("✔ đã hẹn trên Shopee" if r["ok"] else "✖ " + r["loi"]))
+            ten = PF[j["platform"]]["ten"]
+            if not r["ok"] and "giờ hẹn" in r["loi"]:  # kênh không nhận giờ hẹn -> để tới giờ đăng thẳng
+                db.update_job(j["id"], status="vq_cho", result=f"Không hẹn được trên {ten}: " + r["loi"] + " → tới giờ tool đăng thẳng.")
+            log("  " + (f"✔ đã hẹn trên {ten}" if r["ok"] else "✖ " + r["loi"]))
             return
         if now < t:
             continue

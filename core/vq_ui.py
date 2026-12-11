@@ -18,7 +18,7 @@ GHI_CHU = {
     "shopee": "Đăng Shopee Video để xây kênh cho Shopee duyệt (chưa gắn giỏ hàng vì chưa mở được giỏ cho tiếp thị liên kết).",
 }
 BADGE = {"vq_ai": ("Đang phân tích", "#64748b"), "vq_nhap": ("Chờ duyệt", "#6d28d9"), "vq_cho": ("Chờ đăng", "#1d4ed8"),
-         "vq_dang": ("Đang đăng", "#0e7490"), "vq_hen": ("Đã hẹn trên Shopee", "#7c3aed"), "vq_xong": ("Đã đăng", "#047857"), "vq_loi": ("Lỗi", "#be123c"),
+         "vq_dang": ("Đang đăng", "#0e7490"), "vq_hen": ("Đã hẹn giờ trên kênh", "#7c3aed"), "vq_xong": ("Đã đăng", "#047857"), "vq_loi": ("Lỗi", "#be123c"),
          "vq_lo": ("Lỡ giờ", "#c2410c")}
 GROUPS = {"sap": ("Sắp đăng", ["vq_cho", "vq_dang", "vq_hen"]), "da": ("Đã đăng", ["vq_xong"]), "loi": ("Lỗi / lỡ giờ", ["vq_loi", "vq_lo"])}
 
@@ -681,11 +681,10 @@ def _tab_hang_cho(S, pf, accs):
                 for c_, j in zip(cols, items[r0:r0 + 8]):
                     with c_:
                         _card_q(j)
-    if pf == "shopee":
-        st.caption("Shopee làm như TikTok: video đã xác nhận được bộ đăng tải lên Shopee sớm và **hẹn giờ ngay trên Shopee** "
-                   "(nhãn «Đã hẹn trên Shopee»): tới giờ Shopee tự đăng, không cần mở máy. Video hẹn xa hơn 7 ngày thì để gần tới ngày mới tải lên.")
-    st.caption("Video chờ đăng: tới giờ bộ đăng tự đăng (bộ đăng phải đang bật). Lỡ giờ quá 3 tiếng thì tool không đăng muộn, "
-               "bác chọn Đăng ngay hoặc Đăng lại.")
+    ten = vq.PF[pf]["ten"]
+    st.caption(f"{ten} làm như TikTok: video đã xác nhận được bộ đăng tải lên {ten} sớm và **hẹn giờ ngay trên {ten}** "
+               f"(nhãn «Đã hẹn giờ trên kênh»): tới giờ {ten} tự đăng, không cần mở máy. Video hẹn xa hơn 7 ngày thì để gần tới ngày mới tải lên. "
+               "Video sắp tới giờ (dưới 20 phút) thì bộ đăng đăng thẳng; lỡ giờ quá 3 tiếng thì không đăng muộn, bác chọn Đăng ngay hoặc Đăng lại.")
 
 
 # ---------------- tab 4: Tài khoản & cài đặt ----------------
