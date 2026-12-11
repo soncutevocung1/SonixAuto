@@ -725,6 +725,30 @@ def _tab_tai_khoan(S, pf, accs):
                 _settings(S, pf, a)
 
 
+def _o_hashtag(pf, cur, k):
+    """Ô «Hashtag luôn gắn» + gợi ý theo nền tảng. Trả về chuỗi đã lọc (bỏ tag sai nền tảng như «reels» trên YouTube)."""
+    from . import caption as cap
+    goi_y = cap.TAG_GOI_Y.get(pf, "")
+    if st.session_state.pop(k + "_tag_goiy", False):
+        st.session_state[k + "_tag"] = goi_y
+    if k + "_tag" not in st.session_state:
+        st.session_state[k + "_tag"] = goi_y if cur is None else cur
+    v = st.text_input("Hashtag luôn gắn (cách nhau dấu phẩy, không cần dấu #)", key=k + "_tag",
+                      help="AI viết thêm 2-3 hashtag đúng chủ đề từng video. Tool tự bỏ tag sai nền tảng (reels, fyp, tiktok...).")
+    c1, c2 = st.columns([3, 1])
+    c1.caption(f"💡 Gợi ý cho {_TEN_NT.get(pf, pf)}: " + " ".join("#" + t for t in cap.parse_tags(goi_y)) + " · " + cap.TAG_LUAT.get(pf, "").split(" KHÔNG")[0])
+    if c2.button("Dùng gợi ý", key=k + "_tag_btn"):
+        st.session_state[k + "_tag_goiy"] = True
+        st.rerun()
+    bo = [t for t in cap.parse_tags(v) if t not in cap.loc_tag(v, pf, 99)]
+    if bo:
+        st.warning("Tool sẽ bỏ hashtag không hợp nền tảng này: " + ", ".join("#" + t for t in bo))
+    return ", ".join(t for t in cap.loc_tag(v, pf, 99) if not (pf == "youtube" and t == "shorts" and "shorts" not in cap.parse_tags(v)))
+
+
+_TEN_NT = {"youtube": "YouTube Shorts", "shopee": "Shopee Video", "facebook": "Facebook Reels"}
+
+
 def _settings(S, pf, a):
     name, k = a["name"], _ak(pf, a["name"])
     nguon = st.radio("Video lấy từ đâu?", ["rieng", "chung"], horizontal=True, key=k + "_ng",
@@ -754,9 +778,10 @@ def _settings(S, pf, a):
     per = c2.number_input("Tối đa mỗi ngày", 1, 10, int(a.get("per_day") or 3), key=k + "_pd")
     url = st.text_input("Đường dẫn trang đăng video", value=a.get("url", ""), key=k + "_url",
                         help="YouTube: đường dẫn kênh trong YouTube Studio. Shopee: trang đăng video của Shopee.")
+    tags = _o_hashtag(pf, a.get("hashtags"), k)
     if st.button("💾 Lưu cài đặt", key=k + "_save", type="primary"):
         vq.set_acc(S, pf, name, nguon=nguon, kenh=kenh, giai_doan=gd, folder=mf.strip(), times=times, per_day=int(per),
-                   url=url.strip() or vq.DEFAULT_URL[pf])
+                   url=url.strip() or vq.DEFAULT_URL[pf], hashtags=tags)
         st.success("Đã lưu.")
         st.rerun()
     if pf == "shopee":

@@ -11,6 +11,40 @@ RISKY_WORDS = [
 ]
 
 
+# Hashtag theo nền tảng: tên nền tảng khác / tag rác không giúp gì, có khi còn bị coi là spam
+TAG_RAC = {"reels", "reel", "fbreels", "facebookreels", "reelsfacebook", "tiktok", "tiktokvietnam", "fyp", "foryou", "foryoupage",
+           "fypシ", "xuhuong", "trending", "viral", "capcut", "shorts", "youtubeshorts", "ytshorts", "shopee", "shopeevideo", "shopeevn"}
+TAG_RIENG = {"youtube": {"shorts"}}  # tag của chính nền tảng đó thì giữ
+SO_TAG = {"facebook": 5, "youtube": 5, "shopee": 5}
+TAG_GOI_Y = {  # gợi ý sẵn cho ô «Hashtag luôn gắn» trong cài đặt
+    "facebook": "lamvuon, meolamvuon, nongnghiep",
+    "youtube": "lamvuon, meolamvuon, nongnghiep, shorts",
+    "shopee": "lamvuon, meolamvuon, phanbon",
+}
+TAG_LUAT = {  # dặn AI cách chọn hashtag cho từng nền tảng
+    "facebook": "3-5 hashtag cho Facebook Reels: 1-2 cái chung (lamvuon, meolamvuon) + 2-3 cái đúng cây/việc trong video "
+                "(vd trongot, tiacanhot, bonphansaurieng). KHÔNG dùng: reels, fyp, xuhuong, viral, tên nền tảng khác.",
+    "youtube": "3-4 hashtag cho YouTube Shorts (YouTube hiện 3 cái đầu phía trên tiêu đề, nên 3 cái đầu phải là từ khóa bà con hay tìm): "
+               "đúng cây/việc trong video trước (vd trongot, tiacanhot), rồi 1 cái chung (lamvuon). KHÔNG dùng: reels, fyp, tiktok, xuhuong, viral.",
+    "shopee": "3-4 hashtag cho Shopee Video: từ khóa người mua hay tìm trên Shopee về cây/vấn đề trong video "
+              "(vd phanbonchoot, kichre, trisaubenh, meolamvuon). KHÔNG dùng: reels, fyp, tiktok, shorts, xuhuong, viral.",
+}
+
+
+def loc_tag(tags, nen_tang="facebook", toi_da=None) -> list:
+    """Chuẩn hoá + bỏ trùng + bỏ tag sai nền tảng; YouTube luôn có «shorts» ở cuối."""
+    giu = TAG_RIENG.get(nen_tang, set())
+    out = []
+    for t in tags if isinstance(tags, (list, tuple)) else parse_tags(tags):
+        t = clean_tag(t)
+        if t and t not in out and (t not in TAG_RAC or t in giu):
+            out.append(t)
+    n = toi_da or SO_TAG.get(nen_tang, 6)
+    if nen_tang == "youtube":
+        out = [t for t in out if t != "shorts"][: n - 1] + ["shorts"]
+    return out[:n]
+
+
 def check_policy(text: str) -> list:
     low = (text or "").lower()
     return [w for w in RISKY_WORDS if w in low]

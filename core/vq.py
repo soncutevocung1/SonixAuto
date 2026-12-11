@@ -223,13 +223,16 @@ def jobs(pf, name, statuses=None) -> list:
 def viet_noi_dung(S, job, log=print) -> str:
     """AI xem khung hình video và viết tiêu đề + mô tả. Trả về '' nếu ổn, hoặc nội dung lỗi."""
     from . import analyze, fb_post
+    from . import caption as cap
     from .config import MODELS, NO_AI, ai_key
     pf = job["platform"]
     model = job.get("ai_model") or ""
     if model == NO_AI or model not in MODELS or not ai_key(S, model):
         model = fb_post.fb_model(S)
-    try:
-        r = analyze.analyze_fb(job["id"], job["video_path"], job["channel"], S, model)
+    a = acc(S, pf, job["channel"]) or {}
+    fixed = cap.parse_tags(a["hashtags"] if a.get("hashtags") is not None else cap.TAG_GOI_Y.get(pf, ""))
+    try:  # pg={}: không lấy cài đặt của trang Facebook trùng tên (trước bị dính hashtag «reels» của trang FB)
+        r = analyze.analyze_fb(job["id"], job["video_path"], job["channel"], S, model, nen_tang=pf, fixed=fixed, pg={})
     except Exception as e:
         db.update_job(job["id"], status="vq_nhap", ai_note=f"Phân tích lỗi: {str(e)[:150]} → bác tự viết nội dung hoặc bấm AI viết lại")
         return f"{Path(job['video_path']).name}: {e}"
@@ -237,10 +240,6 @@ def viet_noi_dung(S, job, log=print) -> str:
     title = note.split("AI: ", 1)[1].split(" |")[0].strip() if "AI: " in note else ""
     if pf == "youtube":
         title = (title or Path(job["video_path"]).stem.replace("_", " "))[:95]
-        tags = [t.strip().lstrip("#") for t in (r.get("hashtags") or "").split(",") if t.strip()]
-        if not any(t.lower() == "shorts" for t in tags):
-            tags.append("Shorts")
-        r["hashtags"] = ", ".join(tags[:7])
     r["cart_name"] = title
     db.update_job(job["id"], status="vq_nhap", **r)
     return ""

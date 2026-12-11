@@ -489,13 +489,26 @@ Viết:
    - Cấm dùng: tốt nhất, số 1, 100%, cam kết, thần kỳ, chữa khỏi, vĩnh viễn, rẻ nhất, duy nhất, diệt sạch, trị dứt điểm. Không hứa năng suất bằng con số.
 2. title: tên ngắn của video 3-8 chữ (vd "Mẹo tỉa ngọn ớt"), để chủ trang dễ nhận ra.
 3. best_frame: số thứ tự khung hình đẹp, rõ nội dung nhất.
-4. hashtags: 3-5 cái, tiếng Việt không dấu, viết liền, chữ thường, không có dấu #."""
+4. hashtags: tiếng Việt không dấu, viết liền, chữ thường, không có dấu #. {luat_tag}"""
+
+NEN_TANG_MO = {  # đổi câu mở đầu + câu mời cuối cho đúng nền tảng
+    "youtube": ("Bạn viết mô tả cho video YouTube Shorts của kênh «{page}», kênh chia sẻ mẹo và kiến thức làm vườn, trồng trọt cho bà con nông dân Việt Nam. Mục tiêu: người xem xem hết, bình luận, và bấm đăng ký kênh.",
+                "Theo dõi trang để xem mẹo mỗi ngày nha", "Bấm đăng ký kênh để xem mẹo mỗi ngày nha", "theo dõi trang", "đăng ký kênh"),
+    "shopee": ("Bạn viết chú thích cho Shopee Video của shop «{page}», shop chia sẻ mẹo làm vườn, trồng trọt cho bà con nông dân Việt Nam. Mục tiêu: người xem xem hết, bình luận, và bấm theo dõi shop.",
+               "Theo dõi trang để xem mẹo mỗi ngày nha", "Theo dõi shop để xem mẹo mỗi ngày nha", "theo dõi trang", "theo dõi shop"),
+}
 
 
-def _fb_system(settings, page) -> str:
-    pg = next((p for p in settings.get("facebook_pages", []) if p.get("name") == page), {}) or {}
+def _fb_system(settings, page, nen_tang="facebook", pg=None) -> str:
+    if pg is None:
+        pg = next((p for p in settings.get("facebook_pages", []) if p.get("name") == page), {}) or {}
     mx = int(pg.get("caption_max") or settings.get("fb_caption_max_chars") or 350)
-    s = FB_SYSTEM.replace("{page}", page).replace("{mx}", str(mx))
+    s = FB_SYSTEM
+    if nen_tang in NEN_TANG_MO:
+        mo, c1, c2, c3, c4 = NEN_TANG_MO[nen_tang]
+        s = mo + s[s.index("\n"):]
+        s = s.replace(c1, c2).replace(c3, c4)
+    s = s.replace("{page}", page).replace("{mx}", str(mx)).replace("{luat_tag}", cap.TAG_LUAT.get(nen_tang, cap.TAG_LUAT["facebook"]))
     if mx <= 160:  # caption ngắn: bỏ khuôn 3 phần, chỉ 1-2 câu
         a = s.index("   - Dòng 1:")
         b = s.index("   - Tối đa")
@@ -517,7 +530,7 @@ def _trim_fb(text, mx):
     return (cut[: pos + 1] if pos > mx * 0.4 else cut.rstrip(" ,.") + "…").strip()
 
 
-def analyze_fb(job_id, video_path, page, settings, model) -> dict:
+def analyze_fb(job_id, video_path, page, settings, model, nen_tang="facebook", fixed=None, pg=None) -> dict:
     """Video Facebook: AI xem khung hình + phụ đề -> caption, tên ngắn, khung bìa, hashtag."""
     work = WORK_DIR / str(job_id)
     work.mkdir(parents=True, exist_ok=True)
@@ -528,9 +541,12 @@ def analyze_fb(job_id, video_path, page, settings, model) -> dict:
             frames.append({"t": t, "thumb": str(out)})
     if not frames:
         raise RuntimeError("Không đọc được video (file hỏng hoặc định dạng lạ)")
-    pg = next((p for p in settings.get("facebook_pages", []) if p.get("name") == page), {}) or {}
-    fixed = cap.parse_tags(pg.get("hashtags") or "")
-    system, mx = _fb_system(settings, page)
+    if pg is None:
+        pg = next((p for p in settings.get("facebook_pages", []) if p.get("name") == page), {}) or {}
+    if fixed is None:
+        fixed = cap.parse_tags(pg.get("hashtags") or "")
+    fixed = [t for t in cap.loc_tag(fixed, nen_tang, 99) if t != "shorts"]  # bỏ tag sai nền tảng (vd «reels» trên YouTube)
+    system, mx = _fb_system(settings, page, nen_tang, pg)
     res, note = None, ""
     if model and model != "khong_ai" and ai_key(settings, model):
         content = [{"type": "text", "text": f"VIDEO: {Path(video_path).name}. Các khung hình:"}]
@@ -546,12 +562,11 @@ def analyze_fb(job_id, video_path, page, settings, model) -> dict:
         try:
             data = (_gemini if str(model).startswith("gemini") else _claude)(content, schema, settings, model, system)
             text, tail = cap.split_tail_tags(data["caption"])
-            tags = []
-            for t in fixed + tail + data.get("hashtags", []):
-                t = cap.clean_tag(t)
-                if t and t not in tags:
-                    tags.append(t)
-            res = {"caption": _trim_fb(text.strip(), mx), "hashtags": tags[:6],
+            ai_tags = tail + data.get("hashtags", [])
+            n = max(cap.SO_TAG.get(nen_tang, 5), len(fixed) + 2 + (nen_tang == "youtube"))  # luôn còn chỗ cho 2 tag đúng chủ đề video
+            # YouTube hiện 3 tag đầu phía trên tiêu đề -> tag đúng chủ đề video đứng trước
+            tags = cap.loc_tag((ai_tags + fixed) if nen_tang == "youtube" else (fixed + ai_tags), nen_tang, n)
+            res = {"caption": _trim_fb(text.strip(), mx), "hashtags": tags,
                    "best": max(0, min(len(frames) - 1, int(data["best_frame"]))),
                    "note": "AI: " + (data.get("title") or "").strip()}
         except Exception as e:
@@ -559,7 +574,7 @@ def analyze_fb(job_id, video_path, page, settings, model) -> dict:
     if res is None:
         name = pg.get("name") or page
         res = {"caption": f"Mẹo làm vườn hay, bác xem tới cuối nha 🌱\nTheo dõi {name} để xem mẹo mỗi ngày.",
-               "hashtags": fixed or ["lamvuon", "meolamvuon", "nongnghiep"], "best": len(frames) // 2,
+               "hashtags": cap.loc_tag(fixed or cap.parse_tags(cap.TAG_GOI_Y.get(nen_tang, "")), nen_tang), "best": len(frames) // 2,
                "note": note + "Caption mẫu"}
     res["best"] = bo_mui_ten(frames, res["best"], settings)
     cover = work / "cover.jpg"
