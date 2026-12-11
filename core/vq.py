@@ -382,6 +382,26 @@ def _noi_dung(job) -> tuple:
     return (job.get("cart_name") or "").strip(), desc
 
 
+def _chon_tep(page, path, nut_re, loi):
+    """Chèn file video: ưu tiên bấm nút «Chọn tệp» rồi nhận hộp chọn file; không được thì chèn thẳng vào ô file ẩn."""
+    err = ""
+    try:
+        with page.expect_file_chooser(timeout=15000) as fc:
+            try:
+                page.get_by_role("button", name=nut_re).first.click(timeout=8000)
+            except Exception:
+                page.get_by_text(nut_re).first.click(timeout=8000)
+        fc.value.set_files(path)
+        return
+    except Exception as e:
+        err = str(e)[:120]
+    try:
+        page.locator('input[type="file"]').first.set_input_files(path, timeout=30000)
+        return
+    except Exception as e:
+        raise VqError(loi + f" ({err} | {str(e)[:100]})")
+
+
 def _dang_youtube(page, a, job, che_do, res):
     base = (a.get("url") or DEFAULT_URL["youtube"]).split("?")[0].rstrip("/")
     if "/channel/" in base:
@@ -401,10 +421,7 @@ def _dang_youtube(page, a, job, che_do, res):
             _pause(2, 3)
         except Exception:
             raise VqError("Không mở được hộp tải video lên của YouTube Studio. Bác kiểm tra đường dẫn kênh trong Cài đặt.")
-    try:
-        page.locator('input[type="file"]').first.set_input_files(job["video_path"], timeout=30000)
-    except Exception:
-        raise VqError("Không chèn được video vào YouTube Studio (không thấy ô tải lên).")
+    _chon_tep(page, job["video_path"], re.compile(r"Chọn tệp|Chọn file|Select files", re.I), "Không chèn được video vào YouTube Studio.")
     _pause(6, 10)
     _shot(page, "youtube", a["name"], "1_tai_len")
     tieu_de, mo_ta = _noi_dung(job)
@@ -479,10 +496,7 @@ def _dang_shopee(page, a, job, che_do, res):
             except Exception:
                 raise VqError("Chưa tìm thấy nút đăng video Shopee. Bác dán đúng đường dẫn trang ĐĂNG VIDEO vào Cài đặt của tài khoản.")
         _pause(4, 7)
-    try:
-        page.locator('input[type="file"]').first.set_input_files(job["video_path"], timeout=30000)
-    except Exception:
-        raise VqError("Không chèn được video vào Shopee (không thấy ô tải lên).")
+    _chon_tep(page, job["video_path"], re.compile(r"Chọn video|Chọn tệp|Tải lên|Upload|Select", re.I), "Không chèn được video vào Shopee.")
     _pause(8, 14)
     _shot(page, "shopee", a["name"], "2_tai_len")
     tieu_de, mo_ta = _noi_dung(job)
