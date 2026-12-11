@@ -717,6 +717,7 @@ def _tab_tai_khoan(S, pf, accs):
     h[0].header("Tài khoản")
     with h[1].popover(f"➕ Thêm tài khoản {ten}", width="stretch"):
         _them(S, pf)
+    accs = sorted(accs, key=lambda a: not a.get("logged_in"))  # tài khoản đã đăng nhập lên trên
     for a in accs:
         name, k = a["name"], _ak(pf, a["name"])
         with st.container(border=True):
@@ -731,8 +732,16 @@ def _tab_tai_khoan(S, pf, accs):
                 if st.button("Xóa tài khoản", key=k + "_del", type="primary"):
                     vq.remove_acc(S, pf, name)
                     st.rerun()
-            with st.expander("Cài đặt: nguồn video, lịch đăng, đường dẫn"):
-                _settings(S, pf, a)
+    if not accs:
+        return
+    st.header("Cài đặt")
+    st.caption("Nguồn video, thư mục, đường dẫn trang đăng và hashtag. Giờ đăng và số video mỗi ngày chỉnh ở tab «Duyệt & xác nhận».")
+    a = accs[0]
+    if len(accs) > 1:
+        ten_tk = st.pills("Cài đặt cho tài khoản", [x["name"] for x in accs], default=accs[0]["name"], key=f"vq_cd_{pf}") or accs[0]["name"]
+        a = next(x for x in accs if x["name"] == ten_tk)
+    with st.container(border=True):
+        _settings(S, pf, a)
 
 
 def _o_hashtag(pf, cur, k):
@@ -783,14 +792,11 @@ def _settings(S, pf, a):
     if chung:
         st.caption("📂 Thư mục này dùng chung với: " + ", ".join(f"{vq.PF[o['pf']]['ten']} «{o['name']}»" for o in chung)
                    + ". Đăng xong video vẫn để nguyên chỗ cũ để bên kia còn đăng; mỗi bên tự nhớ video nào đã đăng.")
-    c1, c2 = st.columns(2)
-    times = c1.text_input("Giờ đăng trong ngày (cách nhau dấu phẩy)", value=a.get("times", "11:30, 19:30"), key=k + "_tm")
-    per = c2.number_input("Tối đa mỗi ngày", 1, 10, int(a.get("per_day") or 3), key=k + "_pd")
     url = st.text_input("Đường dẫn trang đăng video", value=a.get("url", ""), key=k + "_url",
                         help="YouTube: đường dẫn kênh trong YouTube Studio. Shopee: trang đăng video của Shopee.")
     tags = _o_hashtag(pf, a.get("hashtags"), k)
     if st.button("💾 Lưu cài đặt", key=k + "_save", type="primary"):
-        vq.set_acc(S, pf, name, nguon=nguon, kenh=kenh, giai_doan=gd, folder=mf.strip(), times=times, per_day=int(per),
+        vq.set_acc(S, pf, name, nguon=nguon, kenh=kenh, giai_doan=gd, folder=mf.strip(),
                    url=url.strip() or vq.DEFAULT_URL[pf], hashtags=tags)
         st.success("Đã lưu.")
         st.rerun()

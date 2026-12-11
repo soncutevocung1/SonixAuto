@@ -144,7 +144,7 @@ def _tasks(S, pg):
     else:
         st.success("Đã đủ nhiệm vụ tuần này.")
     if tg["stories"] and not pg.get("story"):
-        st.caption("Gợi ý: bật **Đăng kèm vào Tin** trong mục Cài đặt đăng bên dưới để tool tự làm nhiệm vụ Tin.")
+        st.caption("Gợi ý: bật **Đăng kèm vào Tin** trong mục Cài đặt đăng phía trên để tool tự làm nhiệm vụ Tin.")
     with st.expander("Sửa chỉ tiêu tuần (xem ở Facebook → Bảng điều khiển → Trạng thái)"):
         c = st.columns(4)
         nt = {"reels": c[0].number_input("Thước phim", 0, 50, int(tg["reels"]), key="tg_r"),
@@ -179,7 +179,8 @@ def _tasks(S, pg):
 
 # ------------------------------- cài đặt đăng -------------------------------
 def _settings(S, pg):
-    with st.expander("Cài đặt đăng cho trang này", expanded=not pg.get("folder")):
+    with st.container(border=True):
+        st.markdown("#### Cài đặt đăng cho trang này")
         fd = st.text_input("Thư mục gốc RIÊNG của trang này (trong có CHƯA UP / ĐÃ UP / VIDEO LỖI)",
                           pg.get("folder") or "", placeholder=r"Ví dụ D:\REUP")
         c1, c2 = st.columns(2)
@@ -295,7 +296,7 @@ def _plan(S, pg):
 
 def _new(S, pg):
     if not pg.get("folder"):
-        st.info("Trang này chưa chọn thư mục video. Mở mục **Cài đặt đăng cho trang này** ở trên, "
+        st.info("Trang này chưa chọn thư mục video. Qua tab **Tài khoản & cài đặt**, "
                 "nhập thư mục riêng của trang rồi bấm Lưu.")
         return
     vids = fbq.new_videos(pg)
@@ -351,7 +352,7 @@ def _new(S, pg):
     p_to = fbq.plan_range(pg)[1]
     free = len(fbq.next_slots(pg, len(vids))) if p_to else len(vids)
     if p_to and free == 0:
-        st.warning(f"Lịch đăng đã kín tới {p_to:%d/%m}. Mở mục Lịch đăng, kéo dài 'Đến ngày' để lên lịch tiếp.")
+        st.warning(f"Lịch đăng đã kín tới {p_to:%d/%m}. Qua tab «Duyệt & xác nhận», mở mục Lịch đăng, kéo dài 'Đến ngày' để lên lịch tiếp.")
         return
     n = b.number_input("Số video", 1, max(1, free), min(free, per_week), key="fb_n",
                        help=f"Mặc định đủ 1 tuần theo lịch đăng ({per_week} video/tuần)."
@@ -428,6 +429,8 @@ def _review(S, pg):
                 st.rerun(scope="app")
         st.fragment(run_every=3)(_wait)()
     if not drafts:
+        if not busy:
+            st.caption("Chưa có video chờ duyệt. Qua tab «Đăng video» bấm Phân tích (hoặc bật Tự động) để AI viết caption.")
         return
     st.markdown(f"### Chờ duyệt ({len(drafts)} video)")
     c = st.columns([2, 2, 2])
@@ -507,6 +510,8 @@ def _queue(pg):
                   key=lambda j: j.get("scheduled_at") or "")
     upcoming = [j for j in rows if j["status"] != "error" and (j.get("scheduled_at") or "") >= datetime.now().strftime(FMT)]
     errs = [j for j in rows if j["status"] == "error"]
+    if not upcoming and not errs:
+        st.caption("Chưa có video nào chờ đăng. Video bác xác nhận ở tab «Duyệt & xác nhận» sẽ hiện ở đây.")
     if upcoming:
         st.markdown(f"### Lịch đăng sắp tới ({len(upcoming)} video)")
         lines = []
@@ -1548,7 +1553,7 @@ def _page_view(S, name):
     st.markdown(f"## {pg}")
     st.caption(f"Số liệu đọc qua nick «{nick}» (Meta Business Suite). Cập nhật bằng nút **Đọc thử** trong tài khoản đó.")
     tabs = st.tabs(["📊 Tổng quan", "📝 Bài viết", "💬 Bình luận" + (f" ({pf.get('binh_luan_moi')})" if pf.get("binh_luan_moi") else ""),
-                    "📈 Biểu đồ", "🔧 Đăng bài (mã kết nối)"], key=f"tab_fb_page_{name}", on_change="rerun")
+                    "📈 Biểu đồ", "🎬 Đăng Reels"], key=f"tab_fb_page_{name}", on_change="rerun")
     with tabs[0]:
         _tiles_raw([("Người theo dõi Trang", pf.get("followers", "–"), "#10b981", "#06b6d4"),
                     ("Lượt xem (28 ngày)", tot("Lượt xem"), "#1877f2", "#8b5cf6"),
@@ -1569,7 +1574,7 @@ def _page_view(S, name):
         _head("Biểu đồ 28 ngày", 0, "#8b5cf6", "#ec4899")
         _chart28(ov)
     with tabs[4]:
-        _render_pages(S)
+        _reels_fanpage(S, name)
 
 
 def _inbox(S, nm, ov, ms_n=0):
@@ -1634,6 +1639,34 @@ def render(S):
         _page_view(S, v[2:])
     else:
         _picker(S)
+
+
+def _reels_fanpage(S, name):
+    """Đăng Reels lên Fanpage qua mã kết nối, chia 4 tab giống Vườn Shopee / YouTube."""
+    ready = [p for p in fbq.pages(S) if p.get("token") and str(p.get("page_id", "")).isdigit()]
+    pg = next((p for p in ready if p["name"] == name), None)
+    if pg is None and len(ready) == 1 and not any(p["name"] == name for p in fbq.pages(S)):
+        pg = ready[0]
+    if pg is None:
+        st.markdown("### Kết nối Fanpage để đăng Reels")
+        st.caption(f"Trang «{name}» chưa có mã kết nối. Dán mã kết nối của trang (lấy 1 lần) để tool tự đăng và hẹn giờ Reels trên Facebook.")
+        _connect(S)
+        return
+    t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Tài khoản & cài đặt"], key=f"fb_rl_tabs_{pg['name']}", on_change="rerun")
+    with t[0]:
+        _new(S, pg)
+    with t[1]:
+        _plan(S, pg)
+        _review(S, pg)
+    with t[2]:
+        _queue(pg)
+    with t[3]:
+        h = st.columns([3, 1.4])
+        h[0].markdown(f"### Trang: {pg['name']}  \n🟢 Đã kết nối (mã kết nối)")
+        with h[1].popover("Kết nối lại / thêm trang", width="stretch"):
+            _connect(S)
+        _settings(S, pg)
+        _tasks(S, pg)
 
 
 def _render_pages(S):
