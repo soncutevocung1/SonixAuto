@@ -310,6 +310,17 @@ def _launch(p, S, k, hidden=False):
 
 
 def _page(ctx):
+    """Lấy tab làm việc và tự tắt bảng «Tải lại trang web?» (Chrome hay hỏi khi đang tải video lên)."""
+    pg = _page0(ctx)
+    try:
+        pg.on("dialog", lambda d: d.accept())
+        pg.add_init_script("window.addEventListener('beforeunload', function (e) { e.stopImmediatePropagation(); }, true);")
+    except Exception:
+        pass
+    return pg
+
+
+def _page0(ctx):
     try:
         for pg in ctx._c.pages:
             if not pg.is_closed() and pg.url in ("about:blank", "chrome://newtab/", "chrome://new-tab-page/"):
