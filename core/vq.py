@@ -309,9 +309,9 @@ def _launch(p, S, k, hidden=False):
     return tiktok.launch(p, S, k, headless=hidden)
 
 
-def _page(ctx):
+def _page(ctx, host=""):
     """Lấy tab làm việc và tự tắt bảng «Tải lại trang web?» (Chrome hay hỏi khi đang tải video lên)."""
-    pg = _page0(ctx)
+    pg = _page0(ctx, host)
     try:
         pg.on("dialog", lambda d: d.accept())
         pg.add_init_script("window.addEventListener('beforeunload', function (e) { e.stopImmediatePropagation(); }, true);")
@@ -320,10 +320,10 @@ def _page(ctx):
     return pg
 
 
-def _page0(ctx):
+def _page0(ctx, host=""):
     try:
         for pg in ctx._c.pages:
-            if not pg.is_closed() and pg.url in ("about:blank", "chrome://newtab/", "chrome://new-tab-page/"):
+            if not pg.is_closed() and (pg.url in ("about:blank", "chrome://newtab/", "chrome://new-tab-page/") or (host and host in pg.url)):
                 ctx._own.append(pg)
                 return pg
     except Exception:
@@ -617,11 +617,18 @@ def dang(S, job, che_do="dang", log=print) -> dict:
         if not Path(job["video_path"]).exists():
             raise VqError("Không thấy file video: " + job["video_path"])
         hidden = che_do == "dang"
-        with tiktok.ProfileLock(key(pf, name)), sync_playwright() as p:
+        with tiktok.ProfileLock(key(pf, name)) as lock, sync_playwright() as p:
             ctx = _launch(p, S, key(pf, name), hidden=hidden)
-            page = _page(ctx)
+            page = _page(ctx, "studio.youtube.com" if pf == "youtube" else "shopee.vn")
             try:
                 (_dang_youtube if pf == "youtube" else _dang_shopee)(page, a, job, che_do, res)
+                if not hidden and res["ok"]:  # soạn sẵn: giữ tab mở, chờ bác tự bấm Đăng (ngắt sớm thì Chrome đóng mất tab)
+                    db.update_job(job["id"], result="Đã soạn sẵn, đang chờ bác bấm Đăng trong Chrome...")
+                    try:
+                        tiktok.ask_user(page, "Tool đã soạn sẵn. Bác xem lại rồi tự bấm Tiếp / Đăng trên trang. "
+                                              "Đăng xong (hoặc không đăng nữa) thì bấm nút vàng →", "✅ XONG, ĐÓNG TOOL", timeout_min=40, lock=lock)
+                    except Exception:
+                        pass
             finally:
                 if hidden:
                     ctx.close()
