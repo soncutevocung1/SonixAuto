@@ -80,7 +80,9 @@ def remove_acc(S, pf, name, delete_profile=False):
 def folder(S, a, sub=FOLDER_TODO) -> Path:
     """Thư mục làm việc của tài khoản (CHƯA UP / ĐÃ UP / VIDEO LỖI)."""
     if (a.get("folder") or "").strip():
-        base = Path(a["folder"].strip())
+        base = Path(a["folder"].strip().strip('"'))
+        if base.name.upper() in ("CHƯA UP", "ĐÃ UP", "VIDEO LỖI"):  # bác trỏ thẳng vào thư mục CHƯA UP -> dùng thư mục cha
+            base = base.parent
     else:
         base = Path(S.get("root_folder") or DATA_DIR) / PF[a["pf"]]["ten"].upper() / a["name"]
     return base / sub
@@ -281,9 +283,18 @@ def xac_nhan(job_id):
     return False
 
 
+def _chung_thu_muc(S, a) -> list:
+    """Các tài khoản khác (Shopee/YouTube) dùng chung thư mục video với tài khoản này."""
+    mine = folder(S, a).resolve()
+    return [o for o in S.get("vq_acc", []) if (o.get("pf"), o.get("name")) != (a.get("pf"), a.get("name"))
+            and folder(S, o).resolve() == mine]
+
+
 def move(S, a, video_path, sub) -> str:
     src = Path(video_path)
     if not src.exists():
+        return video_path
+    if _chung_thu_muc(S, a):  # thư mục dùng chung: để nguyên video cho tài khoản kia còn đăng (mỗi bên tự nhớ video đã đăng)
         return video_path
     d = folder(S, a, sub)
     d.mkdir(parents=True, exist_ok=True)

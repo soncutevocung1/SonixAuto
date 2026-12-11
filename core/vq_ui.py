@@ -127,7 +127,11 @@ def _settings(S, pf, a):
                             key=k + "_gd", help="«ĐÃ UP» = video đã đăng TikTok xong (nên chọn: đăng lại sang đây). «CHƯA UP» = chép luôn cả video còn chờ đăng TikTok.")
     mf = st.text_input("Thư mục làm việc (để trống = tự tạo trong thư mục gốc)", value=a.get("folder", ""), key=k + "_fd",
                        help="Trong đó có 3 thư mục: CHƯA UP, ĐÃ UP, VIDEO LỖI. Bác thả video vào CHƯA UP là tool tự thấy.")
-    st.caption(f"Đang dùng: {vq.folder(S, {**a, 'folder': mf}, FOLDER_TODO).parent}")
+    st.caption(f"Tool lấy video trong: {vq.folder(S, {**a, 'folder': mf}, FOLDER_TODO)}")
+    _chung = vq._chung_thu_muc(S, a)
+    if _chung:
+        st.caption("📂 Thư mục này dùng chung với: " + ", ".join(f"{vq.PF[o['pf']]['ten']} «{o['name']}»" for o in _chung)
+                   + ". Đăng xong video vẫn để nguyên chỗ cũ để bên kia còn đăng; mỗi bên tự nhớ video nào đã đăng.")
     _head("Lịch đăng", 0, pf)
     c1, c2 = st.columns(2)
     times = c1.text_input("Giờ đăng trong ngày (cách nhau dấu phẩy)", value=a.get("times", "11:30, 19:30"), key=k + "_tm")
