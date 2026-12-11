@@ -20,7 +20,7 @@ GHI_CHU = {
 BADGE = {"vq_ai": ("Đang phân tích", "#64748b"), "vq_nhap": ("Chờ duyệt", "#6d28d9"), "vq_cho": ("Chờ đăng", "#1d4ed8"),
          "vq_dang": ("Đang đăng", "#0e7490"), "vq_hen": ("Đã hẹn giờ trên kênh", "#7c3aed"), "vq_xong": ("Đã đăng", "#047857"), "vq_loi": ("Lỗi", "#be123c"),
          "vq_lo": ("Lỡ giờ", "#c2410c")}
-GROUPS = {"sap": ("Sắp đăng", ["vq_cho", "vq_dang", "vq_hen"]), "da": ("Đã đăng", ["vq_xong"]), "loi": ("Lỗi / lỡ giờ", ["vq_loi", "vq_lo"])}
+GROUPS = {"sap": ("Sắp đăng", ["vq_cho", "vq_dang"]), "hen": ("Đã lên lịch", ["vq_hen"]), "da": ("Đã đăng", ["vq_xong"]), "loi": ("Lỗi / lỡ giờ", ["vq_loi", "vq_lo"])}
 
 
 # ---------------- tiện ích ----------------
