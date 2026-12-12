@@ -328,6 +328,8 @@ def move(S, a, video_path, sub) -> str:
     if _chung_thu_muc(S, a):  # thư mục dùng chung: để nguyên video cho tài khoản kia còn đăng (mỗi bên tự nhớ video đã đăng)
         return video_path
     d = folder(S, a, sub)
+    if src.parent.resolve() == d.resolve():
+        return video_path
     d.mkdir(parents=True, exist_ok=True)
     dst, i = d / src.name, 1
     while dst.exists():
@@ -567,7 +569,8 @@ def _hen_lich_youtube(page, t):
     return t
 
 
-def _dang_youtube(page, a, job, che_do, res, hen=None):
+def _yt_tai_len(page, a, job, che_do, res):
+    """Mở hộp tải lên, chèn video, điền tiêu đề / mô tả / không dành cho trẻ em."""
     base = (a.get("url") or DEFAULT_URL["youtube"]).split("?")[0].rstrip("/")
     if "/channel/" in base:
         base = base.split("/videos")[0].split("/analytics")[0].split("/content")[0]
@@ -633,6 +636,50 @@ def _dang_youtube(page, a, job, che_do, res, hen=None):
     except Exception:
         pass
     _shot(page, "youtube", a["name"], "2_chi_tiet")
+
+
+YT_XONG = re.compile(r"Đã kiểm tra xong|Không phát hiện (thấy )?vấn đề|Checks complete|No issues found", re.I)
+YT_VAN_DE = re.compile(r"Đã phát hiện vấn đề|phát hiện nội dung có bản quyền|Copyright claim|Issues found", re.I)
+YT_CHUA_XONG = "YouTube chưa kiểm tra xong video"
+YT_CHO_KIEM_TRA = 20  # phút chờ YouTube kiểm tra xong trước khi bấm Đăng
+
+
+def _mo_ban_nhap(page, a, title) -> bool:
+    """Video đã có bản nháp trên kênh (lần trước tải lên mà chưa đăng xong) -> mở bản nháp đó, không tải lại."""
+    base = (a.get("url") or DEFAULT_URL["youtube"]).split("?")[0].rstrip("/")
+    if "/channel/" not in base or not title:
+        return False
+    base = base.split("/videos")[0].split("/analytics")[0].split("/content")[0]
+    page.goto(base + "/videos/short", wait_until="domcontentloaded", timeout=60000)
+    _pause(6, 9)
+    if _het_dang_nhap(page, "youtube"):
+        raise VqError("YouTube đòi đăng nhập lại. Bác bấm «Đăng nhập» của tài khoản này rồi thử lại.")
+    try:
+        rows = page.locator("ytcp-video-row").filter(has_text=title[:40]).filter(has_text=re.compile(r"Bản nháp|Draft"))
+        if rows.count() == 0:
+            return False
+        rows.first.get_by_text(re.compile(r"Chỉnh sửa bản nháp|Edit draft")).first.click(timeout=10000)
+        _pause(4, 6)
+        page.locator("ytcp-uploads-dialog #next-button").first.wait_for(timeout=20000)
+        return True
+    except Exception:
+        return False
+
+
+def _yt_tinh_trang(page) -> str:
+    try:
+        return page.evaluate("() => { const d = document.querySelector('ytcp-uploads-dialog'); return d ? d.innerText : ''; }") or ""
+    except Exception:
+        return ""
+
+
+def _dang_youtube(page, a, job, che_do, res, hen=None):
+    title = (job.get("cart_name") or "").strip()
+    if che_do != "soan" and _mo_ban_nhap(page, a, title):
+        res["nhap"] = True  # đã có bản nháp: mở ra đăng tiếp, không tải lại
+        _shot(page, "youtube", a["name"], "2_chi_tiet")
+    else:
+        _yt_tai_len(page, a, job, che_do, res)
     if che_do == "soan":
         res["ok"] = True
         return
@@ -651,14 +698,23 @@ def _dang_youtube(page, a, job, che_do, res, hen=None):
         res["ok"] = True
         return
     done = page.locator("#done-button").first
-    end = time.time() + 600  # chờ YouTube tải lên và kiểm tra xong (nút Xong sáng lên)
-    while time.time() < end:
+    end = time.time() + (600 if hen else YT_CHO_KIEM_TRA * 60)
+    xong = False
+    while time.time() < end:  # đăng thẳng: chờ nút Đăng sáng VÀ YouTube báo «Đã kiểm tra xong, không phát hiện vấn đề»
         try:
-            if done.get_attribute("aria-disabled") in (None, "false") and not done.get_attribute("disabled"):
-                break
+            sang = done.get_attribute("aria-disabled") in (None, "false") and not done.get_attribute("disabled")
         except Exception:
-            pass
-        time.sleep(4)
+            sang = False
+        tt = _yt_tinh_trang(page)
+        if not hen and YT_VAN_DE.search(tt):
+            raise VqError("YouTube phát hiện vấn đề với video (ví dụ bản quyền). Tool không đăng, video để ở bản nháp. "
+                          "Bác mở YouTube Studio xem chi tiết rồi tự quyết.")
+        if sang and (hen or YT_XONG.search(tt)):
+            xong = True
+            break
+        time.sleep(5)
+    if not xong:
+        raise VqError(f"{YT_CHUA_XONG} sau {YT_CHO_KIEM_TRA} phút. Video để ở bản nháp, tool tự thử lại sau ít phút (không tải lại).")
     done.click(timeout=20000)
     _pause(4, 6)
     for _ in range(3):  # bảng «Chúng tôi vẫn đang kiểm tra nội dung…» / «Đã lên lịch video»: bấm Đã hiểu / Đóng
@@ -923,7 +979,9 @@ def chay_den_gio(S, log=print):
         a = acc(S, j["platform"], j["channel"])
         if not a or (j["platform"], j["channel"]) in het_luot:
             continue
-        sp_hen = (t > now + timedelta(minutes=SHOPEE_HEN_SOM)
+        if str(j.get("result") or "").startswith(YT_CHUA_XONG) and str(j.get("updated_at") or "") >= (now - timedelta(minutes=10)).strftime(FMT):
+            continue
+        sp_hen = (j["platform"] == "shopee" and t > now + timedelta(minutes=SHOPEE_HEN_SOM)
                   and t <= now + timedelta(days=SHOPEE_HEN_NGAY) and not str(j.get("result") or "").startswith("Không hẹn được"))
         if sp_hen:
             if (j["platform"], j["channel"]) in hen_loi:
@@ -955,6 +1013,8 @@ def chay_den_gio(S, log=print):
         r = dang(S, db.get_job(j["id"]), "dang", log)
         if not r["ok"] and "hết lượt tải" in r["loi"]:
             _cho_luot(j)
+        elif not r["ok"] and YT_CHUA_XONG in r["loi"]:
+            db.update_job(j["id"], status="vq_cho", result=r["loi"])
         log("  " + ("✔ đã đăng" if r["ok"] else "✖ " + r["loi"]))
         return j, r
     return None
