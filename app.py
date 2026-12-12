@@ -838,7 +838,9 @@ var b=P.document.querySelector('.st-key-back_home button');if(b)b.click();});})(
 sys_alerts()
 if _sec == SEC_HOME:
     from core import home_ui
+    from core import huong_dan
     home_ui.render(S, _alive, _goto, _start_runner, ui.avatar_uri(), render_log)
+    huong_dan.hien(S)
     with st.expander("Hệ thống (giao diện, cách mở, tắt tool)", icon=":material/tune:"):
         sys_controls()
         st.caption(f"Sonix Auto · phiên bản {upd.local_version()}")

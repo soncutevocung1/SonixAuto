@@ -85,7 +85,7 @@ def nav_css(sec) -> str:
             f"background:linear-gradient(135deg,{a},{b});box-shadow:0 10px 26px {a}40;color:#fff}}"
             f".sx-hero .ic{{width:42px;height:42px;flex:0 0 42px;border-radius:12px;display:grid;place-items:center;font-size:24px;"
             f"background:rgba(255,255,255,.25)}}.sx-hero .ic:has(.ico){{background:none;box-shadow:0 3px 10px rgba(0,0,0,.2)}}"
-            f".sx-hero .t{{font-family:Montserrat,sans-serif;font-weight:800;font-size:1.2rem;line-height:1.1;color:#fff}}"
+            f".sx-hero .t{{font-family:Montserrat,sans-serif;font-weight:800;font-size:1.15rem;line-height:1.1;color:#fff;text-transform:uppercase;letter-spacing:.3px}}"
             f".sx-hero .s{{font-size:12.5px;color:rgba(255,255,255,.9)}}"
             # --- cả trang trong khu mang tông màu của khu: thanh mục, tiêu đề, khung, hộp mở rộng, vệt sáng nền ---
             f'[data-testid="stTabs"] [role="tablist"] [data-testid="stTab"]{{box-shadow:inset 0 -3px 0 {a}55!important}}'

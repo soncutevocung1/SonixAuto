@@ -43,7 +43,7 @@ CSS = """<style>
 .hv-ring small{display:block;font:600 10.5px 'Be Vietnam Pro',sans-serif;opacity:.85;margin-top:2px}
 .hv-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:20px}
 .hv-pf{border-radius:18px;padding:14px 16px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.38);backdrop-filter:blur(8px)}
-.hv-pf .h{display:flex;align-items:center;gap:8px;font:800 14px Montserrat,sans-serif}
+.hv-pf .h{display:flex;align-items:center;gap:8px;font:800 14px Montserrat,sans-serif;text-transform:uppercase}
 .hv-pf .h i{font-style:normal;width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.28);display:grid;place-items:center;font-size:16px}
 .hv-pf .big{font:800 34px/1.05 Montserrat,sans-serif;margin:4px 0 2px}.hv-pf .big small{font-size:15px;opacity:.85;font-weight:700}
 .hv-pf .u{font-size:11.5px;opacity:.92;min-height:30px}
@@ -69,13 +69,13 @@ CSS = """<style>
 .hv-zone .hd{display:flex;align-items:center;gap:10px;padding-right:18px}
 .hv-zone .ic{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.25);display:grid;place-items:center;
   font-size:19px;border:1px solid rgba(255,255,255,.4)}
-.hv-zone .n{font:800 16px/1.2 Montserrat,sans-serif;color:#fff}
+.hv-zone .n{font:800 15px/1.2 Montserrat,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.3px}
 .hv-zone .d{font-size:12px;opacity:.9;margin-top:2px;color:#fff}
 .hv-zone .st{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;margin-top:11px;padding:3px 10px;
   border-radius:99px;background:rgba(0,0,0,.22);font-size:12px;font-weight:700;color:#fff}
 .hv-zone .st i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 .hv-zone .go{position:absolute;right:14px;top:16px;font-size:18px;font-weight:800;opacity:.85;color:#fff}
-.hv-card-t{font:800 16px Montserrat,sans-serif;margin:2px 0 10px}
+.hv-card-t{font:800 16px Montserrat,sans-serif;margin:2px 0 10px;text-transform:uppercase}
 .hv-bar{height:9px;border-radius:99px;background:var(--sx-line);overflow:hidden;margin:2px 0 10px}
 .hv-bar b{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#10b981,#84cc16)}
 .sx-todo{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-top:1px solid var(--sx-line);font-size:14px}
@@ -433,6 +433,11 @@ def render(S, alive, goto, start, avatar, render_log=None):
                   f'<div class="go">→</div><div class="hd"><div class="ic">{_ic(ico)}</div><div class="n">{title}</div></div>'
                   f'<div class="d">{desc}</div><div class="st"><i></i>{txt}</div></a>')
     st.markdown(f'<div class="hv-zones">{zones}</div>', unsafe_allow_html=True)
+    _hc = st.columns([5, 1.3])
+    _hc[0].caption("Mới dùng hoặc vừa cập nhật? Xem hướng dẫn nhanh từng khu.")
+    if _hc[1].button("Hướng dẫn dùng app", icon=":material/school:", key="hd_mo", width="stretch"):
+        from . import huong_dan
+        huong_dan.mo()
 
     _chart(S)
 
