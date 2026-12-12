@@ -267,26 +267,20 @@ def taken(pf, name, exclude=()) -> set:
 
 
 def next_slots(a, n, start=None, exclude=()) -> list:
-    used = taken(a["pf"], a["name"], exclude)
-    per = int(a.get("per_day") or PF[a["pf"]]["tối_đa"])
+    """n khung giờ trống kế tiếp, theo đúng cài đặt «Xếp lịch tự động» của tài khoản
+    (khung Đăng từ - Đến, số video/ngày, cách nhau, ưu tiên giờ vàng) như TikTok.
+    Khung giờ hôm nay đã qua thì lấy giờ trống còn lại trong hôm nay, không đẩy sang ngày mai."""
+    from . import schedule as sch
+    from .config import load_settings
     soon = datetime.now() + timedelta(minutes=30)
     start = max(start or soon, soon)
-    day, out = start.date(), []
-    for _ in range(400):
-        if len(out) >= n:
-            break
-        dem = sum(1 for u in used if u[:10] == day.strftime("%Y-%m-%d"))
-        for hm in times_of(a):
-            t = datetime.combine(day, datetime.strptime(hm, "%H:%M").time())
-            s_ = t.strftime(FMT)
-            if t >= start and s_ not in used and dem < per:
-                out.append(t)
-                used.add(s_)
-                dem += 1
-                if len(out) >= n:
-                    break
-        day += timedelta(days=1)
-    return out
+    try:
+        gold = load_settings().get("golden_hours") or []
+    except Exception:
+        gold = []
+    return sch.plan(n, start, gold, int(a.get("per_day") or PF[a["pf"]]["tối_đa"]), int(a.get("gap_min") or 120),
+                    a.get("p_start") or "07:00", a.get("p_end") or "21:30", bool(a.get("golden_first", True)),
+                    int(a.get("golden_per_slot") or 1), taken=taken(a["pf"], a["name"], exclude))
 
 
 def xep_lai(S, a, tu_ngay=None) -> int:
