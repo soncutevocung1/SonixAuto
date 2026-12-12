@@ -195,7 +195,7 @@ def _hang_lam(S):
     if not ds:
         st.info("Chưa có video nào. Vào **Tìm video** chọn video, hoặc dán link Douyin.")
         return
-    cho = [v["id"] for v in ds if v.get("trang_thai") in ("cho", "loi")]
+    cho = [v["id"] for v in ds if v.get("trang_thai") in ("cho", "loi") or (v.get("trang_thai") == "dang" and not chay)]
     c = st.columns([2, 2, 3])
     if c[0].button(f"Làm {len(cho)} video đang chờ", type="primary", disabled=not cho or chay, width="stretch",
                    icon=":material/play_arrow:", key="ru_lam_all"):
@@ -209,6 +209,8 @@ def _hang_lam(S):
     c[2].caption("Mỗi video 1 phút: tải + dò chữ + nghe + dịch khoảng 1-3 phút, lồng tiếng + xuất 1-2 phút (máy chạy CPU).")
     for v in ds:
         tt = v.get("trang_thai", "cho")
+        if tt == "dang" and not chay:  # việc bị tắt giữa chừng (tắt máy, buộc dừng): cho làm lại
+            tt = v["trang_thai"] = "cho"
         mau = {"cho": "#64748b", "dang": "#0ea5e9", "sua": "#f59e0b", "loi": "#ef4444"}.get(tt, "#64748b")
         with st.container(border=True):
             r = st.columns([1, 6, 2, 2, 1], vertical_alignment="center")

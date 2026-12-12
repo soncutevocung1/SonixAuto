@@ -647,6 +647,7 @@ def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
             log(f"Tải video: {v['ten'][:50]}")
             douyin.tai(v["nguon"], goc, log=log)
             dur = probe(str(goc)).get("duration") or 0
+            v["nguon"]["giay"] = round(dur, 1)
             log(f"   {dur:.0f} giây. Dò chữ Trung trên hình...")
             chu = doc_chu(goc, log=log)
             v["vung"] = chu["vung"]
