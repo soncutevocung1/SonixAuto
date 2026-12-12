@@ -535,39 +535,40 @@ YT_THANG = "thg"  # YouTube Studio tiếng Việt ghi ngày dạng «12 thg 12, 
 
 
 def _hen_lich_youtube(page, t):
-    """Bước «Chế độ hiển thị»: mở «Lên lịch», nhập ngày + giờ. Trả về t (đã kiểm tra lại trên trang)."""
-    page.locator("#second-container-expand-button").first.click(timeout=15000)
+    """Bước «Chế độ hiển thị»: mở «Lên lịch», nhập ngày + giờ. Trả về t (đã kiểm tra lại trên trang).
+    Không bấm Escape: Escape đóng luôn cả hộp tải lên (YouTube lưu thành bản nháp)."""
+    dlg = page.locator("ytcp-uploads-dialog").first
+    dlg.locator("#second-container-expand-button").first.click(timeout=15000)
     _pause(1.5, 2.5)
     ngay = f"{t.day} {YT_THANG} {t.month}, {t.year}"
-    page.locator("#datepicker-trigger").first.click(timeout=10000)
+    gio = f"{t:%H:%M}"
+    dlg.locator("#datepicker-trigger").first.click(timeout=10000)
     _pause(1, 1.5)
-    o = page.locator("ytcp-date-picker tp-yt-paper-input#textbox input").first
+    o = page.locator("ytcp-date-picker tp-yt-paper-input#textbox input, ytcp-date-picker input").first
     o.click(timeout=8000)
     o.press("Control+A")
     o.type(ngay, delay=40)
     o.press("Enter")
-    _pause(1, 1.5)
-    try:  # hộp lịch còn mở thì đóng lại
-        if page.locator("ytcp-date-picker tp-yt-paper-dialog").first.is_visible():
-            page.keyboard.press("Escape")
-            _pause(0.5, 1)
-    except Exception:
-        pass
-    gio = f"{t:%H:%M}"
-    g = page.locator("ytcp-datetime-picker #time-of-day-container input").first
-    g.click(timeout=8000)
+    _pause(1.2, 1.8)
+    g = dlg.locator("ytcp-datetime-picker #time-of-day-container input, #time-of-day-container input").first
+    g.click(timeout=8000)  # bấm sang ô giờ cũng đóng hộp lịch nếu còn mở
     g.press("Control+A")
     g.type(gio, delay=60)
     g.press("Enter")
-    _pause(1, 1.5)
+    _pause(0.8, 1.2)
     try:
-        page.keyboard.press("Escape")  # đóng danh sách giờ gợi ý
+        g.press("Tab")  # rời ô giờ để đóng danh sách giờ gợi ý (không dùng Escape)
     except Exception:
         pass
     _pause(0.8, 1.2)
-    da_ngay = (page.locator("#datepicker-trigger .dropdown-trigger-text").first.inner_text(timeout=5000) or "").strip()
-    da_gio = (g.input_value(timeout=5000) or "").strip()
-    if da_ngay != ngay or da_gio != gio:
+    da_ngay = page.evaluate("""() => { const e = document.querySelector('ytcp-uploads-dialog #datepicker-trigger');
+        return e ? (e.innerText || '').replace(/\\s+/g, ' ').trim() : ''; }""")
+    try:
+        da_gio = (g.input_value(timeout=5000) or "").strip()
+    except Exception:
+        da_gio = ""
+    chuan = lambda x: re.sub(r"\s+", " ", x).strip().lower()
+    if chuan(ngay) not in chuan(da_ngay) or da_gio != gio:
         raise VqError(f"Không đặt được giờ hẹn trên YouTube (trang đang ghi «{da_ngay} {da_gio}», cần «{ngay} {gio}»).")
     return t
 
