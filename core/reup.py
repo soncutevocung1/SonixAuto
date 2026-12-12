@@ -631,6 +631,11 @@ def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
     try:
         if tu_buoc != "long_tieng":
             log(f"Tải video: {v['ten'][:50]}")
+            xem = REUP_DIR / "xem" / f"{vid}.mp4"
+            if xem.exists() and not goc.exists():  # đã tải lúc bấm Xem: dùng luôn
+                import shutil
+                goc.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(xem, goc)
             douyin.tai(v["nguon"], goc, log=log)
             dur = probe(str(goc)).get("duration") or 0
             v["nguon"]["giay"] = round(dur, 1)

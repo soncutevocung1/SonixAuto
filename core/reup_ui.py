@@ -1,4 +1,5 @@
 """Khu Xưởng Reup: tìm video Douyin dễ lên xu hướng -> nghe, dịch, lồng tiếng Việt, che phụ đề gốc -> xuất MP4."""
+import html
 import json
 import os
 import tempfile
@@ -15,18 +16,18 @@ from .edit_ui import _env, _flags, _job_box, _o_mau
 J_DN, J_TIM, J_LINK, J_LAM = "reup_dang_nhap_x", "reup_tim_x", "reup_link_x", "reup_lam_x"
 
 CSS = """<style>
-.ru-card{border-radius:18px;overflow:hidden;border:1px solid var(--sx-line);background:var(--sx-card);margin-bottom:4px}
-.ru-img{position:relative;aspect-ratio:9/12;background:#0f172a center/cover no-repeat}
-.ru-img .sc{position:absolute;left:10px;top:10px;padding:4px 11px;border-radius:99px;color:#fff;
-  font:800 17px Montserrat,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.ru-card{border-radius:14px;overflow:hidden;border:1px solid var(--sx-line);background:var(--sx-card);margin-bottom:4px}
+.ru-img{position:relative;height:150px;background:#0f172a center/cover no-repeat}
+.ru-img .sc{position:absolute;left:7px;top:7px;padding:2px 8px;border-radius:99px;color:#fff;
+  font:800 13px Montserrat,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .ru-img .du{position:absolute;right:10px;bottom:10px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.6);
   color:#fff;font-size:12px;font-weight:700}
-.ru-b{padding:9px 12px 4px}
-.ru-t{font-weight:800;font-size:13.5px;line-height:1.3;height:2.6em;overflow:hidden}
-.ru-s{font-size:12px;color:var(--sx-muted);margin-top:4px}
-.ru-bar{display:flex;height:7px;border-radius:99px;overflow:hidden;background:var(--sx-line);margin:7px 0 3px}
+.ru-b{padding:6px 9px 4px}
+.ru-t{font-weight:800;font-size:12.5px;line-height:1.3;height:2.6em;overflow:hidden}
+.ru-s{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sx-muted);margin-top:4px}
+.ru-bar{display:flex;height:5px;border-radius:99px;overflow:hidden;background:var(--sx-line);margin:5px 0 2px}
 .ru-bar i{display:block;height:100%}
-.ru-l{font-size:11.5px;color:var(--sx-muted)}
+.ru-l{font-size:10.5px;color:var(--sx-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ru-pill{display:inline-block;padding:3px 12px;border-radius:99px;font-weight:800;font-size:13px}
 </style>"""
 
@@ -160,31 +161,59 @@ def _ket_qua(S):
                 st.session_state[f"ru_c_{x['id']}"] = False
             _chay("reup_lam", {"ids": [x["id"] for x in chon]})
             st.rerun()
-    cols = st.columns(4)
+    so_cot = 6
+    cols = st.columns(so_cot)
     for i, x in enumerate(ds[:60]):
         d = x.get("diem", 0)
         uri = _anh_uri(x.get("anh_may", "")) if x.get("anh_may") else ""
         tt, ng, de = x.get("diem_tt", 0), x.get("diem_ngach", 0), x.get("diem_de", 0)
         tieu = x.get("tieu_de_vi") or x.get("mo_ta") or "(không có mô tả)"
-        with cols[i % 4]:
+        goi_y = html.escape(f"{x.get('ly_do', '')}\n\nGốc: {x.get('mo_ta', '')}".strip(), quote=True)
+        with cols[i % so_cot]:
             st.markdown(
-                f'<div class="ru-card"><div class="ru-img" style="background-image:url({uri})">'
+                f'<div class="ru-card" title="{goi_y}"><div class="ru-img" style="background-image:url({uri})">'
                 f'<span class="sc" style="background:{_mau_diem(d)}">{d}</span>'
                 f'<span class="du">{x.get("giay", 0):.0f}s</span></div><div class="ru-b">'
-                f'<div class="ru-t">{tieu[:90]}</div>'
-                f'<div class="ru-s">❤ {_so(x.get("thich"))} · 💬 {_so(x.get("binh_luan"))} · ↗ {_so(x.get("chia_se"))}'
-                f' · ⭐ {_so(x.get("luu"))} · {_truoc(x.get("dang_luc"))}</div>'
+                f'<div class="ru-t">{html.escape(tieu[:80])}</div>'
+                f'<div class="ru-s">❤ {_so(x.get("thich"))} · ↗ {_so(x.get("chia_se"))} · ⭐ {_so(x.get("luu"))}'
+                f' · {_truoc(x.get("dang_luc"))}</div>'
                 f'<div class="ru-bar"><i style="width:{tt}%;background:#ec4899"></i><i style="width:{ng}%;'
                 f'background:#16a34a"></i><i style="width:{de}%;background:#0ea5e9"></i></div>'
-                f'<div class="ru-l">Tương tác {tt:.0f}/50 · Ngách {ng:.0f}/30 · Dễ làm {de:.0f}/20</div>'
-                + (f'<div class="ru-l" style="margin-top:3px">{x["ly_do"]}</div>' if x.get("ly_do") else "")
-                + '</div></div>', unsafe_allow_html=True)
-            cc = st.columns([3, 2], vertical_alignment="center")
+                f'<div class="ru-l">Tương tác {tt:.0f} · Ngách {ng:.0f} · Dễ làm {de:.0f}</div>'
+                '</div></div>', unsafe_allow_html=True)
+            cc = st.columns(2, vertical_alignment="center")
             if x["id"] in da_co:
-                cc[0].caption("Đã trong hàng làm")
+                cc[0].caption("Đã chọn")
             else:
                 cc[0].checkbox("Chọn", key=f"ru_c_{x['id']}")
-            cc[1].link_button("Xem", x["url"], width="stretch")
+            if cc[1].button("Xem", key=f"ru_xem_{x['id']}", width="stretch"):
+                _xem(x)
+
+
+@st.dialog("Xem video Douyin", width="medium")
+def _xem(x):
+    """Tải video về máy rồi phát ngay trong app (link Douyin không mở được trong cửa sổ app)."""
+    f = reup.REUP_DIR / "xem" / f"{x['id']}.mp4"
+    if not f.exists():
+        with st.spinner("Đang tải video (vài giây)..."):
+            try:
+                douyin.tai(dict(x), f, log=lambda m: None)
+            except Exception as e:
+                st.error(f"Không tải được: {str(e)[:200]}")
+    if f.exists():
+        c = st.columns([1, 3, 1])
+        c[1].video(str(f), autoplay=True)
+    st.markdown(f"**{x.get('tieu_de_vi') or ''}**")
+    st.caption(x.get("mo_ta", ""))
+    if x.get("ly_do"):
+        st.caption("Nhận xét: " + x["ly_do"])
+    b = st.columns(2)
+    if b[0].button("Đưa vào hàng làm", type="primary", width="stretch", key=f"ru_xd_{x['id']}"):
+        reup.them_viec(x)
+        st.rerun()
+    if b[1].button("Mở trên trình duyệt", width="stretch", key=f"ru_xb_{x['id']}"):
+        import webbrowser
+        webbrowser.open(x["url"])
 
 
 # =============================== tab Hàng làm ===============================
