@@ -1,7 +1,7 @@
 {
- "version": "2.14.2",
- "built_at": "2026-12-12T06:43:04Z",
- "notes": "- **Vườn Shopee và Vườn YouTube** làm y như TikTok: 4 tab Đăng video, Duyệt & xác nhận (xếp lịch giờ vàng, đổi ảnh bìa, thao tác hàng loạt), Hàng chờ, Tài khoản & cài đặt. Mỗi tài khoản có sẵn thư mục CHƯA UP, ĐÃ UP, VIDEO LỖI; video lấy riêng hoặc dùng chung với kênh TikTok.\n- **Shopee hẹn giờ ngay trên Shopee**: video đã xác nhận được tải lên sớm (chạy ngầm) và hẹn giờ trên Shopee, tới giờ Shopee tự đăng. Phút làm tròn theo bước 5.\n- YouTube Shorts: tự điền tiêu đề, mô tả, chọn \"không dành cho trẻ em\", tự tắt bảng \"Tải lại trang web?\". Soạn sẵn giữ tab mở chờ bác bấm Đăng.",
+ "version": "2.15.0",
+ "built_at": "2026-12-12T09:51:22Z",
+ "notes": "- **Vườn Shopee và Vườn YouTube** làm như TikTok: 4 tab Đăng video, Duyệt & xác nhận, Hàng chờ, Tài khoản & cài đặt. App tải video lên và **hẹn giờ ngay trên kênh**, tới giờ kênh tự đăng, tắt máy vẫn đăng (Shopee hẹn trước tối đa 7 ngày, YouTube 3 ngày). YouTube chỉ bấm Lên lịch khi YouTube báo đã kiểm tra xong. Máy tắt lâu thì tự dời lịch để ngày nào cũng có 1 video. Hết lượt tải lên trong ngày thì tạm nghỉ, không báo lỗi cả loạt.\n- **Kho video chung**: 1 file video đăng nhiều nơi (Shopee, YouTube, Trang, nick Facebook), không chép file. Nguồn: Xưởng Reup, Xưởng Dựng video, nguồn khác, kênh TikTok chọn thêm. Bảng hiện mỗi video đã lên đâu. Đăng xong hết mọi nơi thì tự chuyển sang ĐÃ ĐĂNG HẾT.\n- **Xưởng Reup** (tìm video Douyin, dịch, lồng tiếng Việt, che phụ đề gốc) có trong bản chính. Chọn đặt tên file tải về: tên app tự đặt hoặc số thứ tự 1, 2, 3.\n- **Facebook**: các Fanpage gom về một hàng, mỗi trang có 6 tab như nick cá nhân (Tổng quan, Đăng bài, Tin nhắn, Reels, Thông báo, Biểu đồ). Trang không có mã kết nối thì đăng Reels và bài bằng nick quản lý Trang, hẹn giờ ngay trên Facebook. Tìm nhóm gợi ý không còn khóa cả trang, tự đợi khi trình duyệt nick đang bận.\n- Thư mục tự tạo đủ cho mọi nền tảng: FACEBOOK/<nick hoặc Trang>, SHOPEE/<tài khoản>, YOUTUBE/<tài khoản>, REUP DOUYIN, KHO VIDEO.\n- **Trang chủ**: thẻ khu biểu tượng nhỏ bên trái, tên khu và tên tab viết in hoa. Công tắc gạt bật/tắt bộ đăng và nút Tắt hẳn tool ngay trên thanh trên cùng. Biểu đồ hoạt động toàn app (đủ 7 phần) kèm bảng **Tiến độ và hiệu quả từng phần**: đã xong, tool sắp làm, chờ duyệt, lỗi, tỷ lệ thành công.\n- **Hướng dẫn trực quan cho người mới**: làm tối nền, chiếu sáng đúng chỗ cần bấm, tự mở từng khu; có Quay lại, Tiếp, Bỏ qua. Tự hiện 1 lần sau khi cập nhật, xem lại bằng nút Hướng dẫn trên cùng.\n- Thông báo Telegram chi tiết theo từng khu, tài khoản, giờ đăng, trạng thái và lý do lỗi; có cả Shopee và YouTube.\n- Hashtag viết theo từng nền tảng (bỏ #reels, #fyp... ở nơi không hợp), có ô hashtag gợi ý trong cài đặt Shopee, YouTube, Facebook.\n- Đổi tên \"Xưởng Dựng Phim\" thành \"Xưởng Dựng video\".",
  "files": [
   {
    "path": ".gitattributes",
@@ -40,13 +40,13 @@
   },
   {
    "path": "CLAUDE.md",
-   "sha256": "0d0c17a11b6ba1b759b116fd0bff07e9267ea606b49512e448e2452833771656",
-   "size": 373
+   "sha256": "e02f3652a8dfb1c4d9f0ec23a53c76eaca4225de69a8e34f9ceedbed3723dc4c",
+   "size": 1305
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "a28bf0d33d83f32eea8b24c293b2822fd101b2937a1493555da98bb8f82ce5ed",
-   "size": 70234
+   "sha256": "1a1961b13ae6cdda7d971e4ef27e0308873b17049851c7dbb8df67da05432690",
+   "size": 72091
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,13 +75,18 @@
   },
   {
    "path": "VERSION",
-   "sha256": "ff61287e4919f74fad1f4a26d45b21b89a89d96e17475420859dde6a84d90f2b",
+   "sha256": "c90c3058290761eb1f40ef36a2febaa5a8933a3f473d817f6803f6069def3050",
    "size": 7
   },
   {
+   "path": "XUONG_REUP.md",
+   "sha256": "a1f5714cfe26a52129d015e7ee845542c389455df2bb9f5e7a96ffee2a26ae83",
+   "size": 6987
+  },
+  {
    "path": "app.py",
-   "sha256": "cf6b0981738605a464d0a50ae98bd03e775db7f557ae3f0712e7ad8f1911ddc9",
-   "size": 152954
+   "sha256": "cfaeeaf5f5d40c52f086f3debac66ceba42fa1e2ac04c57155eb075340641ad6",
+   "size": 155053
   },
   {
    "path": "assets/icons/capcut.png",
@@ -92,6 +97,11 @@
    "path": "assets/icons/facebook.png",
    "sha256": "7606e5c6d887d11258346a11da36d178415f3650393fedce84adafaef030f32e",
    "size": 5146
+  },
+  {
+   "path": "assets/icons/reup.png",
+   "sha256": "d64d1b5c9816eff5114357491e050317a12f361625b8f64b67fdca90edbbcc1b",
+   "size": 5623
   },
   {
    "path": "assets/icons/shopee.png",
@@ -130,8 +140,8 @@
   },
   {
    "path": "core/analyze.py",
-   "sha256": "dd89668e0a083ee2378b136e2e6938eb04520cbb4d96773163dfdae10d585248",
-   "size": 32165
+   "sha256": "797d91cf449cc9acdcfc1d08210e3a086496ce34cdbf88899f0b308305e625f1",
+   "size": 33891
   },
   {
    "path": "core/canh.py",
@@ -145,8 +155,8 @@
   },
   {
    "path": "core/caption.py",
-   "sha256": "ec5056168dcebe7629a4e578b4cd260488805762b8d3bea74dc67adec1db188f",
-   "size": 5289
+   "sha256": "d84455426b8c4a714619b1a9c91f75ceadfeb6f2f4cd0a33b0e74775bb6ce643",
+   "size": 7537
   },
   {
    "path": "core/cat_tho.py",
@@ -204,9 +214,14 @@
    "size": 3263
   },
   {
+   "path": "core/douyin.py",
+   "sha256": "48deea6fa8e4227210fd635d50389ff3d6bb3ad00bebb8ea052d7ac4158dfbf0",
+   "size": 13940
+  },
+  {
    "path": "core/edit_job.py",
-   "sha256": "3370d32fbb09d00082eb178157ab21ddfc335211429186cd3fd81f669dc3b8fe",
-   "size": 13718
+   "sha256": "ad4b5ffba0dc4d52fdcb84f686bbf6bd40b5e604f3514fb393ae5826cbfc5bb0",
+   "size": 14103
   },
   {
    "path": "core/edit_ui.py",
@@ -225,8 +240,8 @@
   },
   {
    "path": "core/facebook.py",
-   "sha256": "f8dca16077d84c40dccc0377483211d86ea98cfe17c60b2fb07b421e7863b3c3",
-   "size": 11521
+   "sha256": "f4c5773c48124a992f0f789c177ca55ea62dff3dab448f52b7456250b9ab0b83",
+   "size": 12690
   },
   {
    "path": "core/fb_inbox_ai.py",
@@ -255,8 +270,8 @@
   },
   {
    "path": "core/fb_post.py",
-   "sha256": "02445d3bc9c4ba2ea85514e32d0c8e3fd44c5ad643d96e2cfca02fa33af008af",
-   "size": 24134
+   "sha256": "276a5091124c03e6f897add5794895c4685304780807919e6b884d5b583b52df",
+   "size": 28361
   },
   {
    "path": "core/fb_reels.py",
@@ -265,13 +280,13 @@
   },
   {
    "path": "core/fb_ui.py",
-   "sha256": "701ecace3b03468c48a898a32c7a2b580dcc6b84dd55352c0fe4888b0defb085",
-   "size": 97227
+   "sha256": "0a4bac07020bc09acb73d3ceda16a9af5d18789d18b6428cf51795ff3e2762b2",
+   "size": 112240
   },
   {
    "path": "core/fbq.py",
-   "sha256": "8a007efc87114699564dcd387f388d5dee5704eabd1ec130e6a3b9e628bb44bb",
-   "size": 9116
+   "sha256": "69439e647ca9043f42435f4e72e18280d3c0c3472dfc41a8e22d8ebbff8b7e20",
+   "size": 10169
   },
   {
    "path": "core/giong.py",
@@ -290,8 +305,23 @@
   },
   {
    "path": "core/home_ui.py",
-   "sha256": "5fa9464b8be32a337c61f6dc6b81840c17c7ec2e145919462ea059b8dc20eeb1",
-   "size": 25773
+   "sha256": "6278c478df9d4c6df7adad8fe0a473e9464d8c20c6a3eadf89b0b0e91174680e",
+   "size": 29725
+  },
+  {
+   "path": "core/huong_dan.py",
+   "sha256": "53e7faf2e6d44722938ced659aad30b452fe9b801423484422b1babe9d0f55af",
+   "size": 15451
+  },
+  {
+   "path": "core/kho.py",
+   "sha256": "58ccc40bfb86962ef9041eb4d13d3a1be4b4c44b28650ebc8f423eeabddc6067",
+   "size": 10258
+  },
+  {
+   "path": "core/kho_ui.py",
+   "sha256": "62dd5d5360ffeea120721bb0ac3b662588f2fe22d0149b5d0d9d46465ac18afa",
+   "size": 9326
   },
   {
    "path": "core/khuon.py",
@@ -369,6 +399,21 @@
    "size": 16086
   },
   {
+   "path": "core/reup.py",
+   "sha256": "7aa999a1835a07b191f0d4bda0bc36ecd78ce54cbd89fdbb25be9e4439b7f0c1",
+   "size": 37085
+  },
+  {
+   "path": "core/reup_ui.py",
+   "sha256": "3811296cb4455f03ae2d0b2cf632a960b653e496cdbf81a1dd72b8b4b31d59e7",
+   "size": 33169
+  },
+  {
+   "path": "core/reup_viec.py",
+   "sha256": "cc5237d0999500b66255ea639e53f048fcd2d32dbe0060a576bd46d2acbf495e",
+   "size": 4047
+  },
+  {
    "path": "core/san_pham.py",
    "sha256": "3bcba40fd5a521c145e5b4f6fbbd0276dcd2933c87a2f30ce01c69f2566a692d",
    "size": 5230
@@ -395,8 +440,8 @@
   },
   {
    "path": "core/telegram.py",
-   "sha256": "c08e71205cfdd57c05ab41a88ed825330c36803f2df2aabe3865a16c6f1e40c4",
-   "size": 14006
+   "sha256": "514ae558a91ee99a15393a626e9452efe1150dce0866aea5fd33aa405f81518d",
+   "size": 14581
   },
   {
    "path": "core/tg_ui.py",
@@ -409,14 +454,19 @@
    "size": 14483
   },
   {
+   "path": "core/thu_muc.py",
+   "sha256": "f4474490e86ecd5cfbe86cc760caca7fdb5916576ce678f0be17823c8e0caf44",
+   "size": 3065
+  },
+  {
    "path": "core/tiktok.py",
    "sha256": "d73415f0c7f624e8e89e7ef81bf811fe0cd0c11479e80de2e459825763431973",
    "size": 91175
   },
   {
    "path": "core/tong_quan.py",
-   "sha256": "d2de809f9a8ae44a02b0b0b90650dad392d74b89b32d9893aba4ed626fb27029",
-   "size": 6532
+   "sha256": "d667e0a7d7fec860bbe8f870aee8127899b302207ec3d26406121668924a2ed6",
+   "size": 11753
   },
   {
    "path": "core/tu_dong.py",
@@ -430,8 +480,8 @@
   },
   {
    "path": "core/ui.py",
-   "sha256": "e5775257c4ae8722df22c75ecc43cccd212fe4fb0901e0f6dcae8926b39fe3d4",
-   "size": 26674
+   "sha256": "182198d721813a92b9d6a9d810556a7f010208d9934e5b13444c8043f99883d4",
+   "size": 27069
   },
   {
    "path": "core/updater.py",
@@ -455,13 +505,13 @@
   },
   {
    "path": "core/vq.py",
-   "sha256": "c46a2f673d04a543b4f3607f5d6deaaea8c6edc634b0c3e7b3dde9b447ec4623",
-   "size": 39764
+   "sha256": "c6be56511bc080edd90c852017f5be2b4d69e8cef8c1593d89974356a0216e1c",
+   "size": 63474
   },
   {
    "path": "core/vq_ui.py",
-   "sha256": "642e7d09d4cf7ecbb20ddf137563e5723f7e2d99f386d08e2cad7de8c4aaece1",
-   "size": 39398
+   "sha256": "9242de81f4d4a71983de80958683addc34a6858b047159400186fd176a6f9fca",
+   "size": 43643
   },
   {
    "path": "core/worker.py",
@@ -495,8 +545,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "8ab60f78f387f2108bdd3b9f5edb55f286f98c40bf6cf8a72cab31c7ef51aae0",
-   "size": 41950
+   "sha256": "af6adb8cc11569127a9c3fe4336b14479fb2f1ce4c9f4669dff041ee466a7aa0",
+   "size": 45851
   },
   {
    "path": "tao_manifest.py",
