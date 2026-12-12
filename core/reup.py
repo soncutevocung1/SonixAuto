@@ -294,21 +294,55 @@ def doc_chu(video: Path, moi: float = 0, log=print) -> dict:
     return {"vung": vung, "mau": [[t, [[tx, list(b)] for tx, b in bx]] for t, bx in mau], "moi": moi}
 
 
-def cau_tu_chu(chu: dict) -> list:
-    """Video không có lời nói: lấy phụ đề cứng (chữ trong dải phụ đề) làm các câu có mốc thời gian."""
-    moi = chu.get("moi") or 1.0
-    if not chu.get("vung"):
-        return []
-    x, y, w, h = chu["vung"][0]
+def _chu_trong_dai(chu: dict, dai: list) -> list:
+    """[(giây, chữ)] nằm trong 1 dải ngang."""
+    x, y, w, h = dai
     out = []
     for t, boxes in chu["mau"]:
         txt = "".join(tx for tx, (bx, by, bw, bh) in boxes if y - 0.01 <= by + bh / 2 <= y + h + 0.01).strip()
-        if not txt:
-            continue
+        if txt:
+            out.append((t, txt))
+    return out
+
+
+def cau_tu_chu(chu: dict) -> list:
+    """Video không có lời nói: lấy phụ đề cứng làm các câu có mốc thời gian.
+    Phụ đề = dải chữ có nội dung THAY ĐỔI theo thời gian (>= 3 câu khác nhau). Dải chữ đứng yên cả video là tiêu đề
+    (vd «30亩圣女果，一颗没死» suốt 48 giây) -> không dùng làm lời đọc (lỗi đã gặp 12/12/2026: ra 1 câu dài 48 giây)."""
+    moi = chu.get("moi") or 1.0
+    best, n_best = None, 0
+    for dai in chu.get("vung") or []:
+        ds = _chu_trong_dai(chu, dai)
+        n = len({t for _, t in ds})
+        if n > n_best:
+            best, n_best = ds, n
+    if not best or n_best < 3:
+        return []
+    out = []
+    for t, txt in best:
         if out and out[-1]["goc"] == txt and t - out[-1]["kt"] <= moi * 1.5:
             out[-1]["kt"] = round(t + moi / 2, 2)
         else:
             out.append({"bd": round(max(0.0, t - moi / 2), 2), "kt": round(t + moi / 2, 2), "goc": txt})
+    return out
+
+
+def gop_cau(cau: list, toi_da: float = 5.5) -> list:
+    """Gộp các mẩu câu quá ngắn liền nhau (Whisper hay cắt vụn kiểu «第一» | «30克盐» | «对水30斤») thành câu
+    trọn ý <= toi_da giây: dịch đúng ý hơn, giọng đọc liền mạch, phụ đề không nhảy liên tục."""
+    out = []
+    for c in cau:
+        c = dict(c)
+        if out:
+            p = out[-1]
+            moi_y = re.match(r"(第[一二三四五六七八九十\d]|首先|然后|最后|其次)", c["goc"])  # ý mới: không gộp vào câu trước
+            het_cau = p["goc"].rstrip()[-1:] in "。！？!?"
+            if (not moi_y and not het_cau and c["bd"] - p["kt"] < 0.4 and p["kt"] - p["bd"] < 2.5
+                    and c["kt"] - p["bd"] <= toi_da):
+                p["goc"] = p["goc"].rstrip("，,。 ") + "，" + c["goc"]
+                p["kt"] = c["kt"]
+                continue
+        out.append(c)
     return out
 
 
@@ -344,7 +378,10 @@ def dich(cau: list, S: dict, chu_de: str = "", log=print) -> list:
                   "- Mỗi câu dịch KHÔNG vượt số chữ cho phép (để đọc kịp thời gian), được rút gọn ý phụ.\n"
                   "- Giữ đúng ý chuyên môn (tên bệnh, phân bón, cách làm). ĐỔI ĐƠN VỊ và TÍNH LẠI SỐ: 斤 = 0,5 kg "
                   "(20斤 -> «10 ký»), 公斤 = ký, 亩 ≈ 667 m² (quy ra «1 công đất» = 1.000 m² và nhân số lượng theo, vd "
-                  "20斤/亩 -> «khoảng 15 ký mỗi công»), 元 = tệ (bỏ giá tiền Trung Quốc).\n"
+                  "20斤/亩 -> «khoảng 15 ký mỗi công»), 元 = tệ (bỏ giá tiền Trung Quốc). Nước pha thuốc thì nói LÍT "
+                  "(对水30斤 -> «pha 15 lít nước»), không nói «ký nước».\n"
+                  "- Lời gốc do máy nghe chép lại nên có chữ đồng âm bị sai (vd 牙虫 = 蚜虫 rệp, 红蜘猪 = 红蜘蛛 nhện đỏ, "
+                  "双眉 = 霜霉 sương mai): đoán theo ngữ cảnh nông nghiệp, KHÔNG thêm sâu bệnh / thông tin không có trong câu.\n"
                   "- Bỏ tên thương hiệu, tên shop, số điện thoại, lời kêu gọi mua hàng / theo dõi kênh Trung Quốc "
                   "(câu đó dịch thành câu trống \"\" cũng được).\n- Không thêm câu mới, trả đúng " + str(len(cau)) + " câu theo thứ tự.\n"
                   + (f"Chủ đề video: {chu_de}\n" if chu_de else "") + dong)
@@ -617,7 +654,9 @@ def xoa_viec(vid: str):
     shutil.rmtree(VIEC_DIR / str(vid), ignore_errors=True)
 
 
-TRANG_THAI = {"cho": "Chờ làm", "dang": "Đang làm", "sua": "Chờ bác sửa bản dịch", "xong": "Xong", "loi": "Lỗi"}
+TRANG_THAI = {"cho": "Chờ làm", "xep": "Đã xếp hàng, máy làm sau video đang chạy", "dang": "Đang làm",
+              "sua": "Chờ bác xem & duyệt bản dịch", "da_duyet": "Đã duyệt, chờ lồng tiếng", "xong": "Xong",
+              "loi": "Lỗi"}
 
 
 def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
@@ -653,7 +692,12 @@ def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
                     log(f"   ít lời nói ({noi:.0f}s): dịch theo phụ đề cứng trên hình ({len(cs)} câu)")
                     cau = cs_ = cs
             if not cau:
-                raise RuntimeError("Video không có lời nói và không đọc được phụ đề: không có gì để dịch.")
+                raise RuntimeError("Video không có lời nói, chỉ có chữ tiêu đề / nhạc nền: không có lời để dịch và "
+                                   "lồng tiếng. Nên bỏ video này, chọn video có người nói.")
+            n0 = len(cau)
+            cau = gop_cau(cau)
+            if len(cau) < n0:
+                log(f"   gộp {n0} mẩu câu ngắn thành {len(cau)} câu trọn ý")
             log(f"   {len(cau)} câu. Dịch sang tiếng Việt...")
             if v.get("ngon_ngu") == "vi" and cau is not cs_:
                 for c in cau:  # video vốn tiếng Việt: giữ lời, chỉ lồng giọng mới
@@ -662,10 +706,11 @@ def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
             else:
                 v["cau"] = dich(cau, S, chu_de=v["nguon"].get("mo_ta", ""), log=log)
             ghi_viec(v)
-            if cai(S, "reup_dung_sua"):
+            from core.config import load_settings
+            if cai(load_settings(), "reup_dung_sua"):  # đọc lại lúc này: bác đổi chế độ duyệt giữa chừng vẫn ăn
                 v["trang_thai"] = "sua"
                 ghi_viec(v)
-                log("Dịch xong: bác vào «Sửa bản dịch» xem lại rồi bấm «Lồng tiếng & xuất».")
+                log("Dịch xong: chờ bác xem & duyệt bản dịch (tab Hàng làm).")
                 return v
         dur = probe(str(goc)).get("duration") or 0
         log("   Lồng tiếng...")

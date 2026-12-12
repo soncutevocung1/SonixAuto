@@ -145,6 +145,12 @@ def _ket_qua(S):
     key_xep = {"Điểm": "diem", "Tăng nhanh": "toc_do", "Mới đăng": "dang_luc", "Nhiều thích": "thich"}[xep]
     ds = sorted([x for x in ds if x.get("diem", 0) >= toi_thieu], key=lambda x: -(x.get(key_xep) or 0))
     da_co = {v["id"] for v in reup.ds_viec()}
+    n_da = sum(x["id"] in da_co for x in ds)
+    if n_da:
+        hien_da = st.toggle(f"Hiện {n_da} video đã chọn / đã làm trước đó", key="ru_hien_da",
+                            help="Mặc định ẩn để các video mới được đẩy lên thế chỗ.")
+        if not hien_da:
+            ds = [x for x in ds if x["id"] not in da_co]
     chon = [x for x in ds if st.session_state.get(f"ru_c_{x['id']}")]
     with c[2]:
         b = st.columns(2)
@@ -154,12 +160,11 @@ def _ket_qua(S):
                 st.session_state[f"ru_c_{x['id']}"] = False
             st.toast(f"Đã thêm {len(chon)} video vào Hàng làm")
             st.rerun()
-        if b[1].button("Thêm & làm luôn", type="primary", disabled=not chon or edit_job.dang_chay(J_LAM),
-                       width="stretch", key="ru_them_lam"):
+        if b[1].button("Thêm & làm luôn", type="primary", disabled=not chon, width="stretch", key="ru_them_lam"):
             for x in chon:
                 reup.them_viec(x)
                 st.session_state[f"ru_c_{x['id']}"] = False
-            _chay("reup_lam", {"ids": [x["id"] for x in chon]})
+            _giao([x["id"] for x in chon])
             st.rerun()
     so_cot = 6
     cols = st.columns(so_cot)
@@ -183,7 +188,7 @@ def _ket_qua(S):
                 '</div></div>', unsafe_allow_html=True)
             cc = st.columns(2, vertical_alignment="center")
             if x["id"] in da_co:
-                cc[0].caption("Đã chọn")
+                cc[0].caption("✓ Đã làm")
             else:
                 cc[0].checkbox("Chọn", key=f"ru_c_{x['id']}")
             if cc[1].button("Xem", key=f"ru_xem_{x['id']}", width="stretch"):
@@ -217,30 +222,72 @@ def _xem(x):
 
 
 # =============================== tab Hàng làm ===============================
+def _giao(ids, tu_buoc=""):
+    """Giao video cho máy làm. Máy đang bận thì xếp hàng: làm xong video đang chạy sẽ tự làm tiếp."""
+    if not ids:
+        return
+    if edit_job.dang_chay(J_LAM):
+        for vid in ids:
+            v = reup.doc_viec(vid)
+            if v and v.get("trang_thai") != "dang":
+                v["trang_thai"] = "da_duyet" if tu_buoc == "long_tieng" else "xep"
+                reup.ghi_viec(v)
+        st.toast(f"Đã xếp {len(ids)} video vào hàng, máy làm xong video đang chạy sẽ làm tiếp.")
+    else:
+        _chay("reup_lam", {"ids": list(ids), "tu_buoc": tu_buoc})
+
+
+def _che_do_duyet(S):
+    """Nút chọn: xem & sửa bản dịch trước (mặc định) hay tự duyệt làm thẳng tới xong."""
+    cd = {True: "Xem & sửa bản dịch trước", False: "Tự duyệt, làm thẳng tới xong"}
+    cur = bool(reup.cai(S, "reup_dung_sua"))
+    c = st.columns([3, 4], vertical_alignment="center")
+    chon = c[0].segmented_control("Chế độ duyệt", list(cd), default=cur, format_func=cd.get, key="ru_cd",
+                                  selection_mode="single")
+    if chon is not None and chon != cur:
+        S["reup_dung_sua"] = chon
+        save_settings(S)
+        cur = chon
+    c[1].caption("**Xem & sửa trước**: dịch xong video dừng lại, bác đọc bản dịch rồi bấm *Duyệt & xuất*. "
+                 if cur else
+                 "**Tự duyệt**: dịch xong tool lồng tiếng và xuất luôn, không chờ bác. Nhanh nhưng không soát được lỗi dịch.")
+    return cur
+
+
 def _hang_lam(S):
     _job_box(J_LAM, "Làm video Reup")
+    dung_sua = _che_do_duyet(S)
     ds = [v for v in reup.ds_viec() if v.get("trang_thai") != "xong"]
     chay = edit_job.dang_chay(J_LAM)
     if not ds:
         st.info("Chưa có video nào. Vào **Tìm video** chọn video, hoặc dán link Douyin.")
         return
-    cho = [v["id"] for v in ds if v.get("trang_thai") in ("cho", "loi") or (v.get("trang_thai") == "dang" and not chay)]
-    c = st.columns([2, 2, 3])
-    if c[0].button(f"Làm {len(cho)} video đang chờ", type="primary", disabled=not cho or chay, width="stretch",
-                   icon=":material/play_arrow:", key="ru_lam_all"):
-        _chay("reup_lam", {"ids": cho})
-        st.rerun()
+    if not chay:  # việc bị tắt giữa chừng (tắt app, buộc dừng): trả về trạng thái làm lại được
+        for v in ds:
+            if v.get("trang_thai") in ("dang", "xep"):
+                v["trang_thai"] = "cho"
+            elif v.get("trang_thai") == "da_duyet":
+                v["trang_thai"] = "sua"
+    cho = [v["id"] for v in ds if v.get("trang_thai") in ("cho", "loi")]
     sua = [v["id"] for v in ds if v.get("trang_thai") == "sua"]
-    if c[1].button(f"Lồng tiếng & xuất {len(sua)} video đã dịch", disabled=not sua or chay, width="stretch",
-                   icon=":material/record_voice_over:", key="ru_xuat_all"):
-        _chay("reup_lam", {"ids": sua, "tu_buoc": "long_tieng"})
+    c = st.columns([2, 2, 3])
+    if c[0].button(f"Làm {len(cho)} video đang chờ", type="primary", disabled=not cho, width="stretch",
+                   icon=":material/play_arrow:", key="ru_lam_all"):
+        _giao(cho)
         st.rerun()
-    c[2].caption("Mỗi video 1 phút: tải + dò chữ + nghe + dịch khoảng 1-3 phút, lồng tiếng + xuất 1-2 phút (máy chạy CPU).")
+    if c[1].button(f"Duyệt hết & xuất {len(sua)} video", disabled=not sua, width="stretch",
+                   type="secondary" if dung_sua else "primary",
+                   icon=":material/done_all:", key="ru_xuat_all",
+                   help="Không xem lại, lồng tiếng và xuất luôn các video đã dịch xong."):
+        _giao(sua, "long_tieng")
+        st.rerun()
+    c[2].caption("Mỗi video 1 phút: tải + dò chữ + nghe + dịch khoảng 1-3 phút, lồng tiếng + xuất 1-2 phút "
+                 "(máy chạy CPU). Máy đang bận vẫn bấm được: video sẽ xếp hàng làm sau.")
+    mau_tt = {"cho": "#64748b", "xep": "#8b5cf6", "dang": "#0ea5e9", "sua": "#f59e0b", "da_duyet": "#14b8a6",
+              "loi": "#ef4444"}
     for v in ds:
         tt = v.get("trang_thai", "cho")
-        if tt == "dang" and not chay:  # việc bị tắt giữa chừng (tắt máy, buộc dừng): cho làm lại
-            tt = v["trang_thai"] = "cho"
-        mau = {"cho": "#64748b", "dang": "#0ea5e9", "sua": "#f59e0b", "loi": "#ef4444"}.get(tt, "#64748b")
+        mau = mau_tt.get(tt, "#64748b")
         with st.container(border=True):
             r = st.columns([1, 6, 2, 2, 1], vertical_alignment="center")
             a = v.get("nguon", {}).get("anh_may", "")
@@ -251,15 +298,22 @@ def _hang_lam(S):
                           f' · {v.get("nguon", {}).get("giay", 0):.0f}s · {len(v.get("cau") or [])} câu'
                           + (f" · điểm {v['nguon'].get('diem')}" if v.get("nguon", {}).get("diem") else ""),
                           unsafe_allow_html=True)
-            if v.get("loi"):
+            if v.get("loi") and tt == "loi":
                 r[1].caption("Lỗi: " + v["loi"][:200])
-            if tt in ("cho", "loi") and r[2].button("Làm", key=f"ru_l_{v['id']}", disabled=chay, width="stretch"):
-                _chay("reup_lam", {"ids": [v["id"]]})
+            if tt in ("cho", "loi") and r[2].button("Làm" if tt == "cho" else "Làm lại", key=f"ru_l_{v['id']}",
+                                                     width="stretch"):
+                _giao([v["id"]])
                 st.rerun()
-            if v.get("cau") and r[3].button("Sửa bản dịch", key=f"ru_s_{v['id']}", width="stretch",
-                                             type="primary" if tt == "sua" else "secondary"):
-                st.session_state["ru_sua"] = v["id"]
-            if r[4].button("", icon=":material/delete:", key=f"ru_x_{v['id']}", disabled=chay and tt == "dang",
+            if tt == "sua" and r[2].button("Duyệt & xuất", type="primary", key=f"ru_ok_{v['id']}", width="stretch",
+                                           help="Bản dịch ổn rồi, không cần sửa: lồng tiếng và xuất video luôn."):
+                st.session_state.pop("ru_sua", None)
+                _giao([v["id"]], "long_tieng")
+                st.rerun()
+            if v.get("cau") and tt not in ("dang",) and r[3].button(
+                    "Xem & sửa", key=f"ru_s_{v['id']}", width="stretch", icon=":material/edit:"):
+                st.session_state["ru_sua"] = None if st.session_state.get("ru_sua") == v["id"] else v["id"]
+                st.rerun()
+            if r[4].button("", icon=":material/delete:", key=f"ru_x_{v['id']}", disabled=tt == "dang",
                            help="Xóa video này khỏi hàng làm"):
                 reup.xoa_viec(v["id"])
                 st.rerun()
@@ -269,16 +323,26 @@ def _hang_lam(S):
 
 def _sua_dich(S, v, chay):
     import pandas as pd
-    st.markdown("**Sửa bản dịch** · sửa cột *Tiếng Việt* (lời sẽ đọc + phụ đề). Để trống = bỏ câu đó.")
-    df = pd.DataFrame([{"Từ giây": c["bd"], "Đến giây": c["kt"], "Tiếng Trung": c["goc"], "Tiếng Việt": c.get("viet", "")}
-                       for c in v["cau"]])
-    ed = st.data_editor(df, key=f"ru_ed_{v['id']}", hide_index=True, width="stretch", num_rows="fixed",
-                        disabled=["Tiếng Trung"], column_config={
-                            "Từ giây": st.column_config.NumberColumn(format="%.1f", width="small"),
-                            "Đến giây": st.column_config.NumberColumn(format="%.1f", width="small"),
-                            "Tiếng Trung": st.column_config.TextColumn(width="medium"),
-                            "Tiếng Việt": st.column_config.TextColumn(width="large")})
-    c = st.columns(4)
+    goc = reup.VIEC_DIR / str(v["id"]) / "goc.mp4"
+    if goc.exists():
+        cv = st.columns([1, 3])
+        cv[0].video(str(goc))
+        khung = cv[1]
+    else:
+        khung = st.container()
+    with khung:
+        st.markdown("**Xem & sửa bản dịch** · sửa cột *Tiếng Việt* (lời sẽ đọc + phụ đề). Để trống = bỏ câu đó.")
+        st.caption("Nên soát: số liệu (gam, ml, lít, ngày), tên sâu bệnh / thuốc, câu nghe cụt. "
+                   "Bên trái là video gốc để đối chiếu.")
+        df = pd.DataFrame([{"Từ giây": c["bd"], "Đến giây": c["kt"], "Tiếng Trung": c["goc"], "Tiếng Việt": c.get("viet", "")}
+                           for c in v["cau"]])
+        ed = st.data_editor(df, key=f"ru_ed_{v['id']}", hide_index=True, width="stretch", num_rows="fixed",
+                            disabled=["Tiếng Trung"], column_config={
+                                "Từ giây": st.column_config.NumberColumn(format="%.1f", width="small"),
+                                "Đến giây": st.column_config.NumberColumn(format="%.1f", width="small"),
+                                "Tiếng Trung": st.column_config.TextColumn(width="medium"),
+                                "Tiếng Việt": st.column_config.TextColumn(width="large")})
+    c = st.columns(5)
 
     def luu():
         vv = reup.doc_viec(v["id"])
@@ -290,10 +354,10 @@ def _sua_dich(S, v, chay):
     if c[0].button("Lưu", key=f"ru_luu_{v['id']}", width="stretch"):
         luu()
         st.toast("Đã lưu bản dịch")
-    if c[1].button("Lồng tiếng & xuất", type="primary", key=f"ru_lx_{v['id']}", disabled=chay, width="stretch"):
+    if c[1].button("Lưu & duyệt, xuất video", type="primary", key=f"ru_lx_{v['id']}", width="stretch"):
         luu()
         st.session_state.pop("ru_sua", None)
-        _chay("reup_lam", {"ids": [v["id"]], "tu_buoc": "long_tieng"})
+        _giao([v["id"]], "long_tieng")
         st.rerun()
     if c[2].button("Dịch lại bằng AI", key=f"ru_dl_{v['id']}", width="stretch", disabled=not reup.co_ai(S)):
         vv = luu()
@@ -302,7 +366,15 @@ def _sua_dich(S, v, chay):
         reup.ghi_viec(vv)
         st.session_state.pop(f"ru_ed_{v['id']}", None)
         st.rerun()
-    if c[3].button("Đóng", key=f"ru_dong_{v['id']}", width="stretch"):
+    if c[3].button("Làm lại từ đầu", key=f"ru_lai_{v['id']}", width="stretch",
+                   help="Nghe + dò chữ + dịch lại toàn bộ (dùng khi chia câu sai, nghe sai nhiều)."):
+        vv = reup.doc_viec(v["id"])
+        vv["cau"], vv["trang_thai"] = [], "cho"
+        reup.ghi_viec(vv)
+        st.session_state.pop("ru_sua", None)
+        _giao([v["id"]])
+        st.rerun()
+    if c[4].button("Đóng", key=f"ru_dong_{v['id']}", width="stretch"):
         st.session_state.pop("ru_sua", None)
         st.rerun()
 
@@ -390,8 +462,7 @@ def _cai_dat(S):
         _w(S, "reup_sub_vien", "ru_svien", cc[1].color_picker, "Màu viền", reup.cai(S, "reup_sub_vien"))
         st.markdown("**Dịch**")
         _w(S, "reup_xung_ho", "ru_xh", st.text_input, "Xưng hô khi dịch", reup.cai(S, "reup_xung_ho"))
-        _w(S, "reup_dung_sua", "ru_ds", st.toggle, "Dịch xong dừng lại cho tôi sửa bản dịch", bool(reup.cai(S, "reup_dung_sua")),
-           help="Tắt: tool làm thẳng tới video xong (nhanh, nhưng không kiểm tra được bản dịch).")
+        st.caption("Chọn *Xem & sửa bản dịch trước* hay *Tự duyệt* ở đầu tab **Hàng làm**.")
         if not reup.co_ai(S):
             st.warning("Chưa có API key Claude / Gemini (Ban quản lý vườn → Cài đặt): tool dịch bằng Google Dịch, "
                        "chấm điểm theo từ khóa (kém chính xác hơn).")
