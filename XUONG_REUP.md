@@ -13,15 +13,18 @@ Code nằm ở: `core/douyin.py` (Douyin), `core/reup.py` (xử lý video), `cor
    - Điểm 100 = tương tác 50 + hợp ngách nông nghiệp 30 + dễ làm lại 20.
    - Bấm nút **Chọn** dưới mỗi video (nút sáng lên "✓ Đã chọn"), rồi bấm **Làm N video đã chọn**. Video được đưa
      vào tab Tiến trình và máy bắt đầu làm luôn. Máy đang bận thì video xếp hàng, nên chọn thêm lúc nào cũng được.
-   - Video đã làm **không hiện trong kết quả nữa**, video mới lấp chỗ. Muốn xem lại thì bật nút
-     "Hiện N video đã chọn / đã làm trước đó".
+   - Video đã đưa vào Tiến trình hoặc đã xong **không hiện trong kết quả nữa**, video mới lấp chỗ.
+   - Video bác đã làm ở chỗ khác: bấm **Đánh dấu đã làm** dưới thẻ, video bị ẩn, các lần tìm sau cũng không hiện.
+     Danh sách lưu ở `data/reup/da_lam.json`.
+   - Nút **Hiện N video đã làm** (to, xanh khi bật) để xem lại các video bị ẩn. Video tự đánh dấu có nút
+     **Bỏ dấu** để hiện lại.
    - Không có tài khoản Douyin: dán link `v.douyin.com/...` vào ô bên phải.
 2. **Tiến trình** (tên cũ: Hàng làm)
    - Mặc định: dịch xong, mỗi video dừng ở trạng thái "Chờ bác xem & duyệt".
      - Bấm **Duyệt sub** để mở bảng sửa, có video gốc bên cạnh để đối chiếu, rồi bấm **Lồng tiếng & xuất**.
      - Bấm **Xuất luôn** nếu không cần sửa. Nút cam **Lồng tiếng & xuất N video đã dịch** xuất tất cả video đang chờ duyệt một lần.
      - Nếu chia câu sai thì bấm **Làm lại từ đầu**.
-   - Nút gạt **Không cần duyệt sub, làm xong luôn** chỉ cần bật 1 lần. Từ đó video nào đưa vào tiến trình, app
+   - Nút **Không cần duyệt sub: ĐANG TẮT / ĐANG BẬT** (khung nét đứt khi tắt, xanh khi bật) chỉ cần bật 1 lần. Từ đó video nào đưa vào tiến trình, app
      làm thẳng tới xong. Lúc bật, các video đang chờ duyệt cũng được làm luôn.
    - Tắt app giữa chừng: video đang làm trở về "Chờ làm".
 3. **Lồng tiếng và xuất**
@@ -31,7 +34,7 @@ Code nằm ở: `core/douyin.py` (Douyin), `core/reup.py` (xử lý video), `cor
 4. **Video xong**
    - Mỗi hàng có 6 video. Mỗi video có nút **Tải xuống**; có nút **Tải hết về** để tải tất cả.
    - Video được chép vào `<thư mục gốc>\REUP DOUYIN`; trên máy anh Sơn là `D:\SONIX_UP_VIDEO\REUP DOUYIN`.
-   - Nút gạt **Xong tự tải về** (mặc định bật): video làm xong tự chép vào thư mục đó.
+   - Nút **Xong tự tải về: ĐANG BẬT / ĐANG TẮT** (mặc định bật): video làm xong tự chép vào thư mục đó.
 
 ## Lỗi đã gặp và cách sửa
 

@@ -73,6 +73,29 @@ def luu_ve(v: dict, S: dict) -> Path:
     return dst
 
 
+DA_LAM_FILE = REUP_DIR / "da_lam.json"
+
+
+def danh_dau_ids() -> set:
+    """Video bác tự đánh dấu 'đã làm' (làm ở chỗ khác / không muốn thấy nữa)."""
+    try:
+        return set(json.loads(DA_LAM_FILE.read_text(encoding="utf-8")))
+    except Exception:
+        return set()
+
+
+def danh_dau(vid: str, bat: bool = True):
+    ds = danh_dau_ids()
+    ds = ds | {str(vid)} if bat else ds - {str(vid)}
+    DA_LAM_FILE.parent.mkdir(parents=True, exist_ok=True)
+    DA_LAM_FILE.write_text(json.dumps(sorted(ds)), encoding="utf-8")
+
+
+def da_lam_ids() -> set:
+    """Video không hiện trong kết quả tìm: đã đưa vào tiến trình / đã xong + bác tự đánh dấu."""
+    return {v["id"] for v in ds_viec()} | danh_dau_ids()
+
+
 def khung_hinh(x: dict) -> str:
     """'doc' (9:16), 'ngang' (16:9) hoặc '' nếu không rõ."""
     c, r = x.get("cao") or 0, x.get("rong") or 0

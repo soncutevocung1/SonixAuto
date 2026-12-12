@@ -151,13 +151,20 @@ def _ket_qua(S):
     kh = st.session_state.get("ru_khung", "")
     if kh:
         ds = [x for x in ds if reup.khung_hinh(x) in (kh, "")]
-    da_co = {v["id"] for v in reup.ds_viec()}
+    trong_tt = {v["id"] for v in reup.ds_viec()}
+    da_dd = reup.danh_dau_ids()
+    da_co = trong_tt | da_dd
     n_da = sum(x["id"] in da_co for x in ds)
-    if n_da:
-        hien_da = st.toggle(f"Hiện {n_da} video đã chọn / đã làm trước đó", key="ru_hien_da",
-                            help="Mặc định ẩn để các video mới được đẩy lên thế chỗ.")
-        if not hien_da:
-            ds = [x for x in ds if x["id"] not in da_co]
+    hien_da = bool(st.session_state.get("ru_hien_da"))
+    cc = st.columns([2, 5], vertical_alignment="center")
+    with cc[0]:
+        if _cong_tac(f"Hiện {n_da} video đã làm", hien_da, "ru_hien_da_b"):
+            st.session_state["ru_hien_da"] = not hien_da
+            st.rerun()
+    cc[1].caption("Video đã đưa vào Tiến trình, đã xong, hoặc bác bấm **Đã làm** trên thẻ sẽ bị ẩn để video mới lên "
+                  "thế chỗ. Bật nút bên trái để xem lại các video đó.")
+    if not hien_da:
+        ds = [x for x in ds if x["id"] not in da_co]
     chon = [x for x in ds if st.session_state.get(f"ru_c_{x['id']}")]
     with c[2]:
         if st.button(f"Làm {len(chon)} video đã chọn" if chon else "Bấm «Chọn» ở các video muốn làm",
@@ -189,16 +196,29 @@ def _ket_qua(S):
                 f'background:#16a34a"></i><i style="width:{de}%;background:#0ea5e9"></i></div>'
                 f'<div class="ru-l">Tương tác {tt:.0f} · Ngách {ng:.0f} · Dễ làm {de:.0f}</div>'
                 '</div></div>', unsafe_allow_html=True)
-            cc = st.columns(2, vertical_alignment="center")
+            cc = st.columns(2, vertical_alignment="center", gap="small")
             k = f"ru_c_{x['id']}"
-            if x["id"] in da_co:
-                cc[0].button("✓ Đã làm", key=f"ru_dl_{x['id']}", disabled=True, width="stretch")
+            if x["id"] in trong_tt:
+                cc[0].button("Đã làm", key=f"ru_dl_{x['id']}", disabled=True, width="stretch")
+            elif x["id"] in da_dd:
+                if cc[0].button("Bỏ dấu", key=f"ru_bd_{x['id']}", width="stretch",
+                                help="Bỏ đánh dấu đã làm, video hiện lại trong kết quả."):
+                    reup.danh_dau(x["id"], False)
+                    st.rerun()
             elif cc[0].button("✓ Đã chọn" if st.session_state.get(k) else "Chọn", key=f"ru_cb_{x['id']}",
                               type="primary" if st.session_state.get(k) else "secondary", width="stretch"):
                 st.session_state[k] = not st.session_state.get(k)
                 st.rerun()
             if cc[1].button("Xem", key=f"ru_xem_{x['id']}", width="stretch"):
                 _xem(x)
+            if x["id"] not in da_co and st.button("Đánh dấu đã làm", icon=":material/task_alt:", key=f"ru_dd_{x['id']}",
+                                                    width="stretch", type="tertiary",
+                                                    help="Đánh dấu ĐÃ LÀM: ẩn video này khỏi kết quả, lần tìm sau "
+                                                            "cũng không hiện nữa."):
+                reup.danh_dau(x["id"])
+                st.session_state.pop(k, None)
+                st.toast("Đã đánh dấu đã làm, video được ẩn.")
+                st.rerun()
 
 
 @st.dialog("Xem video Douyin", width="medium")
@@ -249,13 +269,15 @@ def _che_do_duyet(S):
     """Mặc định: dịch xong chờ bác duyệt sub. Bật 'Không cần duyệt sub' 1 lần: app làm thẳng tới xong."""
     khong_duyet = not bool(reup.cai(S, "reup_dung_sua"))
     c = st.columns([3, 5], vertical_alignment="center")
-    moi = c[0].toggle("Không cần duyệt sub, làm xong luôn", value=khong_duyet, key="ru_kd")
+    with c[0]:
+        moi = not khong_duyet if _cong_tac("Không cần duyệt sub", khong_duyet, "ru_kd") else khong_duyet
     if moi != khong_duyet:
         S["reup_dung_sua"] = not moi
         save_settings(S)
         if moi:  # vừa bật: các video đang chờ duyệt cũng làm luôn
             _giao([v["id"] for v in reup.ds_viec() if v.get("trang_thai") == "sua"], "long_tieng")
         khong_duyet = moi
+        st.rerun()
     c[1].caption("Đang bật: video nào đưa vào tiến trình, app tự dịch, lồng tiếng và xuất luôn, không chờ bác."
                  if khong_duyet else
                  "Đang tắt (mặc định): dịch xong mỗi video chờ bác bấm **Duyệt sub**, xem bản dịch, sửa nếu cần "
@@ -393,6 +415,17 @@ def _sua_dich(S, v, chay):
 
 
 # =============================== tab Video xong ===============================
+def _cong_tac(label, bat: bool, key, help=None) -> bool:
+    """Công tắc dạng nút to, dễ thấy: bật = nút xanh '✓ ... : ĐANG BẬT', tắt = nút viền '... : ĐANG TẮT'.
+    Trả về True khi bác bấm (đổi trạng thái)."""
+    st.markdown(f"<style>.st-key-{key} button{{min-height:46px;font-size:15px;font-weight:700;"
+                + ("background:linear-gradient(90deg,#16a34a,#0d9488);color:#fff;border:none}"
+                   if bat else "border:2px dashed #64748b}")
+                + "</style>", unsafe_allow_html=True)
+    return st.button(f"{label}: ĐANG BẬT" if bat else f"{label}: ĐANG TẮT", key=key, width="stretch",
+                     icon=":material/toggle_on:" if bat else ":material/toggle_off:", help=help)
+
+
 def _mo(p):
     try:
         os.startfile(str(p))  # noqa
@@ -420,8 +453,12 @@ def _video_xong(S):
     if c[2].button("Mở thư mục", icon=":material/folder_open:", width="stretch", key="ru_mo"):
         noi.mkdir(parents=True, exist_ok=True)
         _mo(noi)
-    _w(S, "reup_tu_luu", "ru_tl", c[3].toggle, "Xong tự tải về", bool(reup.cai(S, "reup_tu_luu")),
-       help=f"Video làm xong tự chép vào {noi}.")
+    with c[3]:
+        if _cong_tac("Xong tự tải về", bool(reup.cai(S, "reup_tu_luu")), "ru_tl",
+                     help=f"Video làm xong tự chép vào {noi}."):
+            S["reup_tu_luu"] = not bool(reup.cai(S, "reup_tu_luu"))
+            save_settings(S)
+            st.rerun()
     if not ds:
         st.info("Chưa có video nào xong.")
         return

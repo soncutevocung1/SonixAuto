@@ -19,7 +19,7 @@ def chay(kind: str, cfg: dict, S: dict, log):
         n = int(cfg.get("n") or 30)
         ds_tu = reup.tu_khoa_trung(tu, S)
         log(f"Từ khóa tìm trên Douyin: {', '.join(ds_tu)}")
-        da_lam = {v["id"] for v in reup.ds_viec()}
+        da_lam = reup.da_lam_ids()
         gom, loi = {}, None
         for t in ds_tu:
             try:
@@ -32,7 +32,7 @@ def chay(kind: str, cfg: dict, S: dict, log):
             raise loi or RuntimeError("Không tìm thấy video nào.")
         ds = [x for x in gom.values() if x["id"] not in da_lam]
         if len(ds) < len(gom):
-            log(f"Bỏ {len(gom) - len(ds)} video bác đã chọn / đã làm trước đó.")
+            log(f"Bỏ {len(gom) - len(ds)} video đã làm / bác đã đánh dấu đã làm.")
         if cfg.get("khung") in ("doc", "ngang"):
             truoc = len(ds)
             ds = [x for x in ds if reup.khung_hinh(x) in (cfg["khung"], "")]
