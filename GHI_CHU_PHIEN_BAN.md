@@ -1,5 +1,8 @@
 # Ghi chú phiên bản Sonix Auto
 
+## 2.14.2
+- Sửa lệnh dựng tự động bị trễ: trước đây khi bộ đăng đang tải 1 loạt video lên TikTok (có khi cả tiếng), lệnh dựng của kênh khác phải chờ tải xong mới chạy. Nay lệnh dựng được kiểm tra riêng 30 giây/lần, tới giờ là dựng ngay.
+
 ## 2.14.1
 - OmniVoice: nhận đúng số bản CUDA của driver NVIDIA mới; máy đã cài OmniVoice chỉ cần 8 GB trống để huấn luyện.
 

@@ -1,7 +1,7 @@
 {
- "version": "2.14.1",
- "built_at": "2026-12-11T08:14:57Z",
- "notes": "- OmniVoice: nhận đúng số bản CUDA của driver NVIDIA mới; máy đã cài OmniVoice chỉ cần 8 GB trống để huấn luyện.",
+ "version": "2.14.2",
+ "built_at": "2026-12-12T06:46:19Z",
+ "notes": "- Sửa lệnh dựng tự động bị trễ: trước đây khi bộ đăng đang tải 1 loạt video lên TikTok (có khi cả tiếng), lệnh dựng của kênh khác phải chờ tải xong mới chạy. Nay lệnh dựng được kiểm tra riêng 30 giây/lần, tới giờ là dựng ngay.",
  "files": [
   {
    "path": ".gitattributes",
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "3c070156db05006861e992ad8dd6941df2d0a322bd0eb573079e04673cb8af82",
-   "size": 69134
+   "sha256": "50f0fed42712883d86265ea758c2f178bbbe3a1022b9bbd1c240d6f0a6cbd3f5",
+   "size": 69446
   },
   {
    "path": "HUONG_DAN.md",
@@ -75,7 +75,7 @@
   },
   {
    "path": "VERSION",
-   "sha256": "164f496efb6f1299fd8994090d7d721f082cb24f5800d3bc6f9480be4333c779",
+   "sha256": "ff61287e4919f74fad1f4a26d45b21b89a89d96e17475420859dde6a84d90f2b",
    "size": 7
   },
   {
@@ -420,8 +420,8 @@
   },
   {
    "path": "core/tu_dong.py",
-   "sha256": "484d8c470cec8a5e556a9f61c2d7b0ee60333c8d82b5c52b119048ad19433f29",
-   "size": 43395
+   "sha256": "e3211e7753e7e6aa59ad19a0d04d7e3c318ea274e1c819a78a54dc23f463581b",
+   "size": 43952
   },
   {
    "path": "core/tu_dong_ui.py",
@@ -485,8 +485,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "453f4062490bcc1d431eadad6ab9c741e552fb98e09f7ed457f53429d16e5b0d",
-   "size": 39908
+   "sha256": "86eb573437e21eeda07997ad549d44b5e34989fa9fa09d0f06f802b80898254b",
+   "size": 40452
   },
   {
    "path": "tao_manifest.py",
