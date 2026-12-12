@@ -1359,30 +1359,35 @@ def _picker(S):
                 st.rerun()
     _head("Fanpage", 0, "#10b981", "#06b6d4")
     found = _found_pages(S)
-    if found:
-        cards = ""
-        for i, (pg, nick, ov) in enumerate(found):
-            pf = ov.get("trang_fanpage", {})
-            cards += _card(f"?go=facebook&fb={quote('p:' + pg)}", i + 2, pg,
-                           f"{pf.get('followers', '–')} người theo dõi · đọc qua «{nick}»", [(pf.get("binh_luan_moi", 0), "Bình luận mới")])
+    ten_found = {f[0] for f in found}
+    reels = {p["name"]: p for p in fbq.pages(S) if p.get("token") and str(p.get("page_id", "")).isdigit()}
+
+    def _dem_reels(name):
+        rows = db.list_jobs(["draft", "pending", "scheduled_fb", "error"], "facebook", name)
+        return (sum(1 for j in rows if j.get("status") == "draft"), sum(1 for j in rows if j.get("status") in ("pending", "scheduled_fb")),
+                sum(1 for j in rows if j.get("status") == "error"))
+    cards = ""
+    i = 2
+    for pg, nick, ov in found:
+        pf = ov.get("trang_fanpage", {})
+        badges = [(pf.get("binh_luan_moi", 0), "Bình luận mới")]
+        if pg in reels:
+            cho, hen, loi = _dem_reels(pg)
+            badges += [(cho, "Reels chờ duyệt"), (loi, "Reels lỗi")]
+        cards += _card(f"?go=facebook&fb={quote('p:' + pg)}", i, pg, f"{pf.get('followers', '–')} người theo dõi · đọc qua «{nick}»", badges)
+        i += 1
+    for name, p in reels.items():
+        if name in ten_found:
+            continue
+        cho, hen, loi = _dem_reels(name)
+        sub = "🟢 Đăng Reels qua mã kết nối" + (" · thư mục " + __import__("html").escape(p["folder"]) if p.get("folder") else " · chưa chọn thư mục video")
+        cards += _card(f"?go=facebook&fb={quote('p:' + name)}", i, name, sub, [(cho, "Reels chờ duyệt"), (hen, "Reels đã lên lịch"), (loi, "Reels lỗi")])
+        i += 1
+    if cards:
         st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
     else:
         st.info("Chưa thấy Fanpage nào. Vào 1 tài khoản có quản lý Trang, bấm **Đọc thử** là Trang hiện ở đây.")
-    _head("Đăng Reels lên Fanpage", 0, "#ec4899", "#f59e0b")
-    st.caption("Trang đã có mã kết nối: tool tự đăng và hẹn giờ Reels trên Facebook. Bấm thẻ để vào Đăng video · Duyệt & xác nhận · Hàng chờ · Tài khoản & cài đặt.")
-    ready = [p for p in fbq.pages(S) if p.get("token") and str(p.get("page_id", "")).isdigit()]
-    if ready:
-        cards = ""
-        for i, p in enumerate(ready):
-            rows = db.list_jobs(["draft", "pending", "scheduled_fb", "error"], "facebook", p["name"])
-            cho = sum(1 for j in rows if j.get("status") == "draft")
-            hen = sum(1 for j in rows if j.get("status") in ("pending", "scheduled_fb"))
-            loi = sum(1 for j in rows if j.get("status") == "error")
-            sub = "🟢 Đã kết nối" + (" · thư mục " + __import__("html").escape(p["folder"]) if p.get("folder") else " · chưa chọn thư mục video")
-            cards += _card(f"?go=facebook&fb={quote('r:' + p['name'])}", i + 4, p["name"], sub,
-                           [(cho, "Chờ duyệt"), (hen, "Đã lên lịch"), (loi, "Lỗi")])
-        st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
-    with st.expander("➕ Kết nối thêm Fanpage để đăng Reels", expanded=not ready):
+    with st.expander("➕ Kết nối thêm Fanpage bằng mã kết nối (cách cũ)"):
         _connect(S)
     tail = _last_log()
     if tail:
@@ -1583,7 +1588,12 @@ def _page_view(S, name):
     found = {f[0]: f for f in _found_pages(S)}
     _back("Chọn Fanpage khác")
     if name not in found:
-        st.info("Chưa có số liệu của Trang này. Vào tài khoản quản lý Trang và bấm **Đọc thử**.")
+        st.markdown(f"## {name}")
+        st.caption("Trang này đang đăng Reels qua mã kết nối. Chưa có số liệu Trang: đăng nhập nick quản lý Trang trong app rồi bấm **Đọc thử** "
+                   "để có thêm Tổng quan, Bài viết, Bình luận, Biểu đồ.")
+        t = st.tabs(["🎬 Đăng Reels"], key=f"tab_fb_page_{name}")
+        with t[0]:
+            _reels_fanpage(S, name)
         return
     pg, nick, ov = found[name]
     pf = ov.get("trang_fanpage", {})
