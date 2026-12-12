@@ -412,6 +412,7 @@ def long_tieng(cau: list, thu_muc: Path, dur: float, S: dict, log=print) -> Path
     gd.mkdir(parents=True, exist_ok=True)
     tong = np.zeros(int((dur + 30) * sr), np.float32)
     con_tro = 0.0
+    loi_giong = 0
     for i, c in enumerate(cau):
         txt = (c.get("viet") or "").strip()
         if not txt:
@@ -421,11 +422,17 @@ def long_tieng(cau: list, thu_muc: Path, dur: float, S: dict, log=print) -> Path
             try:
                 edit_video.tao_giong(txt, f, S2, log=lambda m: None)
             except Exception as e:
-                if S2.get("edit_voice_engine") == "mien_phi":
-                    raise
-                log(f"   !! Giọng đã chọn lỗi ({str(e)[:160]}). Chuyển sang giọng miễn phí cho video này.")
-                S2["edit_voice_engine"] = "mien_phi"
-                edit_video.tao_giong(txt, f, S2, log=lambda m: None)
+                if S2.get("edit_voice_engine") != "mien_phi":
+                    log(f"   !! Giọng đã chọn lỗi ({str(e)[:160]}). Chuyển sang giọng miễn phí cho video này.")
+                    S2["edit_voice_engine"] = "mien_phi"
+                try:
+                    edit_video.tao_giong(txt, f, S2, log=lambda m: None)
+                except Exception as e2:  # máy chủ giọng miễn phí lâu lâu không trả tiếng: bỏ giọng câu này, giữ phụ đề
+                    log(f"   !! Câu {i + 1} không tạo được giọng ({str(e2)[:120]}), chỉ hiện phụ đề câu này.")
+                    loi_giong += 1
+                    if loi_giong > max(2, len(cau) // 3):
+                        raise RuntimeError("Giọng đọc lỗi quá nhiều câu, thử lại sau hoặc đổi giọng khác.")
+                    continue
         a = _pcm(f, sr)
         trong = (cau[i + 1]["bd"] if i + 1 < len(cau) else dur) - c["bd"]
         dai = len(a) / sr
