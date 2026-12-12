@@ -13,8 +13,8 @@ from . import db, fbq, lich, stats, tong_quan, ui
 ROOMS = [
     ("tiktok", "Vườn TikTok", "Duyệt video, hẹn giờ, kênh, sản phẩm", "#ec4899", "#f97316", "tiktok"),
     ("facebook", "Vườn Facebook", "Bài viết, Reels, nhóm, hộp thư khách", "#1877f2", "#06b6d4", "facebook"),
-    ("shopee", "Vườn Shopee", "Sắp khai trương", "#f97316", "#facc15", "shopee"),
-    ("youtube", "Vườn YouTube", "Shorts kênh Nhật Ký Sinh Tồn (sắp khai trương)", "#ef4444", "#f97316", "youtube"),
+    ("shopee", "Vườn Shopee", "Video Shopee: duyệt, hẹn giờ trên kênh", "#f97316", "#facc15", "shopee"),
+    ("youtube", "Vườn YouTube", "Shorts: duyệt, hẹn giờ trên kênh", "#ef4444", "#f97316", "youtube"),
     ("edit", "Xưởng Dựng video", "Dựng video CapCut, lồng tiếng", "#7c3aed", "#6366f1", "capcut"),
     ("reup", "Xưởng Reup", "Video Douyin: dịch, lồng tiếng, phụ đề", "#0d9488", "#0ea5e9", "reup"),
     ("kho", "Kho video", "1 video đăng nhiều nơi: Shopee, YouTube, Facebook", "#0d9488", "#22c55e", "📦"),
@@ -58,16 +58,17 @@ CSS = """<style>
 .hv-stat{border-radius:16px;padding:12px 15px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.35);
   backdrop-filter:blur(8px)}
 .hv-stat .l{font-size:12px;font-weight:600;opacity:.92}.hv-stat .v{font:800 28px/1.1 Montserrat,sans-serif}
-.hv-zones{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;margin:18px 0 22px}
-@media (max-width:1100px){.hv-zones{grid-template-columns:repeat(3,minmax(0,1fr))}.hv-stats{grid-template-columns:repeat(2,1fr)}}
+.hv-zones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 22px}
+@media (max-width:1100px){.hv-zones{grid-template-columns:repeat(2,minmax(0,1fr))}.hv-stats{grid-template-columns:repeat(2,1fr)}}
 .hv-zone{position:relative;display:block;border-radius:20px;padding:16px 16px 14px;color:#fff!important;overflow:hidden;
   text-decoration:none!important;background:linear-gradient(145deg,var(--a),var(--b));
-  box-shadow:0 12px 26px -10px var(--a);transition:transform .18s ease,box-shadow .18s ease;min-height:150px}
+  box-shadow:0 12px 26px -10px var(--a);transition:transform .18s ease,box-shadow .18s ease;min-height:104px}
 .hv-zone:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 18px 32px -10px var(--a)}
 .hv-zone::after{content:'';position:absolute;right:-30px;bottom:-40px;width:130px;height:130px;border-radius:50%;
   background:rgba(255,255,255,.16)}
-.hv-zone .ic{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.25);display:grid;place-items:center;
-  font-size:25px;margin-bottom:10px;border:1px solid rgba(255,255,255,.4)}
+.hv-zone .hd{display:flex;align-items:center;gap:10px;padding-right:18px}
+.hv-zone .ic{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.25);display:grid;place-items:center;
+  font-size:19px;border:1px solid rgba(255,255,255,.4)}
 .hv-zone .n{font:800 16px/1.2 Montserrat,sans-serif;color:#fff}
 .hv-zone .d{font-size:12px;opacity:.9;margin-top:2px;color:#fff}
 .hv-zone .st{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;margin-top:11px;padding:3px 10px;
@@ -173,7 +174,7 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
     return (f"{n_err} lỗi cần xem", "#f87171") if n_err else ("Mọi thứ ổn", "#4ade80")
 
 
-PF_META = {"tiktok": ("TikTok", "tiktok"), "facebook": ("Facebook", "facebook"), "edit": ("Edit video", "capcut"),
+PF_META = {"tiktok": ("TikTok", "tiktok"), "facebook": ("Facebook", "facebook"), "edit": ("Xưởng Dựng video", "capcut"),
            "shopee": ("Shopee", "shopee"), "youtube": ("YouTube", "youtube")}
 
 # biểu tượng thương hiệu (assets/icons/*.png) nhúng 1 lần vào CSS, mỗi chỗ chỉ dùng class
@@ -195,7 +196,7 @@ def _icon_css() -> str:
         _ICON_CSS = ("<style>.ico{display:block;width:100%;height:100%;background-size:contain;background-repeat:no-repeat;"
                      "background-position:center}.hv-pf .h i:has(.ico),.hv-zone .ic:has(.ico){background:none}"
                      ".hv-pf .h i:has(.ico){width:30px;height:30px}.hv-zone .ic:has(.ico){box-shadow:0 4px 12px rgba(0,0,0,.18);border:0;"
-                     "border-radius:14px}" + rules + "</style>")
+                     "border-radius:10px}" + rules + "</style>")
     return _ICON_CSS
 
 
@@ -283,7 +284,41 @@ def _vq_card(S, pf, ico, name):
 
 def _soon_card(ico, name, note):
     return (f'<div class="hv-pf"><div class="h"><i>{_ic(ico)}</i>{name}</div><div class="big">–</div><div class="u">{note}</div>'
-            '<div class="pb"><b style="width:0"></b></div><span class="hv-badge off">Sắp khai trương</span></div>')
+            '<div class="pb"><b style="width:0"></b></div><span class="hv-badge off">Chưa có tài khoản</span></div>')
+
+
+def _bang_tien_do(start, end, cap):
+    """Bảng tiến độ từng phần của app: đã xong / tool sắp làm / chờ bác duyệt / lỗi + tỷ lệ thành công."""
+    rows = tong_quan.tien_do(start, end)
+    def o(v, red=False):
+        if v is None:
+            return '<td class="na">-</td>'
+        return f'<td class="{"red" if red and v else ""}">{v}</td>'
+    body = ""
+    for r in rows:
+        tl = r["ty_le"]
+        if tl is None:
+            bar, danh = '<span class="na">chưa có việc</span>', ""
+        else:
+            mau = "#10b981" if tl >= 90 else ("#f59e0b" if tl >= 70 else "#ef4444")
+            danh = "Tốt" if tl >= 90 else ("Tạm ổn" if tl >= 70 else "Cần xem lỗi")
+            bar = (f'<div class="tdb"><b style="width:{tl}%;background:{mau}"></b></div>'
+                   f'<span style="color:{mau};font-weight:800">{tl}% · {danh}</span>')
+        body += (f'<tr><td class="ten"><i style="background:{r["mau"]}"></i>{r["ten"]}<small>{r["don_vi"]}</small></td>'
+                 f'{o(r["xong"])}{o(r["cho"])}{o(r["duyet"])}{o(r["loi"], True)}<td class="tl">{bar}</td></tr>')
+    st.markdown(f"""<style>.hv-td{{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}}
+.hv-td th{{text-align:left;font-size:12px;text-transform:uppercase;color:var(--sx-muted);padding:6px 8px;border-bottom:2px solid var(--sx-line)}}
+.hv-td td{{padding:7px 8px;border-bottom:1px solid var(--sx-line);font-weight:700}}
+.hv-td td.ten i{{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}}
+.hv-td td.ten small{{display:block;margin-left:18px;font-weight:500;color:var(--sx-muted);font-size:11px}}
+.hv-td td.na,.hv-td .na{{color:var(--sx-muted);font-weight:500}}.hv-td td.red{{color:#ef4444}}
+.hv-td .tdb{{height:8px;border-radius:99px;background:var(--sx-line);overflow:hidden;margin-bottom:3px}}
+.hv-td .tdb b{{display:block;height:100%;border-radius:99px}}.hv-td td.tl{{min-width:170px;font-size:12px}}</style>
+<div class="hv-card-t" style="margin-top:16px">Tiến độ và hiệu quả từng phần · {cap}</div>
+<table class="hv-td"><tr><th>Phần</th><th>Đã xong</th><th>Tool sắp làm</th><th>Chờ bác duyệt</th><th>Lỗi</th>
+<th>Tỷ lệ thành công</th></tr>{body}</table>""", unsafe_allow_html=True)
+    st.caption("Đã xong = đã đăng hoặc đã hẹn giờ trên kênh (Xưởng: video làm xong; Kho: lượt đăng đã lên kênh). "
+               "Tỷ lệ thành công = đã xong ÷ (đã xong + lỗi). Chờ bác duyệt tính cả các ngày khác.")
 
 
 def _chart(S):
@@ -291,14 +326,14 @@ def _chart(S):
     import altair as alt
     import pandas as pd
     with st.container(border=True):
-        st.markdown('<div class="hv-card-t">Biểu đồ hoạt động</div>', unsafe_allow_html=True)
+        st.markdown('<div class="hv-card-t">Biểu đồ hoạt động toàn app</div>', unsafe_allow_html=True)
         c1, c2, c3 = st.columns([1.1, 1.2, 2.2], vertical_alignment="top")
         view = c1.segmented_control("Xem theo", ["Ngày", "Tuần", "Tháng"], default="Tuần", key="hv_view") or "Tuần"
         anchor = c2.date_input({"Ngày": "Chọn ngày", "Tuần": "Chọn 1 ngày trong tuần", "Tháng": "Chọn 1 ngày trong tháng"}[view],
                                date.today(), format="DD/MM/YYYY", key="hv_anchor")
         keys = list(tong_quan.PLATFORMS)
-        pick = c3.pills("Nền tảng", [tong_quan.PLATFORMS[k][0] for k in keys], selection_mode="multi",
-                        default=[tong_quan.PLATFORMS[k][0] for k in keys], key="hv_pf")
+        pick = c3.pills("Phần trong app", [tong_quan.PLATFORMS[k][0] for k in keys], selection_mode="multi",
+                        default=[tong_quan.PLATFORMS[k][0] for k in keys], key="hv_pf2")
         chosen = [k for k in keys if tong_quan.PLATFORMS[k][0] in (pick or [])]
         if not chosen:
             st.info("Chọn ít nhất 1 nền tảng để xem biểu đồ.")
@@ -361,6 +396,7 @@ def _chart(S):
                                         ("Nhiều nhất" if view != "Ngày" else "Vào lúc", (("ngày " + best[0]) if view == "Tháng" else best[0]) if best[1] else "-", False))):
             col.markdown(f'<div class="hv-kpi"><div class="l">{l}</div><div class="v" style="color:{"#ef4444" if red else "inherit"}">'
                          f'{v}</div></div>', unsafe_allow_html=True)
+        _bang_tien_do(start, end, cap)
         if gaps:
             st.markdown("<div style=\"margin-top:12px\"></div>**Ngày trống cần lên lịch:** " + "".join(f'<span class="hv-gap">{d:%d/%m}</span>' for _l, d in gaps),
                         unsafe_allow_html=True)
@@ -394,7 +430,7 @@ def render(S, alive, goto, start, avatar, render_log=None):
     for key, title, desc, c1, c2, ico in ROOMS:
         txt, dot = _zone_status(key, S, alive, live, today, n_err, fb_item)
         zones += (f'<a class="hv-zone" href="?go={key}" target="_self" style="--a:{c1};--b:{c2};--c:{dot}">'
-                  f'<div class="go">→</div><div class="ic">{_ic(ico)}</div><div class="n">{title}</div>'
+                  f'<div class="go">→</div><div class="hd"><div class="ic">{_ic(ico)}</div><div class="n">{title}</div></div>'
                   f'<div class="d">{desc}</div><div class="st"><i></i>{txt}</div></a>')
     st.markdown(f'<div class="hv-zones">{zones}</div>', unsafe_allow_html=True)
 

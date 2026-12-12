@@ -150,7 +150,7 @@ h1,h2,h3{{letter-spacing:-.02em}}
 [data-testid="stTabs"] [role="tablist"]{{{glass}border-radius:18px;padding:6px;gap:4px;flex-wrap:wrap;
   box-shadow:0 8px 28px rgba(40,40,110,.10)}}
 [data-testid="stTab"]{{border-radius:12px;padding:7px 12px;margin:0!important;transition:background .2s}}
-[data-testid="stTab"] p{{font-weight:600;font-size:14px;white-space:nowrap}}
+[data-testid="stTab"] p{{font-weight:700;font-size:13px;white-space:nowrap;text-transform:uppercase;letter-spacing:.3px}}
 [data-testid="stTab"]:hover{{background:rgba(99,102,241,.10)}}
 [data-testid="stTab"][aria-selected="true"]{{background:var(--sx-grad)!important}}
 [data-testid="stTab"][aria-selected="true"] p{{color:#fff!important}}
