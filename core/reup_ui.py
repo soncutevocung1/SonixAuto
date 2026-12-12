@@ -280,12 +280,16 @@ def _hang_lam(S):
     cho = [v["id"] for v in ds if v.get("trang_thai") in ("cho", "loi")]
     sua = [v["id"] for v in ds if v.get("trang_thai") == "sua"]
     c = st.columns([2, 2, 3])
-    if c[0].button(f"Làm {len(cho)} video đang chờ", type="primary", disabled=not cho, width="stretch",
+    if c[0].button(f"Làm {len(cho)} video đang chờ", type="primary" if cho else "secondary", disabled=not cho,
+                   width="stretch",
                    icon=":material/play_arrow:", key="ru_lam_all"):
         _giao(cho)
         st.rerun()
-    if c[1].button(f"Xuất luôn {len(sua)} video chờ duyệt", disabled=not sua, width="stretch",
-                   icon=":material/done_all:", key="ru_xuat_all",
+    st.markdown("<style>.st-key-ru_xuat_all button:not(:disabled){background:linear-gradient(90deg,#f59e0b,#ea580c);"
+                "color:#fff;border:none;font-weight:700}.st-key-ru_xuat_all button:not(:disabled):hover{"
+                "filter:brightness(1.1)}</style>", unsafe_allow_html=True)
+    if c[1].button(f"Lồng tiếng & xuất {len(sua)} video đã dịch", disabled=not sua, width="stretch",
+                   icon=":material/record_voice_over:", key="ru_xuat_all",
                    help="Không xem lại, lồng tiếng và xuất luôn các video đã dịch xong."):
         _giao(sua, "long_tieng")
         st.rerun()

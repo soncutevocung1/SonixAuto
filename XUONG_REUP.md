@@ -19,7 +19,7 @@ Code nằm ở: `core/douyin.py` (Douyin), `core/reup.py` (xử lý video), `cor
 2. **Tiến trình** (tên cũ: Hàng làm)
    - Mặc định: dịch xong, mỗi video dừng ở trạng thái "Chờ bác xem & duyệt".
      - Bấm **Duyệt sub** để mở bảng sửa, có video gốc bên cạnh để đối chiếu, rồi bấm **Lồng tiếng & xuất**.
-     - Bấm **Xuất luôn** nếu không cần sửa.
+     - Bấm **Xuất luôn** nếu không cần sửa. Nút cam **Lồng tiếng & xuất N video đã dịch** xuất tất cả video đang chờ duyệt một lần.
      - Nếu chia câu sai thì bấm **Làm lại từ đầu**.
    - Nút gạt **Không cần duyệt sub, làm xong luôn** chỉ cần bật 1 lần. Từ đó video nào đưa vào tiến trình, app
      làm thẳng tới xong. Lúc bật, các video đang chờ duyệt cũng được làm luôn.
