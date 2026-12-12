@@ -17,7 +17,7 @@ Code nằm ở: `core/douyin.py` (Douyin), `core/reup.py` (xử lý video), `cor
    - Video bác đã làm ở chỗ khác: bấm **Đánh dấu đã làm** dưới thẻ, video bị ẩn, các lần tìm sau cũng không hiện.
      Danh sách lưu ở `data/reup/da_lam.json`.
    - Nút **Hiện N video đã làm** (to, xanh khi bật) để xem lại các video bị ẩn. Video tự đánh dấu có nút
-     **Bỏ dấu** để hiện lại.
+     **Bỏ dấu đã làm** để hiện lại. Thẻ xếp theo hàng 6 video, thẻ nào cũng cao bằng nhau.
    - Không có tài khoản Douyin: dán link `v.douyin.com/...` vào ô bên phải.
 2. **Tiến trình** (tên cũ: Hàng làm)
    - Mặc định: dịch xong, mỗi video dừng ở trạng thái "Chờ bác xem & duyệt".
@@ -49,6 +49,7 @@ Code nằm ở: `core/douyin.py` (Douyin), `core/reup.py` (xử lý video), `cor
 | "牙虫红蜘猪" dịch thành "Sâu, nhện đỏ, **bọ trĩ**" (tự thêm bọ trĩ) | Bộ nghe tiếng viết sai chữ đồng âm (牙虫 = 蚜虫 rệp, 红蜘猪 = 红蜘蛛 nhện đỏ); AI đoán thêm | Thêm danh sách chữ đồng âm hay sai vào lệnh dịch; cấm thêm sâu bệnh không có trong câu gốc |
 | Vbee hết lượt ký tự; giọng miễn phí thỉnh thoảng không trả tiếng | Lỗi phía dịch vụ | Tự chuyển giọng; câu lỗi thì giữ phụ đề, không hỏng cả video |
 | Chữ "Gốc: ..." lọt ra phía trên các thẻ kết quả | Mô tả gốc có dấu xuống dòng làm vỡ khung HTML | Bỏ dấu xuống dòng trong phần mô tả hiện khi đưa chuột lên thẻ |
+| Đánh dấu đã làm xong các thẻ lệch hàng, lộn xộn | Mỗi cột xếp thẻ riêng, thẻ có nút đánh dấu cao hơn thẻ không có | Mỗi hàng 6 thẻ dựng chung một lần; thẻ nào cũng có đủ 3 hàng nút |
 | Đang làm 3 video thì không chọn thêm được | Nút bị khóa khi máy đang chạy | Video chọn thêm được xếp hàng, máy làm tiếp sau video đang chạy |
 | Nghe tiếng trên video tiếng Việt bị treo vài phút | Ép ngôn ngữ là tiếng Trung | Để bộ nghe tự nhận ngôn ngữ (khoảng 5 giây) |
 

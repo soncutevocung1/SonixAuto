@@ -177,8 +177,10 @@ def _ket_qua(S):
             st.toast(f"Đã đưa {len(chon)} video vào Tiến trình")
             st.rerun()
     so_cot = 6
-    cols = st.columns(so_cot)
-    for i, x in enumerate(ds[:60]):
+    ds = ds[:60]
+    for i, x in enumerate(ds):
+        if i % so_cot == 0:  # mỗi hàng 1 bộ cột mới: các thẻ cùng hàng luôn thẳng hàng
+            cols = st.columns(so_cot)
         d = x.get("diem", 0)
         uri = _anh_uri(x.get("anh_may", "")) if x.get("anh_may") else ""
         tt, ng, de = x.get("diem_tt", 0), x.get("diem_ngach", 0), x.get("diem_de", 0)
@@ -198,23 +200,26 @@ def _ket_qua(S):
                 '</div></div>', unsafe_allow_html=True)
             cc = st.columns(2, vertical_alignment="center", gap="small")
             k = f"ru_c_{x['id']}"
-            if x["id"] in trong_tt:
+            if x["id"] in da_co:
                 cc[0].button("Đã làm", key=f"ru_dl_{x['id']}", disabled=True, width="stretch")
-            elif x["id"] in da_dd:
-                if cc[0].button("Bỏ dấu", key=f"ru_bd_{x['id']}", width="stretch",
-                                help="Bỏ đánh dấu đã làm, video hiện lại trong kết quả."):
-                    reup.danh_dau(x["id"], False)
-                    st.rerun()
             elif cc[0].button("✓ Đã chọn" if st.session_state.get(k) else "Chọn", key=f"ru_cb_{x['id']}",
                               type="primary" if st.session_state.get(k) else "secondary", width="stretch"):
                 st.session_state[k] = not st.session_state.get(k)
                 st.rerun()
             if cc[1].button("Xem", key=f"ru_xem_{x['id']}", width="stretch"):
                 _xem(x)
-            if x["id"] not in da_co and st.button("Đánh dấu đã làm", icon=":material/task_alt:", key=f"ru_dd_{x['id']}",
-                                                    width="stretch", type="tertiary",
-                                                    help="Đánh dấu ĐÃ LÀM: ẩn video này khỏi kết quả, lần tìm sau "
-                                                            "cũng không hiện nữa."):
+            # hàng thứ 3 luôn có 1 nút để thẻ nào cũng cao bằng nhau
+            if x["id"] in trong_tt:
+                st.button("Đã đưa vào Tiến trình", key=f"ru_tt_{x['id']}", disabled=True, width="stretch",
+                          type="tertiary", icon=":material/check_circle:")
+            elif x["id"] in da_dd:
+                if st.button("Bỏ dấu đã làm", key=f"ru_bd_{x['id']}", width="stretch", type="tertiary",
+                             icon=":material/undo:", help="Bỏ đánh dấu, video hiện lại trong kết quả."):
+                    reup.danh_dau(x["id"], False)
+                    st.rerun()
+            elif st.button("Đánh dấu đã làm", icon=":material/task_alt:", key=f"ru_dd_{x['id']}",
+                           width="stretch", type="tertiary",
+                           help="Đánh dấu ĐÃ LÀM: ẩn video này khỏi kết quả, lần tìm sau cũng không hiện nữa."):
                 reup.danh_dau(x["id"])
                 st.session_state.pop(k, None)
                 st.toast("Đã đánh dấu đã làm, video được ẩn.")
@@ -463,8 +468,9 @@ def _video_xong(S):
         st.info("Chưa có video nào xong.")
         return
     so_cot = 6
-    cols = st.columns(so_cot)
     for i, v in enumerate(ds[:48]):
+        if i % so_cot == 0:
+            cols = st.columns(so_cot)
         with cols[i % so_cot].container(border=True):
             if Path(v["ra"]).exists():
                 st.video(v["ra"])
