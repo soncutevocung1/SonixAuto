@@ -1007,7 +1007,9 @@ def _hen_lich_fb(page, t):
     page.keyboard.press("Tab")
     time.sleep(1)
     ngay = o_ngay.input_value() or ""
-    gio, phut = (o_gio.input_value() or "").strip(), (o_phut.input_value() or "").strip()
+    doc = "e => (e.value || e.getAttribute('aria-valuenow') || e.getAttribute('aria-valuetext') || e.innerText || '').trim()"
+    gio, phut = str(o_gio.evaluate(doc)).strip(), str(o_phut.evaluate(doc)).strip()
+    _shot(page, "facebook", "hen", "gio_hen")
     if f"{t.day} Tháng {t.month}," not in ngay and t.strftime("%d/%m/%Y") not in ngay:
         raise VqError(f"Facebook chưa nhận ngày hẹn (ô ngày đang là «{ngay}»), giờ hẹn chưa đặt được.")
     if gio.lstrip("0") != t.strftime("%H").lstrip("0") or phut.lstrip("0") != t.strftime("%M").lstrip("0"):
