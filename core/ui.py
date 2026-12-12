@@ -65,7 +65,8 @@ NAV_COLORS = {"home": ("#16a34a", "#84cc16", "Khu vườn vui vẻ: việc trong
               "shopee": ("#f97316", "#facc15", "Shopee Video: hàng chờ, duyệt, hẹn giờ"),
               "youtube": ("#ef4444", "#f97316", "YouTube Shorts: hàng chờ, duyệt, hẹn giờ"),
               "edit": ("#7c3aed", "#6366f1", "Dựng video bằng CapCut, lồng tiếng, xuất hàng loạt"),
-              "quanly": ("#475569", "#6366f1", "Cài đặt, nhật ký chạy và báo lỗi cho Admin")}
+              "quanly": ("#475569", "#6366f1", "Cài đặt, nhật ký chạy và báo lỗi cho Admin"),
+              "kho": ("#0d9488", "#22c55e", "1 video đăng nhiều nơi: chọn video, tích nơi đăng, xem đã lên đâu")}
 
 
 def nav_css(sec) -> str:
@@ -100,7 +101,7 @@ def nav_css(sec) -> str:
             f'background:radial-gradient(ellipse at center,{a}26,transparent 70%)}}</style>')
 
 
-_HERO_ICON = {"tiktok": "tiktok", "facebook": "facebook", "shopee": "shopee", "youtube": "youtube", "edit": "capcut"}
+_HERO_ICON = {"tiktok": "tiktok", "facebook": "facebook", "shopee": "shopee", "youtube": "youtube", "edit": "capcut", "kho": "📦"}
 
 
 def hero_html(sec, title) -> str:

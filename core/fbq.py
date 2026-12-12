@@ -217,6 +217,13 @@ def move(video_path, pg, sub) -> str:
     src = Path(video_path)
     if not src.exists():
         return video_path
+    try:
+        from . import kho
+        from .config import load_settings
+        if kho.la_cua_kho(load_settings(), video_path):  # video của Kho video chung: để nguyên cho nơi khác
+            return video_path
+    except Exception:
+        pass
     dst_dir = folder(pg, sub)
     dst_dir.mkdir(parents=True, exist_ok=True)
     dst, i = dst_dir / src.name, 1

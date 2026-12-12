@@ -370,6 +370,9 @@ def move(S, a, video_path, sub) -> str:
     src = Path(video_path)
     if not src.exists():
         return video_path
+    from . import kho
+    if kho.la_cua_kho(S, video_path):  # video của Kho video chung: để nguyên cho nơi khác còn đăng
+        return video_path
     if _chung_thu_muc(S, a):  # thư mục dùng chung: để nguyên video cho tài khoản kia còn đăng (mỗi bên tự nhớ video đã đăng)
         return video_path
     d = folder(S, a, sub)
@@ -1102,7 +1105,11 @@ def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
         if not a:
             raise VqError(f"Không thấy tài khoản «{name}» trong tool.")
         if not Path(job["video_path"]).exists():
-            raise VqError("Không thấy file video: " + job["video_path"])
+            from . import kho
+            moi = kho.tim_lai(S, job["video_path"])  # video kho bị chuyển chỗ (kênh TikTok sang ĐÃ UP...)
+            if not moi:
+                raise VqError("Không thấy file video: " + job["video_path"])
+            job = dict(job, video_path=moi)
         hidden = che_do in ("dang", "thu_hen")
         with tiktok.ProfileLock(key(pf, name)) as lock, sync_playwright() as p:
             ctx = _launch(p, S, key(pf, name), hidden=hidden)
@@ -1142,6 +1149,11 @@ def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
                 db.update_job(job["id"], status="vq_xong", video_path=new, result=("Đã đăng " + res.get("link", "")).strip())
         else:
             db.update_job(job["id"], status="vq_loi", result=res["loi"])
+        try:
+            from . import kho
+            kho.don(S)  # mọi nơi đã đăng xong -> chuyển video kho sang ĐÃ ĐĂNG HẾT
+        except Exception:
+            pass
     else:
         thieu = (" CHƯA ĐIỀN ĐƯỢC: " + ", ".join(res["thieu"]) + " (bác điền tay).") if res["thieu"] else ""
         db.update_job(job["id"], result=("Đã soạn sẵn trong Chrome, bác bấm Đăng. " if res["ok"] else "") + thieu + res["loi"])

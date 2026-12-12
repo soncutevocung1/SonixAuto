@@ -15,7 +15,8 @@ ROOMS = [
     ("facebook", "Vườn Facebook", "Bài viết, Reels, nhóm, hộp thư khách", "#1877f2", "#06b6d4", "facebook"),
     ("shopee", "Vườn Shopee", "Sắp khai trương", "#f97316", "#facc15", "shopee"),
     ("youtube", "Vườn YouTube", "Shorts kênh Nhật Ký Sinh Tồn (sắp khai trương)", "#ef4444", "#f97316", "youtube"),
-    ("edit", "Xưởng Dựng Phim", "Dựng video CapCut, lồng tiếng", "#7c3aed", "#6366f1", "capcut"),
+    ("edit", "Xưởng Dựng video", "Dựng video CapCut, lồng tiếng", "#7c3aed", "#6366f1", "capcut"),
+    ("kho", "Kho video", "1 video đăng nhiều nơi: Shopee, YouTube, Facebook", "#0d9488", "#22c55e", "📦"),
     ("quanly", "Ban quản lý vườn", "Cài đặt, nhật ký, báo lỗi Admin", "#475569", "#64748b", "🧰"),
 ]
 
@@ -147,6 +148,14 @@ def _zone_status(key, S, alive, live, today, n_err, fb_item):
         return (f"{chua} tài khoản chưa đăng nhập", "#fbbf24") if chua else (f"{cho} video chờ đăng", "#4ade80")
     if key == "edit":
         return "Sẵn sàng", "#4ade80"
+    if key == "kho":
+        try:
+            from . import kho
+            d = kho.dich_tat_ca()
+            cho = sum(1 for v in d.values() if any(j and kho.tinh_trang(j)[0] == "cho" for j in v.values()))
+            return (f"{cho} video đang chờ đăng nhiều nơi", "#4ade80") if cho else ("Sẵn sàng", "#4ade80")
+        except Exception:
+            return "Sẵn sàng", "#4ade80"
     return (f"{n_err} lỗi cần xem", "#f87171") if n_err else ("Mọi thứ ổn", "#4ade80")
 
 

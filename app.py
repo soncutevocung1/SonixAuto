@@ -764,8 +764,10 @@ def warn_nocover():
 # ---------- Sonix Auto: thanh điều hướng chính (mỗi mục 1 nút, không còn cột trái) ----------
 SEC_HOME, SEC_TIKTOK, SEC_FB, SEC_SHOPEE, SEC_YT, SEC_EDIT, SEC_QL = (
     "home", "tiktok", "facebook", "shopee", "youtube", "edit", "quanly")
+SEC_KHO = "kho"
 SEC_TITLES = {SEC_HOME: "Trang chủ - Vườn Vui Vẻ", SEC_TIKTOK: "Vườn TikTok", SEC_FB: "Vườn Facebook",
-              SEC_SHOPEE: "Vườn Shopee", SEC_YT: "Vườn YouTube", SEC_EDIT: "Xưởng Dựng Phim", SEC_QL: "Ban quản lý vườn"}
+              SEC_SHOPEE: "Vườn Shopee", SEC_YT: "Vườn YouTube", SEC_EDIT: "Xưởng Dựng video", SEC_QL: "Ban quản lý vườn",
+              SEC_KHO: "Kho video"}
 st.markdown("<style>[data-testid=\"stSidebar\"],[data-testid=\"stSidebarCollapsedControl\"],"
             "[data-testid=\"stExpandSidebarButton\"]{display:none!important}"
             ".st-key-back_home button{font-weight:700}</style>", unsafe_allow_html=True)
@@ -840,6 +842,10 @@ if _sec == SEC_HOME:
     with st.expander("Hệ thống (giao diện, cách mở, tắt tool)", icon=":material/tune:"):
         sys_controls()
         st.caption(f"Sonix Auto · phiên bản {upd.local_version()}")
+    st.stop()
+if _sec == SEC_KHO:
+    from core import kho_ui
+    kho_ui.render(S)
     st.stop()
 if _sec == SEC_EDIT:
     from core import edit_ui, tg_ui

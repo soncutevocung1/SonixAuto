@@ -5,7 +5,8 @@
   SHOPEE/<tài khoản>/       CHƯA UP · ĐÃ UP · VIDEO LỖI
   YOUTUBE/<tài khoản>/      CHƯA UP · ĐÃ UP · VIDEO LỖI
   FACEBOOK/<nick hoặc Trang>/ CHƯA UP · ĐÃ UP · VIDEO LỖI · ẢNH BÀI ĐĂNG
-  REUP DOUYIN/
+  REUP DOUYIN/              Xưởng Reup lưu video (kho đọc thẳng, không chuyển file)
+  KHO VIDEO/                XƯỞNG DỰNG VIDEO · NGUỒN KHÁC · ĐÃ ĐĂNG HẾT (core/kho.py: 1 video đăng nhiều nơi)
 """
 from pathlib import Path
 
@@ -86,4 +87,9 @@ def tao_tat_ca(S) -> list:
     except Exception:
         pass
     _mk(Path(root) / "REUP DOUYIN", made)
+    try:
+        from . import kho
+        kho.tao(S, made)
+    except Exception:
+        pass
     return made
