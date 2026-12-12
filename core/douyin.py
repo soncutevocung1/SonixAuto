@@ -24,12 +24,16 @@ class CanXacNhan(Exception):
     """Douyin bắt giải mã xác nhận / đăng nhập."""
 
 
-def _ctx(p, headless=True, profile=None):
+def _ctx(p, headless=False, profile=None, an=False):
+    """an=True: Chrome có cửa sổ nhưng đặt ra ngoài màn hình (bác không thấy). Chế độ headless (chạy nền không cửa sổ)
+    bị Douyin bắt mã xác nhận mọi lần (đã thấy 12/12/2026), cửa sổ thật thì không."""
     from core.tiktok import chrome_exe
     exe = chrome_exe()
     prof = Path(profile or PROFILE)
     prof.mkdir(parents=True, exist_ok=True)
     args = ["--disable-blink-features=AutomationControlled"]
+    if an:
+        args += ["--window-position=-32000,-32000", "--window-size=1280,860"]
     return p.chromium.launch_persistent_context(
         str(prof), headless=headless, locale="zh-CN", viewport={"width": 1280, "height": 860}, args=args,
         ignore_default_args=["--enable-automation"], **({"executable_path": exe} if exe else {}))
@@ -161,7 +165,7 @@ def _la_captcha(pg) -> bool:
 
 def tim(tu_khoa: str, n: int = 30, log=print) -> list:
     """Tìm video Douyin theo từ khóa (tiếng Trung tìm ra nhiều hơn). Cần đã đăng nhập.
-    Chạy ẩn hoàn toàn (không mở cửa sổ). Douyin bắt mã xác nhận thì chờ chút thử lại 1 lần; vẫn bị thì báo bác
+    Chạy ẩn (cửa sổ Chrome nằm ngoài màn hình). Douyin bắt mã xác nhận thì chờ chút thử lại 1 lần; vẫn bị thì báo bác
     bấm «Đăng nhập Douyin» (mở cửa sổ để tự giải mã / đăng nhập lại)."""
     from playwright.sync_api import sync_playwright
     url = "https://www.douyin.com/search/" + urllib.parse.quote(tu_khoa) + "?type=video"
@@ -181,7 +185,7 @@ def tim(tu_khoa: str, n: int = 30, log=print) -> list:
             log("Douyin hỏi mã xác nhận, chờ 20 giây rồi thử lại...")
             time.sleep(20)
         with sync_playwright() as p:
-            ctx = _ctx(p, headless=True)
+            ctx = _ctx(p, an=True)
             try:
                 if not _co_phien(ctx):
                     _ghi_trang_thai(False)
@@ -231,7 +235,7 @@ def lay_link(links: list, log=print) -> list:
     from playwright.sync_api import sync_playwright
     out = []
     with sync_playwright() as p:
-        ctx = _ctx(p, headless=True)
+        ctx = _ctx(p, an=True)
         for i, link in enumerate(links, 1):
             got = {}
 
