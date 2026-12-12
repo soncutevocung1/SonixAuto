@@ -80,13 +80,13 @@ def runner_alive() -> bool:
 
 # ---------- thông báo Telegram: 1 báo cáo / vòng đăng, chi tiết từng Vườn · tài khoản · video ----------
 _PHIEN = {"ok": [], "loi": [], "start": 0.0}
-VUON = {"tiktok": "🎵 Vườn TikTok", "facebook": "📘 Vườn Facebook", "shopee": "🛍 Vườn Shopee", "youtube": "▶️ Vườn YouTube"}
+VUON = {"tiktok": "🎵 Vườn TikTok", "facebook": "📘 Vườn Facebook", "shopee": "🛍 Vườn Shopee", "youtube": "▶️ Vườn YouTube", "fbpage": "📘 Vườn Facebook · Trang (trình duyệt)"}
 
 
 def _tg_muc(job, trang_thai, ghi_chu=""):
     """1 dòng chi tiết của 1 video: Vườn, tài khoản, tên video, giờ đăng/hẹn, trạng thái."""
     cap = (job.get("caption") or "").strip().splitlines()
-    ten = ((job.get("cart_name") if job.get("platform") in ("shopee", "youtube") else "") or (cap[0] if cap else "") or Path(job.get("video_path") or "").stem).strip()
+    ten = ((job.get("cart_name") if job.get("platform") in ("shopee", "youtube", "fbpage") else "") or (cap[0] if cap else "") or Path(job.get("video_path") or "").stem).strip()
     gio = ""
     if job.get("scheduled_at"):
         try:

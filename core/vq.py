@@ -20,9 +20,13 @@ from .config import DATA_DIR, FOLDER_DONE, FOLDER_ERR, FOLDER_TODO, LOG_DIR, VID
 
 FMT = db.TIME_FMT
 PF = {"youtube": {"ten": "YouTube", "ky": "yt_", "login": "https://studio.youtube.com/", "tối_đa": 3},
-      "shopee": {"ten": "Shopee", "ky": "sp_", "login": "https://banhang.shopee.vn/", "tối_đa": 3}}
+      "shopee": {"ten": "Shopee", "ky": "sp_", "login": "https://banhang.shopee.vn/", "tối_đa": 3},
+      "fbpage": {"ten": "Facebook", "ky": "fbp_", "login": "https://business.facebook.com/", "tối_đa": 3},
+      "fbnick": {"ten": "Facebook cá nhân", "ky": "fbn_", "login": "https://www.facebook.com/", "tối_đa": 2}}
 DEFAULT_URL = {"youtube": "https://studio.youtube.com/",
-               "shopee": "https://banhang.shopee.vn/creator-center/insight/video?is_from_login=true"}
+               "shopee": "https://banhang.shopee.vn/creator-center/insight/video?is_from_login=true",
+               "fbpage": "https://business.facebook.com/latest/home",
+               "fbnick": "https://www.facebook.com/reels/create"}
 OPEN = ["vq_ai", "vq_nhap", "vq_cho", "vq_dang"]
 LABEL = {"vq_ai": "Đang chờ AI viết", "vq_nhap": "Chờ duyệt", "vq_cho": "Đã duyệt, chờ tới giờ", "vq_dang": "Đang đăng",
          "vq_xong": "Đã đăng", "vq_loi": "Lỗi", "vq_lo": "Lỡ giờ (chờ bác chọn)"}
@@ -31,8 +35,48 @@ QUA_HAN_PHUT = 180  # lỡ giờ quá 3 tiếng thì không đăng muộn
 
 
 def key(pf, name) -> str:
-    """Tên nội bộ của hồ sơ Chrome (khác kênh TikTok và nick Facebook)."""
+    """Tên nội bộ của hồ sơ Chrome (khác kênh TikTok và nick Facebook).
+    Trang Facebook: dùng Chrome của nick quản lý Trang (đã đăng nhập sẵn), không mở hồ sơ riêng."""
+    if pf in ("fbpage", "fbnick"):
+        from . import fb_nick
+        if pf == "fbnick":
+            return fb_nick.key(name)
+        a = acc(load_settings(), pf, name) or {}
+        if a.get("nick"):
+            return fb_nick.key(a["nick"])
     return PF[pf]["ky"] + slug(name)
+
+
+def nen_tang(pf) -> str:
+    """Tên nền tảng cho AI viết nội dung và lọc hashtag."""
+    return "facebook" if pf in ("fbpage", "fbnick") else pf
+
+
+def dam_bao_nick(S, nick) -> dict:
+    """Tạo tài khoản «Reels Facebook cá nhân» cho 1 nick (dùng Chrome của nick, thư mục FACEBOOK/<nick>)."""
+    a = acc(S, "fbnick", nick)
+    if a is None:
+        S.setdefault("vq_acc", []).append({"pf": "fbnick", "name": nick, "url": DEFAULT_URL["fbnick"], "nguon": "rieng", "folder": "",
+                                          "kenh": "", "giai_doan": ["ĐÃ UP"], "times": "19:30", "per_day": 1,
+                                          "logged_in": True, "login_at": "", "nick": nick})
+        a = S["vq_acc"][-1]
+        save_settings(S)
+    return a
+
+
+def dam_bao_trang(S, name, nick, asset="", page_id="") -> dict:
+    """Tạo/cập nhật tài khoản «Trang Facebook đăng bằng trình duyệt» (dùng Chrome của nick quản lý Trang)."""
+    a = acc(S, "fbpage", name)
+    if a is None:
+        S.setdefault("vq_acc", []).append({"pf": "fbpage", "name": name, "url": DEFAULT_URL["fbpage"], "nguon": "rieng", "folder": "",
+                                          "kenh": "", "giai_doan": ["ĐÃ UP"], "times": "11:30", "per_day": 2,
+                                          "logged_in": True, "login_at": "", "nick": nick, "asset": asset, "page_id": page_id})
+        a = S["vq_acc"][-1]
+        save_settings(S)
+    elif (nick and a.get("nick") != nick) or (asset and a.get("asset") != asset):
+        a.update(nick=nick or a.get("nick", ""), asset=asset or a.get("asset", ""), logged_in=True)
+        save_settings(S)
+    return a
 
 
 # ---------------- tài khoản ----------------
@@ -82,7 +126,8 @@ def remove_acc(S, pf, name, delete_profile=False):
 
 def goc(S, a) -> Path:
     """Thư mục mặc định của tài khoản, giống TikTok: <thư mục gốc>/SHOPEE|YOUTUBE/<tên tài khoản>."""
-    return Path(S.get("root_folder") or DATA_DIR) / PF[a["pf"]]["ten"].upper() / a["name"]
+    nhom = "FACEBOOK" if a["pf"] in ("fbpage", "fbnick") else PF[a["pf"]]["ten"].upper()
+    return Path(S.get("root_folder") or DATA_DIR) / nhom / a["name"]
 
 
 def folder(S, a, sub=FOLDER_TODO) -> Path:
@@ -91,7 +136,7 @@ def folder(S, a, sub=FOLDER_TODO) -> Path:
         base = Path(a["folder"].strip().strip('"'))
         if base.name.upper() in ("CHƯA UP", "ĐÃ UP", "VIDEO LỖI"):  # bác trỏ thẳng vào thư mục CHƯA UP -> dùng thư mục cha
             base = base.parent
-        elif base.name.upper() == PF[a["pf"]]["ten"].upper():  # trỏ vào thư mục SHOPEE/YOUTUBE -> thêm tên tài khoản
+        elif base.name.upper() in (PF[a["pf"]]["ten"].upper(), "FACEBOOK"):  # trỏ vào thư mục SHOPEE/YOUTUBE/FACEBOOK -> thêm tên tài khoản
             base = base / a["name"]
     else:
         base = goc(S, a)
@@ -230,9 +275,9 @@ def viet_noi_dung(S, job, log=print) -> str:
     if model == NO_AI or model not in MODELS or not ai_key(S, model):
         model = fb_post.fb_model(S)
     a = acc(S, pf, job["channel"]) or {}
-    fixed = cap.parse_tags(a["hashtags"] if a.get("hashtags") is not None else cap.TAG_GOI_Y.get(pf, ""))
+    fixed = cap.parse_tags(a["hashtags"] if a.get("hashtags") is not None else cap.TAG_GOI_Y.get(nen_tang(pf), ""))
     try:  # pg={}: không lấy cài đặt của trang Facebook trùng tên (trước bị dính hashtag «reels» của trang FB)
-        r = analyze.analyze_fb(job["id"], job["video_path"], job["channel"], S, model, nen_tang=pf, fixed=fixed, pg={})
+        r = analyze.analyze_fb(job["id"], job["video_path"], job["channel"], S, model, nen_tang=nen_tang(pf), fixed=fixed, pg={})
     except Exception as e:
         db.update_job(job["id"], status="vq_nhap", ai_note=f"Phân tích lỗi: {str(e)[:150]} → bác tự viết nội dung hoặc bấm AI viết lại")
         return f"{Path(job['video_path']).name}: {e}"
@@ -406,6 +451,8 @@ def _het_dang_nhap(page, pf) -> bool:
     u = page.url.lower()
     if pf == "youtube":
         return "accounts.google" in u or "signin" in u or "servicelogin" in u
+    if pf in ("fbpage", "fbnick"):
+        return "/login" in u or "checkpoint" in u or "two_step" in u
     return "/login" in u or "authenticate" in u or "account/login" in u
 
 
@@ -743,7 +790,8 @@ SHOPEE_UP = "https://banhang.shopee.vn/creator-center/video-upload/upload"
 SHOPEE_MAX = 150  # Shopee: tiêu đề + hashtag tối đa 150 ký tự
 SHOPEE_HEN_NGAY = 7  # hẹn lịch trước tối đa bao nhiêu ngày (xa hơn thì để tới gần mới tải lên)
 YT_HEN_NGAY = 3  # YouTube: tải lên + hẹn trước 3 ngày (đủ cho Chủ nhật / ngày lễ tắt máy)
-HEN_NGAY = {"shopee": SHOPEE_HEN_NGAY, "youtube": YT_HEN_NGAY}
+FB_HEN_NGAY = 7  # Trang Facebook: hẹn trước 7 ngày trong Business Suite
+HEN_NGAY = {"shopee": SHOPEE_HEN_NGAY, "youtube": YT_HEN_NGAY, "fbpage": FB_HEN_NGAY}
 SHOPEE_HEN_SOM = 20  # còn ít hơn 20 phút thì đăng ngay, không hẹn
 
 
@@ -881,6 +929,166 @@ def _dang_shopee(page, a, job, che_do, res, hen=None):
     res["hen"] = bool(hen)
 
 
+_FB_HOOK = """() => { if (window.__fiHook) return; window.__fiHook = 1;
+  const oc = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () { if (this.type === 'file') { window.__fi = this; return; } return oc.apply(this, arguments); };
+}"""
+FB_REELS_TRANG = "https://business.facebook.com/latest/reels_composer?asset_id={id}"
+FB_REELS_CA_NHAN = "https://www.facebook.com/reels/create"
+
+
+def _fb_gan_video(page, path, nut_re):
+    """Facebook tạo ô chọn file ẩn (không nằm trong trang) -> bắt ô đó lúc bấm «Thêm video», đưa thẳng đường dẫn cho Chrome."""
+    try:
+        if _gan_file_cdp(page, path):
+            return
+    except Exception:
+        pass
+    page.evaluate(_FB_HOOK)
+    try:
+        page.get_by_role("button", name=nut_re).first.click(timeout=10000)
+    except Exception:
+        page.get_by_text(nut_re).first.click(timeout=8000)
+    time.sleep(2.5)
+    try:
+        page.get_by_text(re.compile(r"Tải lên từ máy tính|Upload from computer", re.I)).first.click(timeout=2000)
+        time.sleep(1.5)
+    except Exception:
+        pass
+    cdp = page.context.new_cdp_session(page)
+    try:
+        r = cdp.send("Runtime.evaluate", {"expression": "window.__fi || document.querySelector('input[type=file]')"})
+        oid = (r.get("result") or {}).get("objectId")
+        if not oid:
+            raise VqError("Không thấy ô tải video lên của Facebook.")
+        cdp.send("DOM.setFileInputFiles", {"files": [str(Path(path).resolve())], "objectId": oid})
+    finally:
+        try:
+            cdp.detach()
+        except Exception:
+            pass
+
+
+def _fb_tiep(page):
+    return page.get_by_role("button", name=re.compile(r"^(Tiếp|Next)$")).last
+
+
+def _fb_cho_tiep(page, giay=300) -> bool:
+    for _ in range(giay // 3):
+        try:
+            b = _fb_tiep(page)
+            if b.count() and b.get_attribute("aria-disabled") != "true":
+                return True
+        except Exception:
+            pass
+        time.sleep(3)
+    return False
+
+
+def _hen_lich_fb(page, t):
+    """Bước Chia sẻ của Business Suite: chọn «Lên lịch», điền ngày (dd/mm/yyyy) + giờ + phút, kiểm tra lại."""
+    page.get_by_role("button", name=re.compile(r"^Lên lịch$")).first.click(timeout=10000)
+    time.sleep(2.5)
+    o_ngay = page.locator("input[placeholder='dd/mm/yyyy']").first
+    o_gio = page.get_by_role("spinbutton", name=re.compile(r"^giờ$", re.I)).first
+    o_phut = page.get_by_role("spinbutton", name=re.compile(r"^phút$", re.I)).first
+    if not (o_ngay.count() and o_gio.count() and o_phut.count()):
+        raise VqError("Không thấy ô ngày/giờ hẹn của Facebook (giờ hẹn).")
+    o_ngay.click(timeout=5000)
+    page.keyboard.press("Control+A")
+    page.keyboard.type(t.strftime("%d/%m/%Y"), delay=70)
+    page.keyboard.press("Enter")
+    time.sleep(1)
+    for o, v in ((o_gio, t.strftime("%H")), (o_phut, t.strftime("%M"))):
+        o.click(timeout=5000)
+        page.keyboard.press("Control+A")
+        page.keyboard.type(v, delay=90)
+        time.sleep(0.6)
+    page.keyboard.press("Tab")
+    time.sleep(1)
+    ngay = o_ngay.input_value() or ""
+    gio, phut = (o_gio.input_value() or "").strip(), (o_phut.input_value() or "").strip()
+    if f"{t.day} Tháng {t.month}," not in ngay and t.strftime("%d/%m/%Y") not in ngay:
+        raise VqError(f"Facebook chưa nhận ngày hẹn (ô ngày đang là «{ngay}»), giờ hẹn chưa đặt được.")
+    if gio.lstrip("0") != t.strftime("%H").lstrip("0") or phut.lstrip("0") != t.strftime("%M").lstrip("0"):
+        raise VqError(f"Facebook chưa nhận giờ hẹn (đang là {gio}:{phut}), giờ hẹn chưa đặt được.")
+
+
+def _dang_fb(page, a, job, che_do, res, hen=None):
+    """Reels Facebook bằng trình duyệt: Trang (Business Suite, hẹn giờ được) hoặc trang cá nhân (tới giờ mới đăng)."""
+    pf = a["pf"]
+    tieu_de, mo_ta = _noi_dung(job)
+    text = (mo_ta if mo_ta.startswith(tieu_de) else (tieu_de + "\n" + mo_ta).strip()) if tieu_de else mo_ta
+    if pf == "fbpage":
+        if not a.get("asset"):
+            raise VqError("Chưa có mã Trang trong Business Suite. Bấm «Đọc thử» ở nick quản lý Trang.")
+        page.goto(FB_REELS_TRANG.format(id=a["asset"]), wait_until="domcontentloaded", timeout=60000)
+    else:
+        page.goto(FB_REELS_CA_NHAN, wait_until="domcontentloaded", timeout=60000)
+    _pause(8, 11)
+    if _het_dang_nhap(page, pf):
+        raise VqError("Facebook đưa ra trang đăng nhập/xác minh, dừng để an toàn. Bác mở Chrome của nick kiểm tra.")
+    _shot(page, pf, a["name"], "1_vao")
+    _fb_gan_video(page, job["video_path"], re.compile(r"^(Thêm video|Add video)|Tải lên|Upload", re.I))
+    if not _fb_cho_tiep(page):
+        _shot(page, pf, a["name"], "2_loi")
+        raise VqError("Facebook xử lý video quá lâu (nút Tiếp chưa mở).")
+    _shot(page, pf, a["name"], "2_tai_len")
+    if text:
+        try:
+            box = page.locator('[role="textbox"][contenteditable="true"]').first
+            _nhap(page, box, text)
+        except Exception:
+            res["thieu"].append("mô tả")
+    for _ in range(3):  # Tạo -> Chỉnh sửa -> Chia sẻ
+        if page.get_by_role("button", name=re.compile(r"^(Chia sẻ ngay|Share now)$")).count():  # đã tới bước Chia sẻ
+            break
+        try:
+            b = _fb_tiep(page)
+            if not b.count() or b.get_attribute("aria-disabled") == "true":
+                break
+            b.click(timeout=8000)
+            _pause(4, 6)
+        except Exception:
+            break
+    _shot(page, pf, a["name"], "3_chia_se")
+    if che_do == "soan":
+        res["ok"] = True
+        return
+    if res["thieu"]:
+        raise VqError("Chưa điền được: " + ", ".join(res["thieu"]) + ". Không tự đăng.")
+    if hen and pf == "fbpage":
+        _hen_lich_fb(page, hen)
+        _shot(page, pf, a["name"], "4_hen")
+        if che_do == "thu_hen":
+            res["ok"] = True
+            return
+        nut = page.get_by_role("button", name=re.compile(r"^(Lên lịch|Schedule)$")).last
+        nut.click(timeout=15000)
+        res["hen"], res["hen_luc"] = True, hen
+    else:
+        try:
+            page.get_by_role("button", name=re.compile(r"^(Chia sẻ ngay|Share now)$")).first.click(timeout=5000)
+            time.sleep(1.5)
+        except Exception:
+            pass
+        page.get_by_role("button", name=re.compile(r"^(Chia sẻ|Đăng|Share|Publish|Post)$")).last.click(timeout=15000)
+    for _ in range(40):  # chờ Facebook tải xong và đóng ô soạn
+        time.sleep(3)
+        try:
+            if "reels_composer" not in page.url and "reels/create" not in page.url:
+                break
+            if page.get_by_text(re.compile(r"Đã lên lịch|đã được lên lịch|Đã chia sẻ|đã đăng|Thước phim của bạn", re.I)).count():
+                break
+        except Exception:
+            pass
+    else:
+        _shot(page, pf, a["name"], "4_loi")
+        raise VqError("Bấm " + ("Lên lịch" if hen else "Chia sẻ") + " rồi nhưng Facebook chưa xác nhận. Bác kiểm tra trên Trang (Business Suite → Nội dung).")
+    _shot(page, pf, a["name"], "4_xong")
+    res["ok"] = True
+
+
 def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
     """Đăng (hoặc soạn sẵn) 1 video. Trả về {ok, loi, thieu, link}. Đăng xong chuyển file sang ĐÃ UP."""
     from playwright.sync_api import sync_playwright
@@ -896,10 +1104,12 @@ def dang(S, job, che_do="dang", log=print, hen=None) -> dict:
         hidden = che_do in ("dang", "thu_hen")
         with tiktok.ProfileLock(key(pf, name)) as lock, sync_playwright() as p:
             ctx = _launch(p, S, key(pf, name), hidden=hidden)
-            page = _page(ctx, "studio.youtube.com" if pf == "youtube" else "shopee.vn")
+            page = _page(ctx, {"youtube": "studio.youtube.com", "fbpage": "business.facebook.com", "fbnick": "facebook.com"}.get(pf, "shopee.vn"))
             try:
                 if pf == "youtube":
                     _dang_youtube(page, a, job, che_do, res, hen)
+                elif pf in ("fbpage", "fbnick"):
+                    _dang_fb(page, a, job, che_do, res, hen)
                 else:
                     _dang_shopee(page, a, job, che_do, res, hen)
                 if not hidden and res["ok"]:  # soạn sẵn: giữ tab mở, chờ bác tự bấm Đăng (ngắt sớm thì Chrome đóng mất tab)

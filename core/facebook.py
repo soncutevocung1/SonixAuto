@@ -7,6 +7,7 @@
 import os
 from datetime import datetime
 
+import json
 import requests
 
 from .video_utils import probe
@@ -129,6 +130,27 @@ def post(video_path: str, text: str, page: dict, scheduled_at: datetime, product
         except Exception as e:
             note += f" (bình luận link lỗi: {e})"
     return "done", note
+
+
+def post_text(page_id, token, text, images=None, scheduled_at=None, ver="v23.0") -> str:
+    """Đăng bài chữ (kèm ảnh) lên Trang qua mã kết nối. scheduled_at: hẹn giờ ngay trên Facebook (>= 15 phút nữa).
+    Trả về mã bài."""
+    base = f"https://graph.facebook.com/{ver}/{page_id}"
+    data = {"message": text, "access_token": token}
+    if scheduled_at:
+        data["published"] = "false"
+        data["scheduled_publish_time"] = str(int(scheduled_at.timestamp()))
+    media = []
+    for i, path in enumerate(images or []):  # ảnh tải lên dạng ẩn rồi gắn vào bài
+        with open(path, "rb") as f:
+            r = requests.post(f"{base}/photos", data={"published": "false", "access_token": token,
+                                                      **({"temporary": "true"} if scheduled_at else {})},
+                              files={"source": f}, timeout=180)
+        media.append(_check(r)["id"])
+    for i, mid in enumerate(media):
+        data[f"attached_media[{i}]"] = json.dumps({"media_fbid": mid})
+    r = requests.post(f"{base}/feed", data=data, timeout=60)
+    return _check(r).get("id", "")
 
 
 # ======================= Kết nối trang, nhiệm vụ tuần, bình luận, Tin =======================

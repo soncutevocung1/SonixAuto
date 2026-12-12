@@ -16,6 +16,10 @@ GHI_CHU = {
     "youtube": "Đăng video nông nghiệp lên YouTube Shorts để kéo người đăng ký (chưa bật kiếm tiền nên chưa gắn link Shopee). "
                "Tool tự chọn «không dành cho trẻ em» và để Công khai.",
     "shopee": "Đăng Shopee Video để xây kênh cho Shopee duyệt (chưa gắn giỏ hàng vì chưa mở được giỏ cho tiếp thị liên kết).",
+    "fbnick": "Đăng Reels lên trang cá nhân bằng Chrome của nick, chạy ngầm. Facebook cá nhân không hẹn giờ trước được nên "
+              "tới giờ tool mới đăng (máy và bộ đăng phải đang bật). Mỗi nick tối đa vài reels/ngày cho an toàn.",
+    "fbpage": "Trang này chưa có mã kết nối nên tool đăng Reels bằng Chrome của nick quản lý Trang (Meta Business Suite), "
+              "chạy ngầm. Video đã duyệt được tải lên sớm và hẹn giờ ngay trên Facebook, tới giờ Facebook tự đăng.",
 }
 BADGE = {"vq_ai": ("Đang phân tích", "#64748b"), "vq_nhap": ("Chờ duyệt", "#6d28d9"), "vq_cho": ("Chờ đăng", "#1d4ed8"),
          "vq_dang": ("Đang đăng", "#0e7490"), "vq_hen": ("Đã hẹn giờ trên kênh", "#7c3aed"), "vq_xong": ("Đã đăng", "#047857"), "vq_loi": ("Lỗi", "#be123c"),
@@ -96,6 +100,25 @@ def render(S, pf):
         if getattr(t[i], "open", True) is not False:
             with t[i]:
                 fn(S, pf, accs)
+
+
+def render_trang(S, a):
+    """Đăng Reels cho 1 Trang Facebook (không có mã kết nối) hoặc 1 nick cá nhân: giống Vườn Shopee/YouTube, dùng Chrome của nick."""
+    from .queue_ui import CSS
+    pf = a.get("pf") or "fbpage"
+    vq.tao_thu_muc(S, a)
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.caption(GHI_CHU[pf])
+    accs = [a]
+    t = st.tabs(["Đăng video", "Duyệt & xác nhận", "Hàng chờ", "Cài đặt"], key=f"vq_tabs_{pf}_{slug(a['name'])}", on_change="rerun")
+    for i, fn in enumerate((_tab_dang, _tab_duyet, _tab_hang_cho)):
+        if getattr(t[i], "open", True) is not False:
+            with t[i]:
+                fn(S, pf, accs)
+    if getattr(t[3], "open", True) is not False:
+        with t[3]:
+            with st.container(border=True):
+                _settings(S, pf, a)
 
 
 # ---------------- tab 1: Đăng video ----------------
@@ -747,6 +770,7 @@ def _tab_tai_khoan(S, pf, accs):
 def _o_hashtag(pf, cur, k):
     """Ô «Hashtag luôn gắn» + gợi ý theo nền tảng. Trả về chuỗi đã lọc (bỏ tag sai nền tảng như «reels» trên YouTube)."""
     from . import caption as cap
+    pf = vq.nen_tang(pf)
     goi_y = cap.TAG_GOI_Y.get(pf, "")
     if st.session_state.pop(k + "_tag_goiy", False):
         st.session_state[k + "_tag"] = goi_y
@@ -792,8 +816,13 @@ def _settings(S, pf, a):
     if chung:
         st.caption("📂 Thư mục này dùng chung với: " + ", ".join(f"{vq.PF[o['pf']]['ten']} «{o['name']}»" for o in chung)
                    + ". Đăng xong video vẫn để nguyên chỗ cũ để bên kia còn đăng; mỗi bên tự nhớ video nào đã đăng.")
-    url = st.text_input("Đường dẫn trang đăng video", value=a.get("url", ""), key=k + "_url",
-                        help="YouTube: đường dẫn kênh trong YouTube Studio. Shopee: trang đăng video của Shopee.")
+    if pf in ("fbpage", "fbnick"):
+        url = a.get("url", "")
+        st.caption(f"🔑 Đăng bằng Chrome của nick **{a.get('nick', '?')}**"
+                   + (f" · mã Trang trong Business Suite: `{a.get('asset') or 'chưa có'}`" if pf == "fbpage" else ""))
+    else:
+        url = st.text_input("Đường dẫn trang đăng video", value=a.get("url", ""), key=k + "_url",
+                            help="YouTube: đường dẫn kênh trong YouTube Studio. Shopee: trang đăng video của Shopee.")
     tags = _o_hashtag(pf, a.get("hashtags"), k)
     if st.button("💾 Lưu cài đặt", key=k + "_save", type="primary"):
         vq.set_acc(S, pf, name, nguon=nguon, kenh=kenh, giai_doan=gd, folder=mf.strip(),

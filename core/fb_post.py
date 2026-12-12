@@ -143,17 +143,23 @@ def _ghi(entry):
     LICH_SU.write_text(json.dumps(h[-300:], ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def da_dang_hom_nay(nick) -> int:
+def da_dang_hom_nay(nick, trang="") -> int:
+    """Số bài đã đăng hôm nay: lên tường nick (trang rỗng) hoặc lên 1 Trang (trang = tên Trang)."""
     hom = datetime.now().strftime("%Y-%m-%d")
-    return sum(1 for h in lich_su() if h.get("nick") == nick and h.get("ngay") == hom and h.get("trang_thai") == "đã đăng")
+    return sum(1 for h in lich_su() if h.get("nick") == nick and (h.get("trang") or "") == (trang or "")
+               and h.get("ngay") == hom and h.get("trang_thai") == "đã đăng")
 
 
-def tao_viec(nick, text, anh, che_do, nhom_url="", nhom_ten="") -> str:
-    """Ghi file việc cho runner. Trả về mã việc. nhom_url: đăng vào nhóm thay vì tường."""
+BS_COMPOSER = "https://business.facebook.com/latest/composer/?asset_id={id}&ref=biz_web_home_create_post"
+
+
+def tao_viec(nick, text, anh, che_do, nhom_url="", nhom_ten="", trang_ten="", trang_asset="") -> str:
+    """Ghi file việc cho runner. Trả về mã việc. nhom_url: đăng vào nhóm; trang_asset: đăng lên Trang (Business Suite)."""
     VIEC_DIR.mkdir(parents=True, exist_ok=True)
     vid = datetime.now().strftime("%Y%m%d%H%M%S") + f"{random.randint(0, 99):02d}"
     (VIEC_DIR / f"{vid}.json").write_text(json.dumps({"nick": nick, "text": text, "anh": anh, "che_do": che_do,
-                                                      "nhom_url": nhom_url, "nhom_ten": nhom_ten}, ensure_ascii=False), encoding="utf-8")
+                                                      "nhom_url": nhom_url, "nhom_ten": nhom_ten,
+                                                      "trang_ten": trang_ten, "trang_asset": trang_asset}, ensure_ascii=False), encoding="utf-8")
     return vid
 
 
@@ -175,6 +181,62 @@ def _go(page, text):
                 time.sleep(random.uniform(0.4, 1.4))
 
 
+class _Xong(Exception):
+    """Đăng lên Trang xong (thoát nhánh đăng lên tường)."""
+
+
+def _dang_trang(page, asset, text, anh, che_do, res):
+    """Đăng bài lên Trang qua ô tạo bài của Meta Business Suite (Chrome của nick quản lý Trang)."""
+    from . import fb_nick
+    page.goto(BS_COMPOSER.format(id=asset), wait_until="domcontentloaded", timeout=60000)
+    time.sleep(random.uniform(8, 11))
+    if fb_nick._blocked(page):
+        raise fb_nick.FbError("Facebook đưa ra trang đăng nhập/xác minh, dừng để an toàn.")
+    box = page.locator('[contenteditable="true"][aria-label*="văn bản"], [contenteditable="true"][aria-label*="text"]').first
+    if not box.count():
+        box = page.locator('[contenteditable="true"]').first
+    box.click(timeout=20000)
+    time.sleep(random.uniform(0.8, 1.6))
+    _go(page, text)
+    time.sleep(random.uniform(1.5, 3))
+    if anh:
+        try:
+            with page.expect_file_chooser(timeout=10000) as fc:
+                page.get_by_role("button", name=re.compile(r"Thêm ảnh/video|Add photo/video", re.I)).first.click(timeout=8000)
+                time.sleep(1.5)
+                try:  # có bản hiện menu nhỏ «Tải lên từ máy tính»
+                    page.get_by_text(re.compile(r"Tải lên từ máy tính|Upload from computer", re.I)).first.click(timeout=2500)
+                except Exception:
+                    pass
+            fc.value.set_files(anh)
+            time.sleep(random.uniform(6, 10))
+        except Exception as e:
+            res["canh_bao"] = f"Chưa chèn được ảnh ({str(e)[:60]}), bác thêm ảnh bằng tay."
+            if che_do == "dang":
+                raise fb_nick.FbError("Chưa chèn được ảnh vào bài nên không đăng (tránh đăng bài mất ảnh). Bác dùng «Soạn sẵn» để thêm ảnh bằng tay.")
+    if che_do != "dang":
+        res["ok"] = True
+        return
+    nut = page.get_by_role("button", name=re.compile(r"^(Đăng|Post|Publish)$")).last
+    for _ in range(20):  # chờ ảnh tải xong, nút Đăng mở khóa
+        if nut.get_attribute("aria-disabled") != "true":
+            break
+        time.sleep(2)
+    nut.click(timeout=15000)
+    for _ in range(15):
+        time.sleep(2)
+        if "composer" not in page.url or not page.locator('[contenteditable="true"]').count():
+            res["ok"] = True
+            return
+        try:
+            if page.get_by_text(re.compile(r"Đã đăng|Bài viết của bạn đã được đăng|đã được chia sẻ|Your post", re.I)).count():
+                res["ok"] = True
+                return
+        except Exception:
+            pass
+    res["loi"] = "Ô tạo bài vẫn còn mở, có thể chưa đăng được. Bác kiểm tra Trang trong Business Suite."
+
+
 def chay_viec(settings, vid, log=print) -> dict:
     """Chạy 1 việc đăng bài. Luôn ghi file kết quả."""
     from playwright.sync_api import sync_playwright
@@ -182,6 +244,7 @@ def chay_viec(settings, vid, log=print) -> dict:
     job = json.loads((VIEC_DIR / f"{vid}.json").read_text(encoding="utf-8"))
     nick, text, anh, che_do = job["nick"], job["text"].strip(), job.get("anh") or [], job.get("che_do", "soan")
     nhom_url, nhom_ten = job.get("nhom_url", ""), job.get("nhom_ten", "")
+    trang_ten, trang_asset = job.get("trang_ten", ""), job.get("trang_asset", "")
     res = {"ok": False, "loi": "", "che_do": che_do, "luc": datetime.now().strftime("%Y-%m-%d %H:%M")}
     try:
         if not text:
@@ -189,8 +252,8 @@ def chay_viec(settings, vid, log=print) -> dict:
         bad = caption.check_policy(text)
         if bad and che_do == "dang":
             raise fb_nick.FbError("Bài có từ dễ vi phạm: " + ", ".join(bad) + ". Bác sửa lại rồi thử.")
-        if che_do == "dang" and da_dang_hom_nay(nick) >= MAX_NGAY:
-            raise fb_nick.FbError(f"Nick «{nick}» đã đăng {MAX_NGAY} bài hôm nay, nghỉ để an toàn.")
+        if che_do == "dang" and da_dang_hom_nay(nick, trang_ten) >= MAX_NGAY:
+            raise fb_nick.FbError((f"Trang «{trang_ten}»" if trang_ten else f"Nick «{nick}»") + f" đã đăng {MAX_NGAY} bài hôm nay, nghỉ để an toàn.")
         if nhom_url and che_do == "dang":
             from . import fb_nhom
             tong, per = fb_nhom.hom_nay_nhom(nick)
@@ -203,6 +266,9 @@ def chay_viec(settings, vid, log=print) -> dict:
             ctx = fb_nick._launch(p, settings, nick, hidden=hidden)
             page = fb_nick._page(ctx)
             try:
+                if trang_asset:
+                    _dang_trang(page, trang_asset, text, anh, che_do, res)
+                    raise _Xong()
                 page.goto(nhom_url or fb_nick.FB_HOME, wait_until="domcontentloaded", timeout=45000)
                 time.sleep(random.uniform(4, 7))
                 if fb_nick._blocked(page):
@@ -244,7 +310,15 @@ def chay_viec(settings, vid, log=print) -> dict:
                     page.screenshot(path=str(d / f"dang_{vid}.png"))
                 except Exception:
                     pass
+            except _Xong:
+                pass
             finally:
+                try:
+                    d = fb_nick.OUT_DIR / slug(nick)
+                    d.mkdir(parents=True, exist_ok=True)
+                    page.screenshot(path=str(d / f"dang_{vid}.png"))
+                except Exception:
+                    pass
                 ctx.close()
                 if hidden:
                     fb_nick._close_chrome(nick)  # chế độ soạn sẵn: để Chrome mở cho bác bấm Đăng
@@ -257,7 +331,7 @@ def chay_viec(settings, vid, log=print) -> dict:
         except Exception:
             pass
     _ghi({"nick": nick, "ngay": datetime.now().strftime("%Y-%m-%d"), "luc": res["luc"], "text": text[:300], "che_do": che_do,
-          "nhom": (nhom_ten or nhom_url) if nhom_url else "",
+          "nhom": (nhom_ten or nhom_url) if nhom_url else "", "trang": trang_ten,
           "trang_thai": ("đã đăng" if che_do == "dang" else "đã soạn sẵn") if res["ok"] else "lỗi", "loi": res["loi"]})
     ket_qua_file(vid).write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
     return res
@@ -279,7 +353,7 @@ def _luu_lich(items):
     LICH_FILE.write_text(json.dumps(items[-200:], ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def hen_gio(nick, text, anh, gio: datetime) -> str:
+def hen_gio(nick, text, anh, gio: datetime, trang_ten="", trang_asset="") -> str:
     """Thêm bài hẹn giờ. Trả về thông báo lỗi (rỗng = ổn). Giờ đăng thật lệch ngẫu nhiên 0-7 phút cho giống người."""
     if not text.strip():
         return "Bài trống."
@@ -288,14 +362,16 @@ def hen_gio(nick, text, anh, gio: datetime) -> str:
         return "Bài có từ dễ vi phạm: " + ", ".join(bad) + ". Sửa lại rồi hẹn."
     if gio <= datetime.now():
         return "Giờ hẹn phải ở tương lai."
-    cung_ngay = [x for x in lich() if x.get("nick") == nick and x.get("trang_thai") == "chờ" and x["gio"][:10] == gio.strftime("%Y-%m-%d")]
-    if len(cung_ngay) + da_dang_hom_nay(nick) * (gio.date() == datetime.now().date()) >= MAX_NGAY:
-        return f"Ngày đó nick đã đủ {MAX_NGAY} bài (tính cả bài đã hẹn)."
+    cung_ngay = [x for x in lich() if x.get("nick") == nick and (x.get("trang_ten") or "") == (trang_ten or "")
+                 and x.get("trang_thai") == "chờ" and x["gio"][:10] == gio.strftime("%Y-%m-%d")]
+    if len(cung_ngay) + da_dang_hom_nay(nick, trang_ten) * (gio.date() == datetime.now().date()) >= MAX_NGAY:
+        return f"Ngày đó {'Trang' if trang_ten else 'nick'} đã đủ {MAX_NGAY} bài (tính cả bài đã hẹn)."
     items = lich()
     from datetime import timedelta
     chay = gio + timedelta(minutes=random.randint(0, 7))
     items.append({"id": datetime.now().strftime("%Y%m%d%H%M%S") + f"{random.randint(0, 99):02d}", "nick": nick, "text": text, "anh": anh,
-                  "gio": gio.strftime("%Y-%m-%d %H:%M"), "chay_luc": chay.strftime("%Y-%m-%d %H:%M"), "trang_thai": "chờ", "loi": ""})
+                  "gio": gio.strftime("%Y-%m-%d %H:%M"), "chay_luc": chay.strftime("%Y-%m-%d %H:%M"), "trang_thai": "chờ", "loi": "",
+                  "trang_ten": trang_ten, "trang_asset": trang_asset})
     _luu_lich(items)
     return ""
 
@@ -323,8 +399,8 @@ def xu_ly_lich(settings, log=print):
             continue
         x["trang_thai"] = "đang đăng"
         _luu_lich(items)
-        log(f"Hẹn giờ: đăng bài lên tường nick «{x['nick']}»...")
-        vid = tao_viec(x["nick"], x["text"], x.get("anh") or [], "dang")
+        log(f"Hẹn giờ: đăng bài lên " + (f"Trang «{x['trang_ten']}»" if x.get("trang_ten") else f"tường nick «{x['nick']}»") + "...")
+        vid = tao_viec(x["nick"], x["text"], x.get("anh") or [], "dang", trang_ten=x.get("trang_ten", ""), trang_asset=x.get("trang_asset", ""))
         r = chay_viec(settings, vid, log)
         x["trang_thai"] = "đã đăng" if r.get("ok") else "lỗi"
         x["loi"] = r.get("loi", "")

@@ -10,7 +10,7 @@ import streamlit as st
 
 
 from . import db, facebook, fbq, ui, worker
-from .config import FOLDER_DONE, FOLDER_ERR, FOLDER_TODO, MODELS, NO_AI, ai_key, save_settings  # noqa: F401
+from .config import FOLDER_DONE, FOLDER_ERR, FOLDER_TODO, MODELS, NO_AI, ai_key, save_settings, slug  # noqa: F401
 
 FMT = db.TIME_FMT
 VER = "v23.0"
@@ -697,12 +697,16 @@ def _progress(nm):
     st.progress(min(pr.get("i", 0) / tot, 0.98), text=f"Đang đọc thử ({pr.get('i', 0)}/{tot}): {pr.get('text', '')}")
 
 
-def _post_box(S, nm):
-    """Đăng bài lên tường nick: AI viết nháp -> bác đọc, sửa -> soạn sẵn trong Chrome hoặc đăng tự động (có xác nhận)."""
+def _post_box(S, nm, trang=None):
+    """Đăng bài lên tường nick (hoặc lên Trang nick quản lý, trang=(tên Trang, mã Business Suite)):
+    AI viết nháp -> bác đọc, sửa -> soạn sẵn trong Chrome hoặc đăng tự động (có xác nhận)."""
     import time
     from . import fb_post
-    k = fb_nick_key(nm)
-    _head("Đăng bài lên tường", 0, "#10b981", "#06b6d4")
+    tt, ta = (trang or ("", ""))
+    k = fb_nick_key(nm) + (f"_tr_{slug(tt)}" if tt else "")
+    _head(f"Đăng bài lên Trang «{tt}»" if tt else "Đăng bài lên tường", 0, "#10b981", "#06b6d4")
+    if tt:
+        st.caption(f"Tool đăng bằng Chrome của nick «{nm}» qua Meta Business Suite (chạy ngầm khi đăng tự động).")
     ui.help_pop(f"""1. Nhập chủ đề, chọn kiểu bài, bấm **AI viết bài**. AI viết nháp giọng miền Nam, tránh từ dễ vi phạm.
 2. **Bác đọc và sửa** trong ô. Tool không tự đăng bài bác chưa bấm.
 3. **Soạn sẵn trong Chrome**: mở Chrome của nick, gõ sẵn bài vào khung đăng, bác tự xem và bấm **Đăng** (an toàn nhất, nên dùng lúc đầu).
@@ -737,8 +741,8 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
     if bad:
         st.warning("Bài có từ dễ bị Facebook đánh vi phạm: " + ", ".join(bad) + ". Nên sửa lại.")
     imgs = st.file_uploader("Ảnh kèm theo (không bắt buộc)", type=["jpg", "jpeg", "png"], accept_multiple_files=True, key=f"fbp_img_{k}")
-    nay = fb_post.da_dang_hom_nay(nm)
-    st.caption(f"Hôm nay nick này đã đăng {nay}/{fb_post.MAX_NGAY} bài.")
+    nay = fb_post.da_dang_hom_nay(nm, tt)
+    st.caption(f"Hôm nay {'Trang' if tt else 'nick'} này đã đăng {nay}/{fb_post.MAX_NGAY} bài.")
     ok = st.checkbox("Em đã đọc lại bài, cho phép tool đăng tự động", key=f"fbp_ok_{k}")
     x, y = st.columns(2)
     go = None
@@ -757,7 +761,7 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
                 pth = fb_post.VIEC_DIR / f"{int(time.time())}_{i}_{f.name}"
                 pth.write_bytes(f.getvalue())
                 paths.append(str(pth))
-        vid = fb_post.tao_viec(nm, txt, paths, go)
+        vid = fb_post.tao_viec(nm, txt, paths, go, trang_ten=tt, trang_asset=ta)
         _spawn(["--fb-post", vid])
         with st.spinner("Đang " + ("soạn bài trong Chrome..." if go == "soan" else "đăng bài (gõ chậm như người thật, khoảng 1-2 phút)...")):
             done = _wait_file(fb_post.ket_qua_file(vid), 0, secs=240)
@@ -783,35 +787,86 @@ Gặp trang xác minh của Facebook là dừng ngay. Nên thử bằng nick ph�
                     pth = fb_post.VIEC_DIR / f"{int(time.time())}_{i}_{f.name}"
                     pth.write_bytes(f.getvalue())
                     paths.append(str(pth))
-            err = fb_post.hen_gio(nm, txt, paths, _dt.combine(ngay, gio))
+            err = fb_post.hen_gio(nm, txt, paths, _dt.combine(ngay, gio), trang_ten=tt, trang_asset=ta)
             if err:
                 st.warning(err)
             else:
                 st.success("Đã hẹn giờ. Bộ đăng tự động phải đang BẬT thì tới giờ mới đăng (giờ thật lệch ngẫu nhiên 0-7 phút).")
         st.caption("Cần tick ô xác nhận ở trên. Tới giờ tool tự gõ và đăng như nút «Đăng tự động».")
-        cho = [x for x in fb_post.lich() if x["nick"] == nm and x["trang_thai"] in ("chờ", "đang đăng")]
+        cho = [x for x in fb_post.lich() if x["nick"] == nm and (x.get("trang_ten") or "") == tt and x["trang_thai"] in ("chờ", "đang đăng")]
         for x in cho:
             c1, c2 = st.columns([5, 1], vertical_alignment="center")
             c1.markdown(f"🕒 **{x['gio']}** · {x['trang_thai']}  \n{x['text'][:100]}")
             if x["trang_thai"] == "chờ" and c2.button("Hủy", key=f"fbp_huy_{x['id']}", width="stretch"):
                 fb_post.huy_hen(x["id"])
                 st.rerun()
-        xong = [x for x in fb_post.lich() if x["nick"] == nm and x["trang_thai"] in ("đã đăng", "lỗi", "bỏ lỡ")][-5:][::-1]
+        xong = [x for x in fb_post.lich() if x["nick"] == nm and (x.get("trang_ten") or "") == tt and x["trang_thai"] in ("đã đăng", "lỗi", "bỏ lỡ")][-5:][::-1]
         for x in xong:
             st.caption(f"{x['gio']} · {x['trang_thai']}" + (f" · ⚠ {x['loi']}" if x.get("loi") else "") + f" · {x['text'][:60]}")
     r = st.session_state.get(f"fbp_res_{k}")
     if r:
         if r.get("ok"):
-            st.success("Đã gõ sẵn bài trong Chrome của nick. Bác xem và bấm Đăng." if r.get("che_do") == "soan" else "Đã đăng bài. Bác kiểm tra trên tường nick.")
+            st.success("Đã gõ sẵn bài trong Chrome của nick. Bác xem và bấm Đăng." if r.get("che_do") == "soan"
+                       else ("Đã đăng bài lên Trang. Bác kiểm tra trên Trang." if tt else "Đã đăng bài. Bác kiểm tra trên tường nick."))
         else:
             st.error(r.get("loi") or "Chưa làm được.")
         if r.get("canh_bao"):
             st.warning(r["canh_bao"])
-    hs = [h for h in fb_post.lich_su() if h.get("nick") == nm][-8:][::-1]
+    hs = [h for h in fb_post.lich_su() if h.get("nick") == nm and (h.get("trang") or "") == tt][-8:][::-1]
     if hs:
         with st.expander(f"Bài đã làm ({len(hs)} gần nhất)"):
             for h in hs:
                 st.markdown(f"**{h['luc']}** · {h['trang_thai']}" + (f" · ⚠ {h['loi']}" if h.get("loi") else "") + f"  \n{h['text'][:140]}")
+
+
+def _post_box_token(S, pg):
+    """Đăng bài (chữ + ảnh) lên Trang qua mã kết nối: đăng ngay hoặc hẹn giờ ngay trên Facebook."""
+    import time
+    from datetime import datetime as _dt, timedelta as _td
+    from . import fb_post
+    k = "fbtk_" + slug(pg["name"])
+    _head(f"Đăng bài lên Trang «{pg['name']}»", 0, "#10b981", "#06b6d4")
+    st.caption("Đăng qua mã kết nối (không cần mở trình duyệt). Hẹn giờ thì Facebook tự giữ lịch, máy tắt vẫn đăng.")
+    from .config import MODELS, ai_key
+    a, b = st.columns([3, 2])
+    de = a.text_input("Chủ đề bài", key=f"{k}_de", placeholder="ví dụ: chăm cà phê mùa mưa")
+    kieu = b.selectbox("Kiểu bài", list(fb_post.KIEU), key=f"{k}_kieu")
+    if st.button("AI viết bài", key=f"{k}_ai", type="primary"):
+        mdl = fb_post.fb_model(S)
+        with st.spinner("AI đang viết..."):
+            txt, note = fb_post.viet_bai(S, de, kieu, mdl if mdl in MODELS and ai_key(S, mdl) else mdl)
+        st.session_state[f"{k}_txt"] = txt
+        st.session_state[f"{k}_note"] = note
+        st.rerun()
+    if st.session_state.get(f"{k}_note"):
+        st.caption(st.session_state[f"{k}_note"])
+    txt = st.text_area("Nội dung bài (bác sửa thoải mái)", key=f"{k}_txt", height=170)
+    bad = fb_post.caption.check_policy(txt)
+    if bad:
+        st.warning("Bài có từ dễ bị Facebook đánh vi phạm: " + ", ".join(bad) + ". Nên sửa lại.")
+    imgs = st.file_uploader("Ảnh kèm theo (không bắt buộc)", type=["jpg", "jpeg", "png"], accept_multiple_files=True, key=f"{k}_img")
+    hen = st.toggle("Hẹn giờ đăng", key=f"{k}_hen")
+    when = None
+    if hen:
+        d1, d2 = st.columns(2)
+        ngay = d1.date_input("Ngày", value=_dt.now().date(), key=f"{k}_ngay", format="DD/MM/YYYY")
+        gio = d2.time_input("Giờ", value=(_dt.now() + _td(hours=1)).time().replace(second=0, microsecond=0), key=f"{k}_gio", step=900)
+        when = _dt.combine(ngay, gio)
+    ok = st.checkbox("Em đã đọc lại bài, cho phép tool đăng", key=f"{k}_ok")
+    if st.button("Hẹn giờ trên Facebook" if hen else "Đăng ngay", key=f"{k}_go", disabled=not (txt.strip() and ok and not bad)):
+        paths = []
+        for i, f in enumerate(imgs or []):
+            fb_post.VIEC_DIR.mkdir(parents=True, exist_ok=True)
+            pth = fb_post.VIEC_DIR / f"{int(time.time())}_{i}_{f.name}"
+            pth.write_bytes(f.getvalue())
+            paths.append(str(pth))
+        try:
+            if when and when < _dt.now() + _td(minutes=15):
+                raise ValueError("Giờ hẹn phải sau bây giờ ít nhất 15 phút (Facebook yêu cầu).")
+            pid = facebook.post_text(pg["page_id"], pg["token"], txt.strip(), paths, when, S.get("fb_graph_version", VER))
+            st.success(("Đã hẹn giờ trên Facebook" if when else "Đã đăng bài") + f" (mã bài {pid}).")
+        except Exception as e:
+            st.error(facebook.safe(e) if hasattr(facebook, "safe") else str(e))
 
 
 def _model_pick(S, k, label="AI viết bằng", sfx="x"):
@@ -1368,18 +1423,14 @@ def _picker(S):
     ten_found = {f[0] for f in found}
     reels = {p["name"]: p for p in fbq.pages(S) if p.get("token") and str(p.get("page_id", "")).isdigit()}
 
-    def _dem_reels(name):
-        rows = db.list_jobs(["draft", "pending", "scheduled_fb", "error"], "facebook", name)
-        return (sum(1 for j in rows if j.get("status") == "draft"), sum(1 for j in rows if j.get("status") in ("pending", "scheduled_fb")),
-                sum(1 for j in rows if j.get("status") == "error"))
+    _dem_reels = _dem_trang
     cards = ""
     i = 2
     for pg, nick, ov in found:
         pf = ov.get("trang_fanpage", {})
-        badges = [(pf.get("binh_luan_moi", 0), "Bình luận mới")]
-        if pg in reels:
-            cho, hen, loi = _dem_reels(pg)
-            badges += [(cho, "Reels chờ duyệt"), (loi, "Reels lỗi")]
+        cho, hen, loi = _dem_reels(pg)
+        badges = [(pf.get("binh_luan_moi", 0), "Bình luận mới"), (pf.get("tin_nhan_moi", 0), "Tin nhắn chưa đọc"),
+                  (cho, "Reels chờ duyệt"), (hen, "Reels đã lên lịch"), (loi, "Reels lỗi")]
         cards += _card(f"?go=facebook&fb={quote('p:' + pg)}", i, pg, f"{pf.get('followers', '–')} người theo dõi · đọc qua «{nick}»", badges)
         i += 1
     for name, p in reels.items():
@@ -1581,7 +1632,10 @@ def _account(S, nm):
     with tabs[2]:
         _frag_msg(S, nm)
     with tabs[3]:
-        _reels_box(S, nm)
+        from . import vq, vq_ui
+        vq_ui.render_trang(S, vq.dam_bao_nick(S, nm))
+        with st.expander("Đăng 1 video lẻ bằng tay (cách cũ: chọn file, soạn sẵn hoặc đăng ngay)"):
+            _reels_box(S, nm)
     with tabs[4]:
         _mkt_box(S, nm)
     with tabs[5]:
@@ -1590,46 +1644,136 @@ def _account(S, nm):
         _groups_box(S, nm)
 
 
-def _page_view(S, name):
-    found = {f[0]: f for f in _found_pages(S)}
-    _back("Chọn Fanpage khác")
-    if name not in found:
-        st.markdown(f"## {name}")
-        st.caption("Trang này đang đăng Reels qua mã kết nối. Chưa có số liệu Trang: đăng nhập nick quản lý Trang trong app rồi bấm **Đọc thử** "
-                   "để có thêm Tổng quan, Bài viết, Bình luận, Biểu đồ.")
-        t = st.tabs(["🎬 Đăng Reels"], key=f"tab_fb_page_{name}")
-        with t[0]:
-            _reels_fanpage(S, name)
-        return
-    pg, nick, ov = found[name]
-    pf = ov.get("trang_fanpage", {})
-    ts = ov.get("thong_ke", {})
-    tot = lambda k: sum(ts.get(k, {}).get("so", [])) if ts.get(k) else "–"
-    st.markdown(f"## {pg}")
-    st.caption(f"Số liệu đọc qua nick «{nick}» (Meta Business Suite). Cập nhật bằng nút **Đọc thử** trong tài khoản đó.")
-    tabs = st.tabs(["📊 Tổng quan", "📝 Bài viết", "💬 Bình luận" + (f" ({pf.get('binh_luan_moi')})" if pf.get("binh_luan_moi") else ""),
-                    "📈 Biểu đồ", "🎬 Đăng Reels"], key=f"tab_fb_page_{name}", on_change="rerun")
-    with tabs[0]:
-        _tiles_raw([("Người theo dõi Trang", pf.get("followers", "–"), "#10b981", "#06b6d4"),
-                    ("Lượt xem (28 ngày)", tot("Lượt xem"), "#1877f2", "#8b5cf6"),
-                    ("Tương tác (28 ngày)", tot("Lượt tương tác với nội dung"), "#ec4899", "#f59e0b"),
-                    ("Số bài (90 ngày)", len(ov.get("bai_viet", [])), "#f97316", "#ef4444")])
-    with tabs[1]:
-        _head("Bài viết gần đây", 0, "#1877f2", "#38bdf8")
-        _posts_table(ov)
-    with tabs[2]:
-        _head("Bình luận mới", pf.get("binh_luan_moi", 0), "#f97316", "#ef4444")
-        if pf.get("tin_nhan_moi"):
-            st.caption(f"Tin nhắn Trang chưa đọc: {pf['tin_nhan_moi']}")
-        for c in pf.get("binh_luan", []) or []:
-            st.markdown(f"**{c['name']}** · {c['when']}  \n{c['text'][:160]}")
-        if not pf.get("binh_luan"):
-            st.caption("Chưa có bình luận mới." if pf else "Chưa đọc được. Bấm Đọc thử lại.")
-    with tabs[3]:
-        _head("Biểu đồ 28 ngày", 0, "#8b5cf6", "#ec4899")
-        _chart28(ov)
-    with tabs[4]:
+def _dem_trang(name):
+    """(Reels chờ duyệt, đã lên lịch, lỗi) của 1 Trang: gồm cả đăng qua mã kết nối và đăng bằng trình duyệt."""
+    rows = db.list_jobs(["draft", "pending", "scheduled_fb", "error"], "facebook", name)
+    rows2 = db.list_jobs(["vq_ai", "vq_nhap", "vq_cho", "vq_hen", "vq_loi", "vq_lo"], "fbpage", name)
+    cho = sum(j.get("status") == "draft" for j in rows) + sum(j.get("status") in ("vq_ai", "vq_nhap") for j in rows2)
+    hen = sum(j.get("status") in ("pending", "scheduled_fb") for j in rows) + sum(j.get("status") in ("vq_cho", "vq_hen") for j in rows2)
+    loi = sum(j.get("status") == "error" for j in rows) + sum(j.get("status") in ("vq_loi", "vq_lo") for j in rows2)
+    return cho, hen, loi
+
+
+def _trang_info(S, name):
+    """(nick quản lý, mã Trang trong Business Suite, số liệu) của 1 Trang mà nick trong app đọc được; không có thì (None, '', {})."""
+    from . import fb_nick
+    for n in fb_nick.nicks(S):
+        ov = fb_nick.overview(n["name"])
+        if (ov.get("trang_fanpage") or {}).get("page") == name:
+            return n["name"], str(ov.get("trang_id") or ""), ov
+        for x in ov.get("trang_khac", []) or []:
+            if x.get("name") == name:
+                return n["name"], str(x.get("id") or ""), x
+    return None, "", {}
+
+
+def _thong_bao_trang(S, name, nick, pf, tok):
+    """Tab Thông báo của Trang: bình luận/tin nhắn mới, Reels lỗi, Reels sắp đăng, mã kết nối sắp hết hạn."""
+    _head("Thông báo", 0, "#f59e0b", "#ef4444")
+    items = []
+    if pf.get("binh_luan_moi"):
+        items.append(("💬", f"{pf['binh_luan_moi']} bình luận mới trên Trang", "Xem tab Bình luận & tin nhắn"))
+    if pf.get("tin_nhan_moi"):
+        items.append(("✉️", f"{pf['tin_nhan_moi']} tin nhắn Trang chưa đọc", "Mở hộp thư Trang trong Business Suite"))
+    for j in db.list_jobs(["error"], "facebook", name) + db.list_jobs(["vq_loi", "vq_lo"], "fbpage", name):
+        items.append(("⚠️", f"Reels lỗi: {Path(j.get('video_path') or '').name}", str(j.get("result") or "")[:160]))
+    sap = sorted(db.list_jobs(["pending", "scheduled_fb"], "facebook", name) + db.list_jobs(["vq_cho", "vq_hen"], "fbpage", name),
+                 key=lambda j: j.get("scheduled_at") or "")[:5]
+    for j in sap:
+        items.append(("🗓", f"Reels sắp đăng {(j.get('scheduled_at') or '')[11:16]} {(j.get('scheduled_at') or '')[8:10]}/{(j.get('scheduled_at') or '')[5:7]}",
+                      Path(j.get("video_path") or "").name))
+    if tok and tok.get("token_expiry"):
+        items.append(("🔑", "Mã kết nối", f"Hết hạn: {tok['token_expiry']}"))
+    if not items:
+        st.caption("Chưa có thông báo nào." + ("" if nick else " Đăng nhập nick quản lý Trang trong app để có thêm bình luận và tin nhắn của Trang."))
+    for ic, t, d in items:
+        st.markdown(f"{ic} **{t}**  \n<span style='color:#64748b;font-size:.9em'>{d}</span>", unsafe_allow_html=True)
+
+
+def _reels_trang(S, name, nick, asset):
+    """Tab Reels: Trang có mã kết nối -> đăng qua mã (giữ nguyên); không có mã -> đăng bằng Chrome của nick quản lý Trang."""
+    tok = next((p for p in fbq.pages(S) if p["name"] == name and p.get("token") and str(p.get("page_id", "")).isdigit()), None)
+    if tok:
         _reels_fanpage(S, name)
+        return
+    if nick and asset:
+        from . import vq, vq_ui
+        vq_ui.render_trang(S, vq.dam_bao_trang(S, name, nick, asset))
+        with st.expander("🔑 Muốn đăng qua mã kết nối (cách cũ) thay vì trình duyệt?"):
+            _connect(S)
+        return
+    st.info("Trang này chưa có mã kết nối và chưa có nick quản lý Trang trong app. Cách 1: thêm và đăng nhập nick quản lý Trang "
+            "(Vườn Facebook → ➕ Thêm nick Facebook) rồi bấm Đọc thử, tool sẽ tự đăng bằng trình duyệt. Cách 2: dán mã kết nối bên dưới.")
+    _connect(S)
+
+
+def _page_view(S, name):
+    """Mọi Fanpage dùng chung 6 tab như nick cá nhân: Tổng quan · Đăng bài · Bình luận & tin nhắn · Reels · Thông báo · Biểu đồ."""
+    _back("Chọn Fanpage khác")
+    nick, asset, ov = _trang_info(S, name)
+    tok = next((p for p in fbq.pages(S) if p["name"] == name and p.get("token") and str(p.get("page_id", "")).isdigit()), None)
+    pf = ov.get("trang_fanpage", {}) if nick else {}
+    ts = ov.get("thong_ke", {}) if nick else {}
+    tot = lambda k: sum(ts.get(k, {}).get("so", [])) if ts.get(k) else "–"
+    st.markdown(f"## {name}")
+    cach = []
+    if nick:
+        cach.append(f"đọc và đăng qua nick «{nick}» (Meta Business Suite)")
+    if tok:
+        cach.append("Reels đăng qua mã kết nối")
+    st.caption(("Trang này: " + " · ".join(cach) + ".") if cach else "Chưa có nick quản lý Trang và chưa có mã kết nối.")
+    cho, hen, loi = _dem_trang(name)
+    n_tb = int(pf.get("binh_luan_moi") or 0) + int(pf.get("tin_nhan_moi") or 0) + loi
+    names = ["📊 Tổng quan", "✍️ Đăng bài", "💬 Bình luận & tin nhắn" + (f" ({pf.get('binh_luan_moi')})" if pf.get("binh_luan_moi") else ""),
+             "🎬 Reels" + (f" ({cho})" if cho else ""), "🔔 Thông báo" + (f" ({n_tb})" if n_tb else ""), "📈 Biểu đồ"]
+    tabs = st.tabs(names, key=f"tab_fb_page_{name}", on_change="rerun")
+    def mo(i):
+        return getattr(tabs[i], "open", True) is not False
+    if mo(0):
+        with tabs[0]:
+            _tiles_raw([("Người theo dõi Trang", pf.get("followers", "–"), "#10b981", "#06b6d4"),
+                        ("Lượt xem (28 ngày)", tot("Lượt xem"), "#1877f2", "#8b5cf6"),
+                        ("Tương tác (28 ngày)", tot("Lượt tương tác với nội dung"), "#ec4899", "#f59e0b"),
+                        ("Reels chờ duyệt / đã lên lịch / lỗi", f"{cho} / {hen} / {loi}", "#f97316", "#ef4444")])
+            if tok:
+                _tasks(S, tok)
+            if nick:
+                _head("Bài viết gần đây", 0, "#1877f2", "#38bdf8")
+                _posts_table(ov)
+            if not nick and not tok:
+                st.caption("Đăng nhập nick quản lý Trang trong app rồi bấm Đọc thử để có số liệu.")
+    if mo(1):
+        with tabs[1]:
+            if nick and asset:
+                _post_box(S, nick, trang=(name, asset))
+            elif tok:
+                _post_box_token(S, tok)
+            else:
+                st.info("Cần nick quản lý Trang (đã đăng nhập trong app) hoặc mã kết nối để đăng bài lên Trang.")
+    if mo(2):
+        with tabs[2]:
+            _head("Bình luận mới", pf.get("binh_luan_moi", 0), "#f97316", "#ef4444")
+            if pf.get("tin_nhan_moi"):
+                st.caption(f"Tin nhắn Trang chưa đọc: {pf['tin_nhan_moi']}")
+            for c in pf.get("binh_luan", []) or []:
+                st.markdown(f"**{c['name']}** · {c['when']}  \n{c['text'][:160]}")
+            if nick and not pf.get("binh_luan"):
+                st.caption("Chưa có bình luận mới." if pf else "Chưa đọc được. Bấm Đọc thử lại trong nick quản lý Trang.")
+            if tok and not nick:
+                st.caption("Bình luận chưa trả lời (đọc qua mã kết nối) nằm ở tab Tổng quan, mục «Trả lời bình luận».")
+    if mo(3):
+        with tabs[3]:
+            _reels_trang(S, name, nick, asset)
+    if mo(4):
+        with tabs[4]:
+            _thong_bao_trang(S, name, nick, pf, tok)
+    if mo(5):
+        with tabs[5]:
+            _head("Biểu đồ 28 ngày", 0, "#8b5cf6", "#ec4899")
+            if nick:
+                _chart28(ov)
+            else:
+                st.caption("Biểu đồ cần nick quản lý Trang đã đăng nhập trong app (đọc qua Business Suite).")
 
 
 def _inbox(S, nm, ov, ms_n=0):
