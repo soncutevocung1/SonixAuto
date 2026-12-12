@@ -806,6 +806,7 @@ def main():
     stop_flag = DATA_DIR / "stop_runner.flag"
     stop_flag.unlink(missing_ok=True)
     log("=== SonixDangVideo: BỘ ĐĂNG TỰ ĐỘNG ĐÃ BẬT ===")
+    threading.Thread(target=_lenh_dung_forever, daemon=True).start()
     while True:
         heartbeat()
         try:
@@ -884,6 +885,18 @@ def _single_instance() -> bool:
         return False
     except Exception:
         return True
+
+
+def _lenh_dung_forever():
+    """Luồng riêng: 30 giây/lần xem lệnh dựng tự động nào tới giờ thì bắt đầu dựng (không phải chờ bộ đăng tải xong
+    cả loạt video đang tới giờ đăng)."""
+    from core import tu_dong
+    while _ALIVE.is_set():
+        try:
+            tu_dong.kiem_lenh_dung(load_settings(), log)
+        except Exception as e:
+            log(f"! Lỗi lệnh dựng tự động: {e}")
+        time.sleep(30)
 
 
 def _beat_forever():

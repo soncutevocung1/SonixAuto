@@ -381,6 +381,24 @@ def chu_ky(S: dict, log=print):
                 hoan_tat(S, kenh, log)
             except Exception as e:
                 log(f"Tự động {kenh}: xếp lịch lỗi {str(e)[:150]}")
+    kiem_lenh_dung(S, log)
+
+
+_KHOA_LENH = __import__("threading").Lock()
+
+
+def kiem_lenh_dung(S: dict, log=print):
+    """Lệnh dựng tới giờ thì bắt đầu dựng. Bộ đăng gọi từ 1 luồng riêng 30 giây/lần, để lúc đang tải 1 loạt video
+    lên TikTok (có khi cả tiếng) lệnh dựng của kênh khác vẫn chạy đúng giờ."""
+    if not _KHOA_LENH.acquire(blocking=False):
+        return
+    try:
+        _kiem_lenh_dung(S, log)
+    finally:
+        _KHOA_LENH.release()
+
+
+def _kiem_lenh_dung(S: dict, log=print):
     now = datetime.now()
     from . import edit_job
     ban = lambda: dang_dung() or any(edit_job.dang_chay(f.stem) for f in edit_job.JOB_DIR.glob("*.pid")  # noqa: E731
