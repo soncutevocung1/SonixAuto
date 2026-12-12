@@ -946,34 +946,14 @@ def _group_post_box(S, nm):
                 st.caption(("Kèm %d ảnh. " % len(c.get("anh") or []) if c.get("anh") else "Không kèm ảnh. ") + "Nhóm: " + ", ".join(g["ten"] for g in c["nhom"])[:300])
 
 
-def _groups_box(S, nm):
-    """Quản lý nhóm: tổng quan tình trạng + tiến trình tham gia, mục tiêu mỗi ngày, danh sách (tích chọn để rời hàng loạt / xem chi tiết)."""
+
+def _muc_tieu_nhom(S, nm):
+    """Mục tiêu + tự tìm nhóm. Chạy riêng (fragment) để lúc AI / tìm nhóm đang chạy, phần danh sách bên dưới không bị mờ."""
     import time
-    import pandas as pd
-    from . import fb_nhom, fb_post
+    from . import fb_nhom
     k = fb_nick_key(nm)
-    gs = fb_nhom.nhom(nm)
     kh = fb_nhom.ke_hoach(nm)
-    tt = fb_nhom.tom_tat(nm)
-    da_xin = fb_nhom.da_xin_hom_nay(nm)
     muc_tieu = min(int(kh.get("moi_ngay", 3)), fb_nhom.JOIN_NGAY)
-    for g in fb_nhom.tat_ca_canh_bao(nm):
-        c1, c2 = st.columns([4, 1.2], vertical_alignment="center")
-        c1.error(f"⚠ Nhóm «{g['ten']}»: {fb_nhom.CANH_BAO_LIEN_TIEP} bài liên tiếp chưa được duyệt. Nên dừng đăng nhóm này.")
-        if c2.button("Tạm dừng nhóm", key=f"fbg_stop_{k}_{g['url']}", width="stretch"):
-            fb_nhom.dat_tam_dung(nm, g["url"])
-            st.rerun()
-    _head("Tổng quan nhóm", len(tt["cho"]), "#8b5cf6", "#ec4899")
-    tong_bai = sum(fb_nhom.so_bai_nhom(nm).values())
-    _tiles_raw([("Đã tham gia", tt["tham_gia"], "#10b981", "#06b6d4"), ("Đang chờ duyệt", len(tt["cho"]), "#f97316", "#ef4444"),
-                ("Xin vào hôm nay", f"{da_xin}/{muc_tieu}", "#1877f2", "#8b5cf6"), ("Bài đã đăng vào nhóm", tong_bai, "#ec4899", "#f59e0b")])
-    st.progress(min(da_xin / max(muc_tieu, 1), 1.0), text=f"Tiến trình tham gia hôm nay: {da_xin}/{muc_tieu} nhóm"
-                + (" · đang BẬT tự xin vào" if kh.get("bat") else " · tự xin vào đang TẮT"))
-    tr = fb_nhom.tien_trinh_7ngay(nm)
-    if any(n for _, n in tr):
-        st.caption("Số nhóm xin vào 7 ngày gần nhất")
-        st.bar_chart(pd.DataFrame({"Nhóm xin vào": [n for _, n in tr]}, index=[d for d, _ in tr]), height=140)
-    # ---- mục tiêu + tự tìm và xin vào theo mô tả
     with st.expander("🎯 Mục tiêu tham gia và tự tìm nhóm theo mô tả", expanded=bool(kh.get("bat"))):
         mo_ta = st.text_area("Mô tả nhóm cần tham gia", value=kh.get("mo_ta", ""), key=f"fbg_mota_{k}", height=80,
                              placeholder="ví dụ: trồng cà phê, rau màu, sầu riêng ở Tây Nguyên")
@@ -1007,6 +987,37 @@ def _groups_box(S, nm):
             for g in uv[:12]:
                 st.caption(f"• {g['ten']} · {g.get('thanh_vien', 0):,} thành viên · từ khóa «{g.get('tu_khoa', '')}»")
         st.caption("Tool xin vào mỗi lần 1 nhóm, cách nhau 40-120 phút, từ 7h đến 21h. Nhóm có câu hỏi thì dừng ở đó, bác mở Chrome nick trả lời.")
+
+
+def _groups_box(S, nm):
+    """Quản lý nhóm: tổng quan tình trạng + tiến trình tham gia, mục tiêu mỗi ngày, danh sách (tích chọn để rời hàng loạt / xem chi tiết)."""
+    import time
+    import pandas as pd
+    from . import fb_nhom, fb_post
+    k = fb_nick_key(nm)
+    gs = fb_nhom.nhom(nm)
+    kh = fb_nhom.ke_hoach(nm)
+    tt = fb_nhom.tom_tat(nm)
+    da_xin = fb_nhom.da_xin_hom_nay(nm)
+    muc_tieu = min(int(kh.get("moi_ngay", 3)), fb_nhom.JOIN_NGAY)
+    for g in fb_nhom.tat_ca_canh_bao(nm):
+        c1, c2 = st.columns([4, 1.2], vertical_alignment="center")
+        c1.error(f"⚠ Nhóm «{g['ten']}»: {fb_nhom.CANH_BAO_LIEN_TIEP} bài liên tiếp chưa được duyệt. Nên dừng đăng nhóm này.")
+        if c2.button("Tạm dừng nhóm", key=f"fbg_stop_{k}_{g['url']}", width="stretch"):
+            fb_nhom.dat_tam_dung(nm, g["url"])
+            st.rerun()
+    _head("Tổng quan nhóm", len(tt["cho"]), "#8b5cf6", "#ec4899")
+    tong_bai = sum(fb_nhom.so_bai_nhom(nm).values())
+    _tiles_raw([("Đã tham gia", tt["tham_gia"], "#10b981", "#06b6d4"), ("Đang chờ duyệt", len(tt["cho"]), "#f97316", "#ef4444"),
+                ("Xin vào hôm nay", f"{da_xin}/{muc_tieu}", "#1877f2", "#8b5cf6"), ("Bài đã đăng vào nhóm", tong_bai, "#ec4899", "#f59e0b")])
+    st.progress(min(da_xin / max(muc_tieu, 1), 1.0), text=f"Tiến trình tham gia hôm nay: {da_xin}/{muc_tieu} nhóm"
+                + (" · đang BẬT tự xin vào" if kh.get("bat") else " · tự xin vào đang TẮT"))
+    tr = fb_nhom.tien_trinh_7ngay(nm)
+    if any(n for _, n in tr):
+        st.caption("Số nhóm xin vào 7 ngày gần nhất")
+        st.bar_chart(pd.DataFrame({"Nhóm xin vào": [n for _, n in tr]}, index=[d for d, _ in tr]), height=140)
+    # ---- mục tiêu + tự tìm và xin vào theo mô tả (fragment: không làm mờ phần dưới)
+    st.fragment(_muc_tieu_nhom)(S, nm)
     if tt["cho"] or tt["da_vao"]:
         with st.expander(f"📋 Nhóm đã xin vào ({len(tt['cho'])} chờ duyệt)"):
             for x in tt["cho"][::-1]:
