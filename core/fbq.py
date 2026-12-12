@@ -60,10 +60,33 @@ def plan_range(pg):
     return d(pg.get("plan_from")), d(pg.get("plan_to"))
 
 
+SUBS = ("CHƯA UP", "ĐÃ UP", "VIDEO LỖI")
+
+
+def goc_mac_dinh(name, root=None):
+    """Thư mục mặc định của 1 nick/Trang Facebook: <thư mục gốc>/FACEBOOK/<tên>. None nếu chưa có thư mục gốc."""
+    if root is None:
+        from .config import load_settings
+        root = load_settings().get("root_folder") or ""
+    if not str(root).strip() or not (name or "").strip():
+        return None
+    return Path(str(root).strip()) / "FACEBOOK" / name.strip()
+
+
+def base(pg):
+    """Thư mục của trang: thư mục bác tự chọn, nếu trống thì <gốc>/FACEBOOK/<tên trang>."""
+    fd = (pg.get("folder") or "").strip().strip('"')
+    if fd:
+        b = Path(fd)
+        return b.parent if b.name.upper() in SUBS else b
+    return goc_mac_dinh(pg.get("name") or "")
+
+
 def folder(pg, sub=FOLDER_TODO) -> Path:
-    if not (pg.get("folder") or "").strip():
-        raise ValueError(f"Trang «{pg.get('name')}» chưa chọn thư mục video")
-    return Path(pg["folder"].strip()) / sub
+    b = base(pg)
+    if b is None:
+        raise ValueError(f"Trang «{pg.get('name')}» chưa có thư mục video (chưa đặt thư mục gốc trong Cài đặt)")
+    return b / sub
 
 
 def _natural(p: Path):
@@ -79,7 +102,7 @@ def _known_paths() -> set:
 def new_videos(pg, min_age=0) -> list:
     """Video trong CHƯA UP chưa nằm trong hàng chờ, xếp theo số trong tên (1, 2, ..., 10).
     min_age: chỉ lấy file đã chép xong (không đổi trong `min_age` giây) để không đọc file đang chép dở."""
-    if not (pg.get("folder") or "").strip():
+    if base(pg) is None:
         return []
     d = folder(pg)
     if not d.is_dir():
@@ -119,7 +142,7 @@ def auto_scan(settings) -> int:
     """Chế độ tự động: đưa video mới (đã chép xong) trong CHƯA UP vào phân tích. Trả về số video thêm."""
     n = 0
     for pg in pages(settings):
-        if not pg.get("auto") or not pg.get("token") or not (pg.get("folder") or "").strip():
+        if not pg.get("auto") or not pg.get("token") or base(pg) is None:
             continue
         for v in new_videos(pg, min_age=60):
             db.add_job(platform="facebook", channel=pg["name"], video_path=str(v), status="analyzing",
@@ -204,7 +227,7 @@ def move(video_path, pg, sub) -> str:
 
 
 def ensure_folders(pg):
-    for sub in (FOLDER_TODO, FOLDER_DONE, FOLDER_ERR):
+    for sub in (FOLDER_TODO, FOLDER_DONE, FOLDER_ERR, "ẢNH BÀI ĐĂNG"):
         folder(pg, sub).mkdir(parents=True, exist_ok=True)
 
 

@@ -181,8 +181,11 @@ def _tasks(S, pg):
 def _settings(S, pg):
     with st.container(border=True):
         st.markdown("#### Cài đặt đăng cho trang này")
-        fd = st.text_input("Thư mục gốc RIÊNG của trang này (trong có CHƯA UP / ĐÃ UP / VIDEO LỖI)",
-                          pg.get("folder") or "", placeholder=r"Ví dụ D:\REUP")
+        _md = fbq.goc_mac_dinh(pg["name"], S.get("root_folder") or "")
+        fd = st.text_input("Thư mục RIÊNG của trang này (để trống = dùng thư mục mặc định)",
+                          pg.get("folder") or "", placeholder=str(_md) if _md else r"Ví dụ D:\REUP")
+        if not fd.strip() and _md:
+            st.caption(f"📁 Đang dùng thư mục mặc định: `{_md}` (trong có CHƯA UP · ĐÃ UP · VIDEO LỖI · ẢNH BÀI ĐĂNG)")
         c1, c2 = st.columns(2)
         story = c1.toggle("Đăng kèm vào Tin (Story) lúc tới giờ", bool(pg.get("story")),
                           help="Giúp làm nhiệm vụ 'Tạo tin mới'. Tin không hẹn giờ trước được nên máy phải bật lúc "
@@ -295,13 +298,16 @@ def _plan(S, pg):
 
 
 def _new(S, pg):
-    if not pg.get("folder"):
-        st.info("Trang này chưa chọn thư mục video. Qua tab **Tài khoản & cài đặt**, "
-                "nhập thư mục riêng của trang rồi bấm Lưu.")
+    if fbq.base(pg) is None:
+        st.info("Chưa có thư mục gốc. Vào **Cài đặt** chung, chọn thư mục gốc (vd D:\\SONIX_UP_VIDEO) rồi bấm Lưu.")
         return
+    try:
+        fbq.ensure_folders(pg)
+    except Exception:
+        pass
     vids = fbq.new_videos(pg)
     ov = fbq.overview(pg)
-    st.markdown(f"### Video của trang\n`{pg['folder']}`")
+    st.markdown(f"### Video của trang\n`{fbq.base(pg)}`")
     st.markdown(ui.tiles_html([
         ("Trong CHƯA UP", ov["chua_up"], "var(--sx-blue)"),
         ("Chưa phân tích", ov["moi"], "var(--sx-purple)"),
@@ -1380,7 +1386,7 @@ def _picker(S):
         if name in ten_found:
             continue
         cho, hen, loi = _dem_reels(name)
-        sub = "🟢 Đăng Reels qua mã kết nối" + (" · thư mục " + __import__("html").escape(p["folder"]) if p.get("folder") else " · chưa chọn thư mục video")
+        sub = "🟢 Đăng Reels qua mã kết nối · thư mục " + __import__("html").escape(str(fbq.base(p) or "chưa có"))
         cards += _card(f"?go=facebook&fb={quote('p:' + name)}", i, name, sub, [(cho, "Reels chờ duyệt"), (hen, "Reels đã lên lịch"), (loi, "Reels lỗi")])
         i += 1
     if cards:

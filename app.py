@@ -77,6 +77,13 @@ def _sua_duong_dan_1_lan():
 
 _sua_duong_dan_1_lan()
 S = load_settings()
+if not st.session_state.get("_thu_muc_ok"):  # tự tạo thư mục còn thiếu (TikTok, Shopee, YouTube, Facebook, REUP DOUYIN)
+    st.session_state["_thu_muc_ok"] = True
+    try:
+        from core import thu_muc as _tm
+        _tm.tao_tat_ca(S)
+    except Exception:
+        pass
 if not S.get("_mig_headless"):  # bản 2.4: đăng chạy ẩn mặc định (bật hiện trình duyệt ở tab Hàng chờ khi cần)
     S["tt_headless"], S["_mig_headless"] = True, 1
     save_settings(S)
