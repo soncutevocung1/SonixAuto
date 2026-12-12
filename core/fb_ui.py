@@ -987,7 +987,11 @@ def _groups_box(S, nm):
             fb_nhom.luu_ke_hoach(nm, mo_ta=mo_ta, tu_khoa=tk, bat=bat, moi_ngay=int(moi), ung_vien=[], sau=0)
             st.success("Đã lưu. Từ khóa tìm nhóm: " + ", ".join(tk))
             st.rerun()
-        if y.button("Tìm nhóm gợi ý ngay", key=f"fbg_tim_{k}", width="stretch", disabled=not kh.get("tu_khoa")):
+        if y.button("Tìm nhóm gợi ý ngay", key=f"fbg_tim_{k}", width="stretch", disabled=not mo_ta.strip()):
+            if not kh.get("tu_khoa") or mo_ta.strip() != (kh.get("mo_ta") or "").strip():  # chưa lưu / đổi mô tả -> lập từ khóa trước
+                with st.spinner("AI đang lập từ khóa tìm nhóm..."):
+                    tk = fb_nhom.tao_tu_khoa(S, mo_ta)
+                fb_nhom.luu_ke_hoach(nm, mo_ta=mo_ta, tu_khoa=tk, bat=bat, moi_ngay=int(moi), ung_vien=[], sau=0)
             t0 = time.time()
             _spawn(["--fb-nhom-tim", nm])
             with st.spinner("Đang tìm nhóm (ẩn), khoảng 1-2 phút..."):
@@ -995,6 +999,8 @@ def _groups_box(S, nm):
             st.rerun()
         if kh.get("tu_khoa"):
             st.caption("Từ khóa đang dùng: " + ", ".join(kh["tu_khoa"]))
+        elif not mo_ta.strip():
+            st.caption("Gõ mô tả nhóm cần tham gia (ví dụ: trồng cà chua, rau màu Lâm Đồng) rồi bấm «Tìm nhóm gợi ý ngay».")
         uv = kh.get("ung_vien", [])
         if uv:
             st.markdown(f"**{len(uv)} nhóm gợi ý sắp xin vào** (nhiều thành viên xếp trước):")
