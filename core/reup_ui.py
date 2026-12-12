@@ -464,6 +464,16 @@ def _video_xong(S):
             S["reup_tu_luu"] = not bool(reup.cai(S, "reup_tu_luu"))
             save_settings(S)
             st.rerun()
+    _KIEU = {"tu_dat": "Tên app tự đặt", "so": "Số thứ tự (1, 2, 3...)"}
+    kieu = st.segmented_control("Đặt tên file tải về", list(_KIEU), format_func=_KIEU.get,
+                                default=reup.cai(S, "reup_ten_file"), key="ru_ten_file",
+                                help="Tên app tự đặt: ngày_tên video, ví dụ 20261212_Kỹ thuật trồng dưa hấu.mp4. "
+                                     "Số thứ tự: 1.mp4, 2.mp4... nối tiếp số lớn nhất đang có trong thư mục. "
+                                     "Chỉ áp dụng cho video tải về từ giờ, file cũ giữ nguyên tên.")
+    if kieu and kieu != reup.cai(S, "reup_ten_file"):
+        S["reup_ten_file"] = kieu
+        save_settings(S)
+        st.rerun()
     if not ds:
         st.info("Chưa có video nào xong.")
         return

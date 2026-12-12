@@ -43,6 +43,7 @@ MAC_DINH = {
     "reup_xung_ho": "em - bác",
     "reup_dung_sua": True,       # dịch xong dừng lại cho bác duyệt sub rồi mới lồng tiếng
     "reup_tu_luu": True,         # video xong tự chép vào <thư mục gốc>\REUP DOUYIN
+    "reup_ten_file": "tu_dat",   # tên file tải về: "tu_dat" = ngày_tên video (app tự đặt), "so" = 1, 2, 3...
 }
 
 
@@ -63,7 +64,14 @@ def luu_ve(v: dict, S: dict) -> Path:
     src = Path(v["ra"])
     d = thu_muc_luu(S)
     d.mkdir(parents=True, exist_ok=True)
-    dst = d / src.name
+    cu = Path(v.get("da_tai") or "")
+    if v.get("da_tai") and cu.parent == d and cu.exists() and cu.stat().st_size == src.stat().st_size:
+        return cu  # đã tải về rồi, không chép thêm bản nữa
+    if cai(S, "reup_ten_file") == "so":
+        so = [int(f.stem) for f in d.iterdir() if f.is_file() and f.stem.isdigit()]
+        dst = d / f"{max(so, default=0) + 1}{src.suffix}"
+    else:
+        dst = d / src.name
     if not dst.exists() or dst.stat().st_size != src.stat().st_size:
         shutil.copy2(src, dst)
     vv = doc_viec(v["id"]) or v
