@@ -76,14 +76,9 @@ STEPS = [
          c="Cần xem lại lúc nào thì bấm nút <b>Hướng dẫn</b> này."),
 ]
 
-_JS = r"""
-<script>
-(function(){
-var P=window.parent, D=P.document, LS=P.localStorage;
-var CFG=__CFG__;
-P.__sxTourSteps=CFG.steps; P.__sxTourCur=CFG.cur;
-if(!P.__sxTour){
-  var T=P.__sxTour={active:false,i:0,timer:null};
+_ENGINE = r"""(function(){var P=window,D=document,LS=localStorage;
+
+  var T=P.__sxTour={active:false,i:0,timer:null,ver:''};
   var css=D.createElement('style');
   css.textContent='#sxT-block{position:fixed;inset:0;z-index:99990;background:transparent}'+
    '#sxT-dim{position:fixed;inset:0;z-index:99991;background:rgba(2,6,23,.74);pointer-events:none;transition:opacity .2s}'+
@@ -122,7 +117,7 @@ if(!P.__sxTour){
   }
   T.clear=function(){['sxT-block','sxT-dim','sxT-hole','sxT-card','sxT-arrow','sxT-wait'].forEach(function(id){
     var e=D.getElementById(id);if(e)e.remove();}); if(T.timer){clearInterval(T.timer);T.timer=null;}};
-  T.end=function(){T.active=false;T.clear();LS.removeItem('sxTour');LS.setItem('sxTourSeen_'+CFG.ver,'1');
+  T.end=function(){T.active=false;T.clear();LS.removeItem('sxTour');LS.setItem('sxTourSeen_'+T.ver,'1');
     var b=D.querySelector('.st-key-hd_xong button'); if(b) b.click();};
   T.place=function(){
     var s=P.__sxTourSteps[T.i], tgt=find(s.sel), hole=el('sxT-hole'), card=el('sxT-card'), ar=el('sxT-arrow'), dim=el('sxT-dim');
@@ -170,11 +165,22 @@ if(!P.__sxTour){
     if(e.key==='ArrowRight'){e.preventDefault();var S=P.__sxTourSteps;if(T.i>=S.length-1)T.end();else T.show(T.i+1);}
     else if(e.key==='ArrowLeft'){e.preventDefault();T.show(T.i-1);}
     else if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();T.end();}},true);
+
+T.kick=function(CFG){T.ver=CFG.ver;var cur=LS.getItem('sxTour');
+  if(CFG.start){ if(!T.active||CFG.start!==T.startId){T.startId=CFG.start; T.show(0);} }
+  else if(cur!==null){ if(!T.active) T.show(+cur); }
+  else if(CFG.auto && !LS.getItem('sxTourSeen_'+CFG.ver) && !T.active){ T.show(0); }};
+})();"""
+
+_JS = r"""
+<script>
+(function(){
+var P=window.parent, D=P.document, CFG=__CFG__;
+P.__sxTourSteps=CFG.steps; P.__sxTourCur=CFG.cur;
+if(!P.__sxTour||!P.__sxTour.kick){  // chạy thẳng trên trang chính: trang vẽ lại (khung này bị thay) vẫn không mất
+  var sc=D.createElement('script'); sc.textContent=__ENGINE__; D.head.appendChild(sc);
 }
-var T=P.__sxTour, cur=LS.getItem('sxTour');
-if(CFG.start){ if(!T.active||CFG.start!==T.startId){T.startId=CFG.start; T.show(0);} }
-else if(cur!==null){ if(!T.active) T.show(+cur); }
-else if(CFG.auto && !LS.getItem('sxTourSeen_'+CFG.ver) && !T.active){ T.show(0); }
+P.__sxTour.kick(CFG);
 })();
 </script>
 """
@@ -192,4 +198,4 @@ def chen(S, sec):
         save_settings(S)
     cfg = dict(steps=STEPS, cur=sec, ver=HD_VER, start=st.session_state.pop("hd_start", ""),
                auto=sec == "home" and S.get("huong_dan_da_xem") != HD_VER)
-    components.html(_JS.replace("__CFG__", json.dumps(cfg, ensure_ascii=False)), height=0)
+    components.html(_JS.replace("__ENGINE__", json.dumps(_ENGINE)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False)), height=0)
