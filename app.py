@@ -819,6 +819,9 @@ else:  # trong khu làm việc: nút quay lại (hoặc nhấn Esc) + tiêu đ�
     _hh[1].markdown(ui.nav_css(_sec) + ui.hero_html(_sec, SEC_TITLES[_sec]), unsafe_allow_html=True)
     _pc, _gc, _ac, _tc = _hh[2], _hh[3], _hh[4], _hh[5]
 from core import huong_dan
+if not hasattr(huong_dan, "chen"):  # app đang chạy còn giữ bản cũ trong bộ nhớ (vừa cập nhật file): nạp lại
+    import importlib
+    huong_dan = importlib.reload(huong_dan)
 if _gc.button("Hướng dẫn", icon=":material/school:", key="top_guide", width="stretch",
               help="Xem hướng dẫn từng khu: làm tối nền, chỉ đúng chỗ cần bấm"):
     huong_dan.mo()
