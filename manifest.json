@@ -1,6 +1,6 @@
 {
  "version": "2.14.2",
- "built_at": "2026-12-11T08:32:45Z",
+ "built_at": "2026-12-12T06:43:04Z",
  "notes": "- **Vườn Shopee và Vườn YouTube** làm y như TikTok: 4 tab Đăng video, Duyệt & xác nhận (xếp lịch giờ vàng, đổi ảnh bìa, thao tác hàng loạt), Hàng chờ, Tài khoản & cài đặt. Mỗi tài khoản có sẵn thư mục CHƯA UP, ĐÃ UP, VIDEO LỖI; video lấy riêng hoặc dùng chung với kênh TikTok.\n- **Shopee hẹn giờ ngay trên Shopee**: video đã xác nhận được tải lên sớm (chạy ngầm) và hẹn giờ trên Shopee, tới giờ Shopee tự đăng. Phút làm tròn theo bước 5.\n- YouTube Shorts: tự điền tiêu đề, mô tả, chọn \"không dành cho trẻ em\", tự tắt bảng \"Tải lại trang web?\". Soạn sẵn giữ tab mở chờ bác bấm Đăng.",
  "files": [
   {
@@ -45,8 +45,8 @@
   },
   {
    "path": "GHI_CHU_PHIEN_BAN.md",
-   "sha256": "f440706c27cad6e9b629a30e856171c4fcf9c594ba2df5b55022d6e99ec1acd9",
-   "size": 69922
+   "sha256": "a28bf0d33d83f32eea8b24c293b2822fd101b2937a1493555da98bb8f82ce5ed",
+   "size": 70234
   },
   {
    "path": "HUONG_DAN.md",
@@ -420,8 +420,8 @@
   },
   {
    "path": "core/tu_dong.py",
-   "sha256": "484d8c470cec8a5e556a9f61c2d7b0ee60333c8d82b5c52b119048ad19433f29",
-   "size": 43395
+   "sha256": "e3211e7753e7e6aa59ad19a0d04d7e3c318ea274e1c819a78a54dc23f463581b",
+   "size": 43952
   },
   {
    "path": "core/tu_dong_ui.py",
@@ -495,8 +495,8 @@
   },
   {
    "path": "runner.py",
-   "sha256": "dcc1f48abf32460b3e192ec1e02cf6abb47904a783a07d8eca9fa581a3dace1f",
-   "size": 41406
+   "sha256": "8ab60f78f387f2108bdd3b9f5edb55f286f98c40bf6cf8a72cab31c7ef51aae0",
+   "size": 41950
   },
   {
    "path": "tao_manifest.py",
