@@ -7,27 +7,31 @@ Code nằm ở: `core/douyin.py` (Douyin), `core/reup.py` (xử lý video), `cor
 ## Quy trình
 
 1. **Tìm video** (tab Tìm video)
-   - Gõ từ khóa tiếng Việt. Tool dịch sang tiếng Trung, mở Douyin trong một cửa sổ Chrome đặt ngoài màn hình
-     (chạy ẩn), gom video rồi chấm điểm.
+   - Gõ từ khóa tiếng Việt, chọn số video, độ dài tối đa và **khung hình**: Tất cả, Dọc 9:16 hoặc Ngang 16:9.
+   - Tool dịch từ khóa sang tiếng Trung, mở Douyin trong một cửa sổ Chrome đặt ngoài màn hình (chạy ẩn), gom
+     video rồi chấm điểm.
    - Điểm 100 = tương tác 50 + hợp ngách nông nghiệp 30 + dễ làm lại 20.
-   - Video đã đưa vào hàng làm hoặc đã làm xong **không hiện trong kết quả nữa**. Tool tìm dư ra để video mới
-     lấp chỗ trống. Muốn xem lại thì bật nút "Hiện N video đã chọn / đã làm trước đó".
+   - Bấm nút **Chọn** dưới mỗi video (nút sáng lên "✓ Đã chọn"), rồi bấm **Làm N video đã chọn**. Video được đưa
+     vào tab Tiến trình và máy bắt đầu làm luôn. Máy đang bận thì video xếp hàng, nên chọn thêm lúc nào cũng được.
+   - Video đã làm **không hiện trong kết quả nữa**, video mới lấp chỗ. Muốn xem lại thì bật nút
+     "Hiện N video đã chọn / đã làm trước đó".
    - Không có tài khoản Douyin: dán link `v.douyin.com/...` vào ô bên phải.
-2. **Hàng làm**: chọn chế độ duyệt ở đầu tab.
-   - **Xem & sửa bản dịch trước** (mặc định): mỗi video được tải, dò chữ, nghe, dịch xong thì dừng ở trạng thái
-     "Chờ bác xem & duyệt".
-     - Bấm **Duyệt & xuất** nếu bản dịch ổn.
-     - Bấm **Xem & sửa** để mở bảng sửa, có video gốc bên cạnh để đối chiếu, rồi bấm "Lưu & duyệt, xuất video".
-     - Bấm **Duyệt hết & xuất** để duyệt tất cả video đang chờ một lần.
-   - **Tự duyệt, làm thẳng tới xong**: dịch xong tool lồng tiếng và xuất luôn, không chờ bác.
-   - Máy đang bận vẫn bấm được: video chuyển sang "Đã xếp hàng" / "Đã duyệt", máy làm xong video đang chạy
-     thì tự làm tiếp. Chế độ duyệt đổi giữa chừng thì áp dụng ngay cho video kế tiếp.
-   - Tắt app giữa chừng: video đang làm trở về "Chờ làm", video đã duyệt trở về "Chờ duyệt".
+2. **Tiến trình** (tên cũ: Hàng làm)
+   - Mặc định: dịch xong, mỗi video dừng ở trạng thái "Chờ bác xem & duyệt".
+     - Bấm **Duyệt sub** để mở bảng sửa, có video gốc bên cạnh để đối chiếu, rồi bấm **Lồng tiếng & xuất**.
+     - Bấm **Xuất luôn** nếu không cần sửa.
+     - Nếu chia câu sai thì bấm **Làm lại từ đầu**.
+   - Nút gạt **Không cần duyệt sub, làm xong luôn** chỉ cần bật 1 lần. Từ đó video nào đưa vào tiến trình, app
+     làm thẳng tới xong. Lúc bật, các video đang chờ duyệt cũng được làm luôn.
+   - Tắt app giữa chừng: video đang làm trở về "Chờ làm".
 3. **Lồng tiếng và xuất**
    - Giọng dùng chung với Xưởng Dựng Phim: Vbee, ElevenLabs, Giọng của tôi (OmniVoice), Miễn phí.
    - Giọng đang chọn lỗi thì video đó chuyển sang giọng miễn phí. Câu nào vẫn lỗi thì bỏ giọng câu đó nhưng giữ
      phụ đề.
-4. **Video xong**: file MP4 nằm trong `data/reup/ket_qua`.
+4. **Video xong**
+   - Mỗi hàng có 6 video. Mỗi video có nút **Tải xuống**; có nút **Tải hết về** để tải tất cả.
+   - Video được chép vào `<thư mục gốc>\REUP DOUYIN`; trên máy anh Sơn là `D:\SONIX_UP_VIDEO\REUP DOUYIN`.
+   - Nút gạt **Xong tự tải về** (mặc định bật): video làm xong tự chép vào thư mục đó.
 
 ## Lỗi đã gặp và cách sửa
 
@@ -41,9 +45,11 @@ Code nằm ở: `core/douyin.py` (Douyin), `core/reup.py` (xử lý video), `cor
 | "对水30斤" dịch thành "Pha 15 **ký** nước" | AI đổi cân Trung Quốc ra ký nhưng quên nước tính bằng lít | Thêm luật: nước đổi ra lít ("pha 15 lít nước") |
 | "牙虫红蜘猪" dịch thành "Sâu, nhện đỏ, **bọ trĩ**" (tự thêm bọ trĩ) | Bộ nghe tiếng viết sai chữ đồng âm (牙虫 = 蚜虫 rệp, 红蜘猪 = 红蜘蛛 nhện đỏ); AI đoán thêm | Thêm danh sách chữ đồng âm hay sai vào lệnh dịch; cấm thêm sâu bệnh không có trong câu gốc |
 | Vbee hết lượt ký tự; giọng miễn phí thỉnh thoảng không trả tiếng | Lỗi phía dịch vụ | Tự chuyển giọng; câu lỗi thì giữ phụ đề, không hỏng cả video |
+| Chữ "Gốc: ..." lọt ra phía trên các thẻ kết quả | Mô tả gốc có dấu xuống dòng làm vỡ khung HTML | Bỏ dấu xuống dòng trong phần mô tả hiện khi đưa chuột lên thẻ |
+| Đang làm 3 video thì không chọn thêm được | Nút bị khóa khi máy đang chạy | Video chọn thêm được xếp hàng, máy làm tiếp sau video đang chạy |
 | Nghe tiếng trên video tiếng Việt bị treo vài phút | Ép ngôn ngữ là tiếng Trung | Để bộ nghe tự nhận ngôn ngữ (khoảng 5 giây) |
 
-**Lưu ý:** video dịch trước bản sửa này vẫn giữ bản dịch cũ. Mở **Xem & sửa** rồi bấm **Làm lại từ đầu** để
+**Lưu ý:** video dịch trước bản sửa này vẫn giữ bản dịch cũ. Bấm **Duyệt sub** rồi bấm **Làm lại từ đầu** để
 nghe, chia câu và dịch lại theo cách mới.
 
 ## Còn phải theo dõi

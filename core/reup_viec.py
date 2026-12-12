@@ -23,7 +23,7 @@ def chay(kind: str, cfg: dict, S: dict, log):
         gom, loi = {}, None
         for t in ds_tu:
             try:
-                for it in douyin.tim(t, n=max(10, n // len(ds_tu)) + min(30, len(da_lam)), log=log):
+                for it in douyin.tim(t, n=max(10, n // len(ds_tu)) * (2 if cfg.get("khung") in ("doc", "ngang") else 1) + min(30, len(da_lam)), log=log):
                     gom.setdefault(it["id"], it)
             except douyin.CanXacNhan as e:  # 1 từ khóa lỗi: bỏ qua, giữ kết quả các từ khóa khác
                 log(f"«{t}»: {e}")
@@ -33,6 +33,10 @@ def chay(kind: str, cfg: dict, S: dict, log):
         ds = [x for x in gom.values() if x["id"] not in da_lam]
         if len(ds) < len(gom):
             log(f"Bỏ {len(gom) - len(ds)} video bác đã chọn / đã làm trước đó.")
+        if cfg.get("khung") in ("doc", "ngang"):
+            truoc = len(ds)
+            ds = [x for x in ds if reup.khung_hinh(x) in (cfg["khung"], "")]
+            log(f"Lọc khung hình {'dọc 9:16' if cfg['khung'] == 'doc' else 'ngang 16:9'}: còn {len(ds)}/{truoc} video.")
         if cfg.get("giay_max"):
             ds = [x for x in ds if not x.get("giay") or x["giay"] <= float(cfg["giay_max"])]
         log(f"Chấm điểm {len(ds)} video...")
@@ -54,7 +58,7 @@ def chay(kind: str, cfg: dict, S: dict, log):
         _anh_bia(ds, log)
         for it in ds:
             reup.them_viec(it)
-        log(f"Đã đưa {len(ds)} video vào hàng làm.")
+        log(f"Đã đưa {len(ds)} video vào tiến trình.")
         if cfg.get("lam_luon"):
             chay("reup_lam", {"ids": [x["id"] for x in ds]}, S, log)
         return

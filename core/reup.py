@@ -41,13 +41,44 @@ MAC_DINH = {
     "reup_phong_to": 0,          # % phóng to video (đổi khung hình so với bản gốc)
     "reup_lat": False,           # lật gương trái/phải
     "reup_xung_ho": "em - bác",
-    "reup_dung_sua": True,       # dịch xong dừng lại cho bác sửa bản dịch rồi mới lồng tiếng
+    "reup_dung_sua": True,       # dịch xong dừng lại cho bác duyệt sub rồi mới lồng tiếng
+    "reup_tu_luu": True,         # video xong tự chép vào <thư mục gốc>\REUP DOUYIN
 }
 
 
 def cai(S: dict, k: str):
     v = S.get(k)
     return MAC_DINH.get(k) if v is None or v == "" else v
+
+
+def thu_muc_luu(S: dict) -> Path:
+    """Thư mục lưu video reup: <thư mục gốc Sonix Up Video>/REUP DOUYIN (vd D:/SONIX_UP_VIDEO/REUP DOUYIN)."""
+    from core.channels import default_root
+    return Path(S.get("root_folder") or default_root()) / "REUP DOUYIN"
+
+
+def luu_ve(v: dict, S: dict) -> Path:
+    """Chép video xong vào thư mục lưu. Trả về đường dẫn file đã chép."""
+    import shutil
+    src = Path(v["ra"])
+    d = thu_muc_luu(S)
+    d.mkdir(parents=True, exist_ok=True)
+    dst = d / src.name
+    if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+        shutil.copy2(src, dst)
+    vv = doc_viec(v["id"]) or v
+    vv["da_tai"] = str(dst)
+    ghi_viec(vv)
+    v["da_tai"] = str(dst)
+    return dst
+
+
+def khung_hinh(x: dict) -> str:
+    """'doc' (9:16), 'ngang' (16:9) hoặc '' nếu không rõ."""
+    c, r = x.get("cao") or 0, x.get("rong") or 0
+    if not c or not r:
+        return ""
+    return "doc" if c > r * 1.1 else "ngang" if r > c * 1.1 else "vuong"
 
 
 def _run(args, **kw):
@@ -710,7 +741,7 @@ def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
             if cai(load_settings(), "reup_dung_sua"):  # đọc lại lúc này: bác đổi chế độ duyệt giữa chừng vẫn ăn
                 v["trang_thai"] = "sua"
                 ghi_viec(v)
-                log("Dịch xong: chờ bác xem & duyệt bản dịch (tab Hàng làm).")
+                log("Dịch xong: chờ bác xem & duyệt bản dịch (tab Tiến trình).")
                 return v
         dur = probe(str(goc)).get("duration") or 0
         log("   Lồng tiếng...")
@@ -725,6 +756,11 @@ def lam(vid: str, S: dict, log=print, tu_buoc: str = "") -> dict:
         v["ra"], v["trang_thai"], v["xong_luc"] = str(out), "xong", time.time()
         ghi_viec(v)
         log(f"XONG: {out}")
+        if cai(S, "reup_tu_luu"):
+            try:
+                log(f"   Đã lưu vào {luu_ve(v, S)}")
+            except Exception as e:
+                log(f"   (Không chép được vào thư mục lưu: {str(e)[:150]})")
     except BaseException as e:
         v["trang_thai"], v["loi"] = "loi", str(e)[:400] or "Đã hủy giữa chừng"
         ghi_viec(v)
