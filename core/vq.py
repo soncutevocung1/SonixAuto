@@ -660,7 +660,16 @@ def _dang_youtube(page, a, job, che_do, res, hen=None):
             pass
         time.sleep(4)
     done.click(timeout=20000)
-    _pause(5, 8)
+    _pause(4, 6)
+    for _ in range(3):  # bảng «Chúng tôi vẫn đang kiểm tra nội dung…» / «Đã lên lịch video»: bấm Đã hiểu / Đóng
+        try:
+            nut = page.get_by_role("button", name=re.compile(r"^\s*(Đã hiểu|Got it|Đóng|Close)\s*$", re.I)).first
+            if not nut.is_visible():
+                break
+            nut.click(timeout=5000)
+            _pause(2, 3)
+        except Exception:
+            break
     _shot(page, "youtube", a["name"], "4_xong")
     res["ok"] = True
     res["hen"] = bool(hen)
