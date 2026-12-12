@@ -935,7 +935,7 @@ def chay_den_gio(S, log=print):
             elif not r["ok"] and "giờ hẹn" in r["loi"]:  # kênh không nhận giờ hẹn -> để tới giờ đăng thẳng
                 db.update_job(j["id"], status="vq_cho", result=f"Không hẹn được trên {ten}: " + r["loi"] + " → tới giờ tool đăng thẳng.")
             log("  " + (f"✔ đã hẹn trên {ten}" if r["ok"] else "✖ " + r["loi"]))
-            return
+            return j, r
         if now < t:
             continue
         if (now - t).total_seconds() > QUA_HAN_PHUT * 60:
@@ -953,4 +953,16 @@ def chay_den_gio(S, log=print):
         if not r["ok"] and "hết lượt tải" in r["loi"]:
             _cho_luot(j)
         log("  " + ("✔ đã đăng" if r["ok"] else "✖ " + r["loi"]))
-        return
+        return j, r
+    return None
+
+
+def nhan_trang_thai(j) -> str:
+    """Trạng thái dễ hiểu cho thông báo Telegram."""
+    ten = PF.get(j.get("platform"), {}).get("ten", "")
+    st_ = j.get("status")
+    if st_ == "vq_hen":
+        return f"Đã tải lên và hẹn giờ trên {ten} ({ten} tự đăng)"
+    if st_ == "vq_xong":
+        return f"Đã đăng lên {ten}"
+    return str(j.get("result") or st_ or "")[:120]

@@ -108,8 +108,10 @@ def find_chat(settings, code):
 def _caption(app, kind, title, body) -> str:
     head = f"[{APPS.get(app, app)}] {KINDS.get(kind, kind)}"
     host = socket.gethostname()
-    txt = f"<b>{_esc(head)}</b>\n<b>{_esc(title)}</b>\n{_esc(body)}\n<i>Máy {_esc(host)} · {time.strftime('%H:%M %d/%m/%Y')}</i>"
-    return txt[:1020]
+    body = str(body or "")
+    if len(body) > 3500:  # cắt phần nội dung, giữ nguyên thẻ đóng mở để Telegram đọc được
+        body = body[:3500] + "\n... (còn nữa, xem trong app)"
+    return f"<b>{_esc(head)}</b>\n<b>{_esc(title)}</b>\n{_esc(body)}\n<i>Máy {_esc(host)} · {time.strftime('%H:%M %d/%m/%Y')}</i>"
 
 
 def _esc(s) -> str:
@@ -117,7 +119,12 @@ def _esc(s) -> str:
 
 
 def send_to(token, chat_id, app, kind, title, body="", photos=(), video=None, document=None, raw_caption=None):
-    cap = raw_caption or _caption(app, kind, title, body)
+    full = raw_caption or _caption(app, kind, title, body)
+    # chú thích ảnh/video tối đa 1024 ký tự: tin dài thì ảnh mang dòng đầu, nội dung đầy đủ gửi riêng thành tin chữ
+    con_lai = None
+    cap = full
+    if len(full) > 1000 and (photos or video or document):
+        cap, con_lai = _esc(f"[{APPS.get(app, app)}] {KINDS.get(kind, kind)}: {title}")[:1000], full
     photos = [p for p in photos if p and Path(p).exists()][:5]
     if len(photos) > 1:
         media, files = [], {}
@@ -144,8 +151,10 @@ def send_to(token, chat_id, app, kind, title, body="", photos=(), video=None, do
             _call(token, "sendDocument", {"chat_id": chat_id, "caption": cap or "Gói nhật ký", "parse_mode": "HTML"},
                   {"document": f}, timeout=300)
         cap = None
+    if con_lai:
+        cap = con_lai
     if cap:
-        _call(token, "sendMessage", {"chat_id": chat_id, "text": cap, "parse_mode": "HTML",
+        _call(token, "sendMessage", {"chat_id": chat_id, "text": cap[:4096], "parse_mode": "HTML",
                                      "disable_web_page_preview": "true"})
 
 

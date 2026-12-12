@@ -1345,6 +1345,22 @@ def _picker(S):
         st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
     else:
         st.info("Chưa thấy Fanpage nào. Vào 1 tài khoản có quản lý Trang, bấm **Đọc thử** là Trang hiện ở đây.")
+    _head("Đăng Reels lên Fanpage", 0, "#ec4899", "#f59e0b")
+    st.caption("Trang đã có mã kết nối: tool tự đăng và hẹn giờ Reels trên Facebook. Bấm thẻ để vào Đăng video · Duyệt & xác nhận · Hàng chờ · Tài khoản & cài đặt.")
+    ready = [p for p in fbq.pages(S) if p.get("token") and str(p.get("page_id", "")).isdigit()]
+    if ready:
+        cards = ""
+        for i, p in enumerate(ready):
+            rows = db.list_jobs(["draft", "pending", "scheduled_fb", "error"], "facebook", p["name"])
+            cho = sum(1 for j in rows if j.get("status") == "draft")
+            hen = sum(1 for j in rows if j.get("status") in ("pending", "scheduled_fb"))
+            loi = sum(1 for j in rows if j.get("status") == "error")
+            sub = "🟢 Đã kết nối" + (" · thư mục " + __import__("html").escape(p["folder"]) if p.get("folder") else " · chưa chọn thư mục video")
+            cards += _card(f"?go=facebook&fb={quote('r:' + p['name'])}", i + 4, p["name"], sub,
+                           [(cho, "Chờ duyệt"), (hen, "Đã lên lịch"), (loi, "Lỗi")])
+        st.markdown(f'<div class="fbc-grid">{cards}</div>', unsafe_allow_html=True)
+    with st.expander("➕ Kết nối thêm Fanpage để đăng Reels", expanded=not ready):
+        _connect(S)
     tail = _last_log()
     if tail:
         with st.expander("Nhật ký việc nền gần nhất"):
@@ -1637,6 +1653,10 @@ def render(S):
         _account(S, v[2:])
     elif v.startswith("p:"):
         _page_view(S, v[2:])
+    elif v.startswith("r:"):
+        _back("Chọn Fanpage khác")
+        _head(f"Đăng Reels: {v[2:]}", 0, "#ec4899", "#f59e0b")
+        _reels_fanpage(S, v[2:])
     else:
         _picker(S)
 

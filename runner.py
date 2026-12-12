@@ -78,53 +78,92 @@ def runner_alive() -> bool:
         return False
 
 
-# ---------- thông báo Telegram: 1 báo cáo / phiên đăng (không báo từng video) ----------
+# ---------- thông báo Telegram: 1 báo cáo / vòng đăng, chi tiết từng Vườn · tài khoản · video ----------
 _PHIEN = {"ok": [], "loi": [], "start": 0.0}
+VUON = {"tiktok": "🎵 Vườn TikTok", "facebook": "📘 Vườn Facebook", "shopee": "🛍 Vườn Shopee", "youtube": "▶️ Vườn YouTube"}
+
+
+def _tg_muc(job, trang_thai, ghi_chu=""):
+    """1 dòng chi tiết của 1 video: Vườn, tài khoản, tên video, giờ đăng/hẹn, trạng thái."""
+    cap = (job.get("caption") or "").strip().splitlines()
+    ten = ((job.get("cart_name") if job.get("platform") in ("shopee", "youtube") else "") or (cap[0] if cap else "") or Path(job.get("video_path") or "").stem).strip()
+    gio = ""
+    if job.get("scheduled_at"):
+        try:
+            gio = datetime.strptime(job["scheduled_at"], db.TIME_FMT).strftime("%H:%M %d/%m")
+        except Exception:
+            gio = str(job["scheduled_at"])
+    return {"nen": (job.get("platform") or "tiktok").lower(), "kenh": job.get("channel") or "?",
+            "file": Path(job.get("video_path") or "").name, "ten": ten[:60], "gio": gio,
+            "tt": trang_thai, "ghi": str(ghi_chu or "")[:220], "luc": datetime.now().strftime("%H:%M")}
 
 
 def tg_su_co(job, title, err, since=None):
-    """Ghi lại sự cố của video này vào báo cáo phiên (kèm ảnh chụp lỗi, video quay màn hình)."""
+    """Ghi lại sự cố của video này vào báo cáo (kèm ảnh chụp lỗi, video quay màn hình)."""
     try:
-        _PHIEN["loi"].append({"kenh": job.get("channel"), "file": Path(job.get("video_path") or "").name,
-                              "loai": title, "loi": str(err)[:300],
-                              "anh": telegram.latest_shot(since or time.time() - 600),
-                              "video": telegram.recorded_video(job.get("id")) if job.get("id") else None})
+        m = _tg_muc(job, title, err)
+        m.update(anh=telegram.latest_shot(since or time.time() - 600),
+                 video=telegram.recorded_video(job.get("id")) if job.get("id") else None)
+        _PHIEN["loi"].append(m)
     except Exception:
         pass
 
 
-def tg_xong(job, note):
-    _PHIEN["ok"].append({"kenh": job.get("channel"), "nen": (job.get("platform") or "tiktok").upper()})
+def tg_xong(job, note, trang_thai=None):
+    try:
+        tt = trang_thai or str(note or "").split(":")[0].strip() or db.STATUS_LABELS.get(job.get("status") or "", "")
+        _PHIEN["ok"].append(_tg_muc(job, tt))
+    except Exception:
+        pass
+
+
+def _tg_noi_dung(ok, loi, late):
+    """Chia theo Vườn → tài khoản → từng video (giờ · tên · trạng thái)."""
+    from collections import OrderedDict
+    nhom = OrderedDict()
+    for x in ok:
+        nhom.setdefault(x["nen"], OrderedDict()).setdefault(x["kenh"], []).append(("✅", x))
+    for x in loi:
+        nhom.setdefault(x["nen"], OrderedDict()).setdefault(x["kenh"], []).append(("❌", x))
+    lines = []
+    for nen in sorted(nhom, key=lambda k: list(VUON).index(k) if k in VUON else 9):
+        kenhs = nhom[nen]
+        so_ok = sum(1 for v in kenhs.values() for d, _ in v if d == "✅")
+        so_loi = sum(len(v) for v in kenhs.values()) - so_ok
+        lines.append(f"\n{VUON.get(nen, nen.upper())}: ✅ {so_ok}" + (f" · ❌ {so_loi}" if so_loi else ""))
+        for kenh, ds in kenhs.items():
+            lines.append(f"👤 {kenh}")
+            for dau, x in ds[:8]:
+                gio = f"{x['gio']} · " if x["gio"] else ""
+                lines.append(f"  {dau} {gio}{x['ten']}")
+                lines.append(f"      ↳ {x['tt']}" + (f" (lúc {x['luc']})" if x.get("luc") else ""))
+                if dau == "❌" and x.get("ghi"):
+                    lines.append(f"      Lý do: {x['ghi'][:160]}")
+            if len(ds) > 8:
+                lines.append(f"  ... và {len(ds) - 8} video khác (xem tab Hàng chờ)")
+    if late:
+        lines.append(f"\n⏰ {len(late)} video lỡ giờ đăng, chờ bác chọn trong app (dời khung sau / đăng bù)")
+    return lines
 
 
 def tg_bao_cao_phien(late=()):
-    """Cuối mỗi phiên đăng: gửi 1 tin tổng hợp. Có lỗi -> loại 'sự cố' (kèm ảnh + video); êm -> loại 'đã xong'."""
+    """Cuối mỗi vòng đăng: gửi 1 tin tổng hợp chi tiết. Có lỗi -> loại 'sự cố' (kèm ảnh + video); êm -> 'đã xong'."""
     ok, loi = _PHIEN["ok"], _PHIEN["loi"]
     if not ok and not loi and not late:
         return
     try:
-        from collections import Counter
         n = len(ok) + len(loi)
-        lines = [f"Phiên {datetime.fromtimestamp(_PHIEN['start']):%H:%M}–{datetime.now():%H:%M}: {n} video"]
-        if ok:
-            by = Counter(f"{x['kenh']} ({x['nen']})" for x in ok)
-            lines.append(f"✔ Thành công {len(ok)}: " + ", ".join(f"{k} {v}" for k, v in by.items()))
-        if loi:
-            lines.append(f"✖ Có vấn đề {len(loi)}:")
-            lines += [f"- {x['kenh']} · {x['file']}: {x['loai']}. {x['loi'][:140]}" for x in loi[:8]]
-            if len(loi) > 8:
-                lines.append(f"... và {len(loi) - 8} video khác (xem tab Hàng chờ)")
-        if late:
-            lines.append(f"⏰ {len(late)} video lỡ giờ đăng, chờ bác chọn trong app (dời khung sau / đăng bù)")
+        dau = [f"🕒 Vòng đăng {datetime.fromtimestamp(_PHIEN['start'] or time.time()):%H:%M}–{datetime.now():%H:%M} · {n} video"
+               + f" · ✅ {len(ok)}" + (f" · ❌ {len(loi)}" if loi else "")]
         bad = bool(loi or late)
-        title = "Báo cáo phiên đăng" + (": cần bác xem lại" if bad else ": tất cả ổn")
-        telegram.notify("up", "su_co" if bad else "xong", title, "\n".join(lines),
+        title = "Báo cáo đăng video" + (": cần bác xem lại" if bad else ": tất cả ổn")
+        telegram.notify("up", "su_co" if bad else "xong", title, "\n".join(dau + _tg_noi_dung(ok, loi, late)),
                         photos=[x["anh"] for x in loi if x.get("anh")][:3],
                         video=next((x["video"] for x in loi if x.get("video")), None))
     except Exception as e:
         log(f"  ! Không gửi được báo cáo Telegram: {telegram._safe(e)[:150]}")
     finally:
-        _PHIEN.update(ok=[], loi=[])
+        _PHIEN.update(ok=[], loi=[], start=time.time())
 
 
 _UPD_AT = 0.0
@@ -405,13 +444,15 @@ def run_fb_stories(settings, now):
             log(f"  ✖ FB Tin lỗi: {facebook.safe(e)}")
 
 
-def run_once():
-    _PHIEN.update(ok=[], loi=[], start=time.time())
+def run_once(bao_cao=True):
+    if not _PHIEN["start"]:
+        _PHIEN["start"] = time.time()
     try:
         _run_once()
     finally:
-        tg_bao_cao_phien(_LATE)
-        _LATE.clear()
+        if bao_cao:
+            tg_bao_cao_phien(_LATE)
+            _LATE.clear()
 
 
 _LATE = []
@@ -755,7 +796,7 @@ def main():
     while True:
         heartbeat()
         try:
-            run_once()
+            run_once(bao_cao=False)  # báo cáo Telegram gửi 1 lần ở cuối vòng (gồm cả Shopee / YouTube)
         except Exception as e:
             log(f"! Lỗi vòng lặp: {e}")
         try:  # tự cập nhật nhanh thông báo + tin nhắn Facebook của các nick đã đăng nhập
@@ -781,9 +822,23 @@ def main():
             log(f"! Lỗi bài hẹn giờ Facebook: {e}")
         try:  # video Shopee / YouTube đã duyệt, tới giờ thì đăng
             from core import vq
-            vq.chay_den_gio(load_settings(), log)
+            kq = vq.chay_den_gio(load_settings(), log)
+            if kq:
+                job, r = kq
+                job = db.get_job(job["id"]) or job
+                if r.get("ok"):
+                    tg_xong(job, "", trang_thai=vq.nhan_trang_thai(job))
+                elif "hết lượt tải" in (r.get("loi") or ""):
+                    tg_su_co(job, f"Kênh {vq.PF[job['platform']]['ten']} hết lượt tải lên hôm nay, tool tự thử lại sau {vq.HET_LUOT_GIO} tiếng", r["loi"])
+                else:
+                    tg_su_co(job, f"Đăng {vq.PF[job['platform']]['ten']} lỗi", r.get("loi"))
         except Exception as e:
             log(f"! Lỗi đăng Shopee/YouTube: {e}")
+        try:
+            tg_bao_cao_phien(_LATE)
+            _LATE.clear()
+        except Exception as e:
+            log(f"! Lỗi báo cáo Telegram: {e}")
         for _ in range(4):
             if stop_flag.exists():  # người dùng bấm "Tắt hẳn tool" trong giao diện
                 stop_flag.unlink(missing_ok=True)
