@@ -19,10 +19,16 @@ def chay(kind: str, cfg: dict, S: dict, log):
         n = int(cfg.get("n") or 30)
         ds_tu = reup.tu_khoa_trung(tu, S)
         log(f"Từ khóa tìm trên Douyin: {', '.join(ds_tu)}")
-        gom = {}
+        gom, loi = {}, None
         for t in ds_tu:
-            for it in douyin.tim(t, n=max(10, n // len(ds_tu)), log=log):
-                gom.setdefault(it["id"], it)
+            try:
+                for it in douyin.tim(t, n=max(10, n // len(ds_tu)), log=log):
+                    gom.setdefault(it["id"], it)
+            except douyin.CanXacNhan as e:  # 1 từ khóa lỗi: bỏ qua, giữ kết quả các từ khóa khác
+                log(f"«{t}»: {e}")
+                loi = e
+        if not gom:
+            raise loi or RuntimeError("Không tìm thấy video nào.")
         ds = list(gom.values())
         if cfg.get("giay_max"):
             ds = [x for x in ds if not x.get("giay") or x["giay"] <= float(cfg["giay_max"])]
