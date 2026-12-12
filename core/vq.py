@@ -675,7 +675,8 @@ def _yt_tinh_trang(page) -> str:
 
 def _dang_youtube(page, a, job, che_do, res, hen=None):
     title = (job.get("cart_name") or "").strip()
-    if che_do != "soan" and _mo_ban_nhap(page, a, title):
+    co_nhap = "bản nháp" in str(job.get("result") or "").lower()
+    if che_do != "soan" and co_nhap and _mo_ban_nhap(page, a, title):
         res["nhap"] = True  # đã có bản nháp: mở ra đăng tiếp, không tải lại
         _shot(page, "youtube", a["name"], "2_chi_tiet")
     else:
@@ -698,18 +699,18 @@ def _dang_youtube(page, a, job, che_do, res, hen=None):
         res["ok"] = True
         return
     done = page.locator("#done-button").first
-    end = time.time() + (600 if hen else YT_CHO_KIEM_TRA * 60)
+    end = time.time() + YT_CHO_KIEM_TRA * 60
     xong = False
-    while time.time() < end:  # đăng thẳng: chờ nút Đăng sáng VÀ YouTube báo «Đã kiểm tra xong, không phát hiện vấn đề»
+    while time.time() < end:  # chờ nút sáng VÀ YouTube báo «Đã kiểm tra xong, không phát hiện vấn đề» rồi mới bấm Đăng / Lên lịch
         try:
             sang = done.get_attribute("aria-disabled") in (None, "false") and not done.get_attribute("disabled")
         except Exception:
             sang = False
         tt = _yt_tinh_trang(page)
-        if not hen and YT_VAN_DE.search(tt):
+        if YT_VAN_DE.search(tt):
             raise VqError("YouTube phát hiện vấn đề với video (ví dụ bản quyền). Tool không đăng, video để ở bản nháp. "
                           "Bác mở YouTube Studio xem chi tiết rồi tự quyết.")
-        if sang and (hen or YT_XONG.search(tt)):
+        if sang and YT_XONG.search(tt):
             xong = True
             break
         time.sleep(5)
@@ -741,6 +742,8 @@ _NUT_TAI = re.compile(r"Đăng video|Tải video|Tải lên|Tạo video|Đăng t
 SHOPEE_UP = "https://banhang.shopee.vn/creator-center/video-upload/upload"
 SHOPEE_MAX = 150  # Shopee: tiêu đề + hashtag tối đa 150 ký tự
 SHOPEE_HEN_NGAY = 7  # hẹn lịch trước tối đa bao nhiêu ngày (xa hơn thì để tới gần mới tải lên)
+YT_HEN_NGAY = 3  # YouTube: tải lên + hẹn trước 3 ngày (đủ cho Chủ nhật / ngày lễ tắt máy)
+HEN_NGAY = {"shopee": SHOPEE_HEN_NGAY, "youtube": YT_HEN_NGAY}
 SHOPEE_HEN_SOM = 20  # còn ít hơn 20 phút thì đăng ngay, không hẹn
 
 
@@ -958,6 +961,65 @@ def _cho_luot(j):
                   result=f"{HET_LUOT}: {PF[j['platform']]['ten']} báo đã hết lượt tải video trong ngày. Tool tự thử lại sau {HET_LUOT_GIO} tiếng.")
 
 
+def doi_lich_lo(now=None, log=print) -> int:
+    """Máy tắt / mở muộn làm lỡ giờ đăng: dời cả hàng chờ của kênh đó lùi lại, giữ thứ tự, để ngày nào cũng có video.
+    - Hôm nay kênh chưa có video nào -> video lỡ giờ đăng bù ngay (khung giờ sau trong ngày).
+    - Hôm nay đã có video -> qua ngày mai. Các video sau lùi theo cùng số ngày."""
+    now = now or datetime.now()
+    hom = now.date()
+    nhom = {}
+    for j in db.list_jobs(["vq_cho", "vq_lo"]):
+        if j.get("platform") in PF and j.get("scheduled_at"):
+            nhom.setdefault((j["platform"], j["channel"]), []).append(j)
+    n = 0
+    for (pf, ch), js in nhom.items():
+        js.sort(key=lambda x: x["scheduled_at"])
+        dau = js[0]
+        t0 = datetime.strptime(dau["scheduled_at"], FMT)
+        if dau["status"] == "vq_cho":
+            if t0 > now - timedelta(minutes=QUA_HAN_PHUT if pf != "youtube" else 30):
+                continue
+            if str(dau.get("result") or "").startswith(YT_CHUA_XONG) and str(dau.get("updated_at") or "") >= (now - timedelta(hours=1)).strftime(FMT):
+                continue  # đang chờ YouTube kiểm tra, không phải lỡ giờ
+        with db.conn() as c:  # ngày đã có video của kênh: đã đăng hôm nay hoặc đã hẹn sẵn trên kênh
+            co = {r[0][:10] for r in c.execute("SELECT updated_at FROM jobs WHERE platform=? AND channel=? AND status='vq_xong' AND updated_at LIKE ?",
+                                               (pf, ch, hom.strftime("%Y-%m-%d") + "%"))}
+            co |= {r[0][:10] for r in c.execute("SELECT scheduled_at FROM jobs WHERE platform=? AND channel=? AND status='vq_hen' AND scheduled_at>=?",
+                                                (pf, ch, hom.strftime("%Y-%m-%d")))}
+        truoc_cu = truoc_moi = None
+        n0 = n
+        for j in js:
+            t = datetime.strptime(j["scheduled_at"], FMT)
+            if truoc_moi is None:
+                ngay = max(t.date(), hom)
+            else:  # giữ nhịp: cùng ngày cũ -> cùng ngày mới, khác ngày -> ngày trống kế tiếp (không bỏ trống ngày nào)
+                ngay = max(t.date(), truoc_moi + timedelta(days=0 if t.date() == truoc_cu else 1))
+            while True:
+                moi = datetime.combine(ngay, t.time())
+                if ngay.strftime("%Y-%m-%d") in co and (truoc_moi is None or ngay != truoc_moi or t.date() != truoc_cu):
+                    ngay += timedelta(days=1)
+                    continue
+                if moi < now:
+                    if ngay == hom and hom.strftime("%Y-%m-%d") not in co:
+                        moi = max(moi, now + timedelta(minutes=3))
+                    else:
+                        ngay += timedelta(days=1)
+                        continue
+                break
+            truoc_cu, truoc_moi = t.date(), ngay
+            if moi.strftime(FMT) != j["scheduled_at"] or j["status"] != "vq_cho":
+                ghi = j.get("result") or ""
+                if j is dau:
+                    ghi = f"Lỡ giờ {t:%H:%M %d/%m} (máy tắt hoặc mở muộn) → tool tự dời sang {moi:%H:%M %d/%m}."
+                    if "bản nháp" in str(j.get("result") or "").lower():
+                        ghi += " Đã có bản nháp trên YouTube."
+                db.update_job(j["id"], status="vq_cho", scheduled_at=moi.strftime(FMT), result=ghi)
+                n += 1
+        if n > n0:
+            log(f"↻ {PF[pf]['ten']} · {ch}: lỡ giờ, đã dời {len(js)} video lùi lại (video đầu sang {datetime.strptime(db.get_job(dau['id'])['scheduled_at'], FMT):%H:%M %d/%m}).")
+    return n
+
+
 def chay_den_gio(S, log=print):
     """Bộ đăng tự động gọi mỗi vòng (mỗi lần làm 1 video).
     Shopee và YouTube: như TikTok, video đã duyệt được tải lên sớm và HẸN GIỜ ngay trên kênh (tới giờ kênh tự đăng)."""
@@ -972,6 +1034,7 @@ def chay_den_gio(S, log=print):
         moc_luot = (now - timedelta(hours=HET_LUOT_GIO)).strftime(FMT)  # kênh hết lượt tải lên trong ngày -> nghỉ vài tiếng rồi thử lại
         het_luot = {(r[0], r[1]) for r in c.execute("SELECT DISTINCT platform, channel FROM jobs WHERE status='vq_cho' AND result LIKE ? AND updated_at>=?",
                                                        (HET_LUOT + "%", moc_luot))}
+    doi_lich_lo(now, log)
     for j in sorted(db.list_jobs(["vq_cho"]), key=lambda x: x.get("scheduled_at") or ""):
         if j.get("platform") not in PF or not j.get("scheduled_at"):
             continue
@@ -981,8 +1044,8 @@ def chay_den_gio(S, log=print):
             continue
         if str(j.get("result") or "").startswith(YT_CHUA_XONG) and str(j.get("updated_at") or "") >= (now - timedelta(minutes=10)).strftime(FMT):
             continue
-        sp_hen = (j["platform"] == "shopee" and t > now + timedelta(minutes=SHOPEE_HEN_SOM)
-                  and t <= now + timedelta(days=SHOPEE_HEN_NGAY) and not str(j.get("result") or "").startswith("Không hẹn được"))
+        sp_hen = (j["platform"] in HEN_NGAY and t > now + timedelta(minutes=SHOPEE_HEN_SOM)
+                  and t <= now + timedelta(days=HEN_NGAY[j["platform"]]) and not str(j.get("result") or "").startswith("Không hẹn được"))
         if sp_hen:
             if (j["platform"], j["channel"]) in hen_loi:
                 continue
@@ -993,14 +1056,13 @@ def chay_den_gio(S, log=print):
             ten = PF[j["platform"]]["ten"]
             if not r["ok"] and "hết lượt tải" in r["loi"]:
                 _cho_luot(j)
+            elif not r["ok"] and YT_CHUA_XONG in r["loi"]:
+                db.update_job(j["id"], status="vq_cho", result=r["loi"])
             elif not r["ok"] and "giờ hẹn" in r["loi"]:  # kênh không nhận giờ hẹn -> để tới giờ đăng thẳng
                 db.update_job(j["id"], status="vq_cho", result=f"Không hẹn được trên {ten}: " + r["loi"] + " → tới giờ tool đăng thẳng.")
             log("  " + (f"✔ đã hẹn trên {ten}" if r["ok"] else "✖ " + r["loi"]))
             return j, r
         if now < t:
-            continue
-        if (now - t).total_seconds() > QUA_HAN_PHUT * 60:
-            db.update_job(j["id"], status="vq_lo", result=f"Lỡ giờ đăng {j['scheduled_at']} (máy tắt hoặc bộ đăng dừng). Bác chọn dời giờ hoặc đăng bù.")
             continue
         with db.conn() as c:
             dem = c.execute("SELECT COUNT(*) FROM jobs WHERE platform=? AND channel=? AND status='vq_xong' AND updated_at LIKE ?",
