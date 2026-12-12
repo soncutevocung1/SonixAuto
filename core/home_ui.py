@@ -433,11 +433,6 @@ def render(S, alive, goto, start, avatar, render_log=None):
                   f'<div class="go">→</div><div class="hd"><div class="ic">{_ic(ico)}</div><div class="n">{title}</div></div>'
                   f'<div class="d">{desc}</div><div class="st"><i></i>{txt}</div></a>')
     st.markdown(f'<div class="hv-zones">{zones}</div>', unsafe_allow_html=True)
-    _hc = st.columns([5, 1.3])
-    _hc[0].caption("Mới dùng hoặc vừa cập nhật? Xem hướng dẫn nhanh từng khu.")
-    if _hc[1].button("Hướng dẫn dùng app", icon=":material/school:", key="hd_mo", width="stretch"):
-        from . import huong_dan
-        huong_dan.mo()
 
     _chart(S)
 

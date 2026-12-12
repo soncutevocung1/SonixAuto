@@ -647,13 +647,6 @@ def sys_controls():
     with st.popover("Lưu ý khi tool đang đăng", icon=":material/help:", width="stretch"):
         st.markdown("Tool đang đăng kênh nào thì **đừng mở trình duyệt của kênh đó** (biểu tượng ngoài màn hình), "
                     "mở trùng là kênh bị dừng.")
-    with st.popover("Tắt hẳn tool", width="stretch"):
-        st.write("Tắt bộ đăng tự động và giao diện. Video đã **hẹn giờ trên TikTok** vẫn tự đăng. "
-                 "Video **chưa tải lên** sẽ không đăng cho tới khi mở lại tool.")
-        if st.button("Tắt luôn", type="primary"):
-            shutdown_all()
-            st.success("Đã tắt. Đóng cửa sổ này. Muốn mở lại: bấm biểu tượng Sonix Auto ngoài màn hình.")
-            st.stop()
 
 
 components.html(ui.theme_script(S), height=0)
@@ -795,16 +788,40 @@ def _goto(key):
 
 _sec = st.session_state["sx_nav"] if st.session_state["sx_nav"] in SEC_TITLES else SEC_HOME
 _alive = runner_alive()
+_rw = st.session_state.get("_rn_want")  # vừa gạt công tắc: bộ đăng cần ít phút mới bật/tắt hẳn, hiện theo ý bác trước
+_shown = _rw[0] if _rw and time.time() - _rw[1] < 100 else _alive
 if _sec == SEC_HOME:
-    _hh = st.columns([7.2, 2.6, 1.5, 1.1], vertical_alignment="center")
+    _hh = st.columns([2.2, 2.5, 1.9, 1.5, 1.4, 1.7, 1.1], vertical_alignment="center")
     _hh[0].markdown(ui.nav_css(_sec), unsafe_allow_html=True)
-    _pc, _ac, _tc = _hh[1], _hh[2], _hh[3]
+    _pc, _ac, _tc = _hh[1], _hh[5], _hh[6]
+    _rv = _hh[2].toggle("Bật bộ đăng" if not _shown else "Bộ đăng: bật", _shown, key=f"top_runner_{int(_shown)}",
+                        help="Gạt sang phải: bật bộ đăng tự động (tới giờ tự đăng, tự hẹn giờ). Gạt về: tắt bộ đăng, "
+                             "app vẫn mở. Video đã hẹn giờ trên kênh vẫn tự đăng.")
+    if _rv != _shown:
+        if _rv:
+            spawn()
+        else:
+            desktop.stop_all()
+        st.session_state["_rn_want"] = (_rv, time.time())
+        st.rerun()
+    with _hh[3].container(key="top_off"), st.popover("Tắt hẳn tool", icon=":material/power_settings_new:", width="stretch"):
+        st.write("Tắt bộ đăng tự động và giao diện. Video đã **hẹn giờ trên kênh** vẫn tự đăng. "
+                 "Video **chưa tải lên** sẽ không đăng cho tới khi mở lại tool.")
+        if st.button("Tắt luôn", type="primary", key="top_off_ok"):
+            shutdown_all()
+            st.success("Đã tắt. Đóng cửa sổ này. Muốn mở lại: bấm biểu tượng Sonix Auto ngoài màn hình.")
+            st.stop()
+    _gc = _hh[4]
 else:  # trong khu làm việc: nút quay lại (hoặc nhấn Esc) + tiêu đề
-    _hh = st.columns([1.5, 4.8, 3.4, 1.5, 1.1], vertical_alignment="center")
+    _hh = st.columns([1.5, 4.6, 3.2, 1.3, 1.5, 1.1], vertical_alignment="center")
     _hh[0].button("Trang chủ", icon=":material/arrow_back:", key="back_home", on_click=_goto, args=(SEC_HOME,),
                   width="stretch", help="Về Trang chủ (phím Esc)")
     _hh[1].markdown(ui.nav_css(_sec) + ui.hero_html(_sec, SEC_TITLES[_sec]), unsafe_allow_html=True)
-    _pc, _ac, _tc = _hh[2], _hh[3], _hh[4]
+    _pc, _gc, _ac, _tc = _hh[2], _hh[3], _hh[4], _hh[5]
+from core import huong_dan
+if _gc.button("Hướng dẫn", icon=":material/school:", key="top_guide", width="stretch",
+              help="Xem hướng dẫn từng khu: làm tối nền, chỉ đúng chỗ cần bấm"):
+    huong_dan.mo()
 with _pc:
     if not _alive and _sec != SEC_HOME:
         _p1, _p2 = st.columns([3, 2], vertical_alignment="center")
@@ -812,7 +829,7 @@ with _pc:
         _p2.button("Bật bộ đăng", icon=":material/play_arrow:", key="top_start", type="primary",
                    on_click=_start_runner, width="stretch")
     else:
-        st.markdown(ui.pill_html(_alive), unsafe_allow_html=True)
+        st.markdown(ui.pill_html(_shown), unsafe_allow_html=True)
 _auto_on = desktop.is_autostart()
 _auto = _ac.toggle("Tự bật khi mở máy", _auto_on, key="top_autostart",
                    help="Bật: mở máy là Sonix Auto tự chạy và mở cửa sổ app: bộ đăng đăng theo lịch, tới giờ tự "
@@ -835,12 +852,11 @@ P.document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;
 var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
 if(P.document.querySelector('[data-baseweb="popover"],[role="dialog"]'))return;
 var b=P.document.querySelector('.st-key-back_home button');if(b)b.click();});})();(function(){var P=window.parent;if(P.__sxTheme)return;P.__sxTheme=true;P.document.addEventListener('click',function(e){var s=e.target.closest&&e.target.closest('.u447-b');if(!s)return;s.setAttribute('aria-checked',String(s.getAttribute('aria-checked')!=='true'));var h=P.document.querySelector('.st-key-top_theme button');if(h)setTimeout(function(){h.click()},650);});})();</script>""", height=0)
+huong_dan.chen(S, _sec)
 sys_alerts()
 if _sec == SEC_HOME:
     from core import home_ui
-    from core import huong_dan
     home_ui.render(S, _alive, _goto, _start_runner, ui.avatar_uri(), render_log)
-    huong_dan.hien(S)
     with st.expander("Hệ thống (giao diện, cách mở, tắt tool)", icon=":material/tune:"):
         sys_controls()
         st.caption(f"Sonix Auto · phiên bản {upd.local_version()}")
