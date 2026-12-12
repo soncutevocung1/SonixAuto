@@ -61,9 +61,20 @@ def dang_nhap(log=print, phut: int = 6) -> bool:
         pg = ctx.pages[0] if ctx.pages else ctx.new_page()
         pg.goto(HOME, wait_until="domcontentloaded", timeout=90000)
         if _co_phien(ctx):
-            log("Douyin đã đăng nhập sẵn.")
             _ghi_trang_thai(True)
-            ctx.close()
+            log("Douyin đã đăng nhập sẵn. Nếu Douyin hiện mã xác nhận thì bác giải trong cửa sổ này, xong đóng cửa sổ "
+                "(tự đóng sau 3 phút).")
+            han = time.time() + 180
+            while time.time() < han:
+                time.sleep(2)
+                try:
+                    pg.title()
+                except Exception:
+                    break
+            try:
+                ctx.close()
+            except Exception:
+                pass
             return True
         log("Cửa sổ Douyin đã mở: bấm nút 登录 (Đăng nhập) góc phải, mở app Douyin trên điện thoại quét mã QR.")
         han = time.time() + phut * 60
@@ -148,9 +159,10 @@ def _la_captcha(pg) -> bool:
     return "验证" in t or "captcha" in pg.url.lower() or "verify" in pg.url.lower()
 
 
-def tim(tu_khoa: str, n: int = 30, log=print, cho_giai: int = 180) -> list:
+def tim(tu_khoa: str, n: int = 30, log=print) -> list:
     """Tìm video Douyin theo từ khóa (tiếng Trung tìm ra nhiều hơn). Cần đã đăng nhập.
-    Gặp mã xác nhận: mở cửa sổ cho bác tự giải, chờ tối đa cho_giai giây."""
+    Chạy ẩn hoàn toàn (không mở cửa sổ). Douyin bắt mã xác nhận thì chờ chút thử lại 1 lần; vẫn bị thì báo bác
+    bấm «Đăng nhập Douyin» (mở cửa sổ để tự giải mã / đăng nhập lại)."""
     from playwright.sync_api import sync_playwright
     url = "https://www.douyin.com/search/" + urllib.parse.quote(tu_khoa) + "?type=video"
     ds = {}
@@ -163,9 +175,13 @@ def tim(tu_khoa: str, n: int = 30, log=print, cho_giai: int = 180) -> list:
         except Exception:
             pass
 
-    for headless in (True, False):
+    bi_chan = False
+    for lan in range(2):
+        if lan:
+            log("Douyin hỏi mã xác nhận, chờ 20 giây rồi thử lại...")
+            time.sleep(20)
         with sync_playwright() as p:
-            ctx = _ctx(p, headless=headless)
+            ctx = _ctx(p, headless=True)
             try:
                 if not _co_phien(ctx):
                     _ghi_trang_thai(False)
@@ -173,16 +189,14 @@ def tim(tu_khoa: str, n: int = 30, log=print, cho_giai: int = 180) -> list:
                 pg = ctx.pages[0] if ctx.pages else ctx.new_page()
                 pg.on("response", on_resp)
                 pg.goto(url, wait_until="domcontentloaded", timeout=90000)
-                han = time.time() + (cho_giai if not headless else 25)
-                if not headless:
-                    log("Douyin hiện mã xác nhận: bác giải trong cửa sổ Chrome vừa mở (kéo mảnh ghép / bấm hình).")
+                han = time.time() + 60
                 dung = 0
+                bi_chan = False
                 while time.time() < han and len(ds) < n:
                     time.sleep(2)
                     if _la_captcha(pg):
-                        if headless:
-                            break
-                        continue
+                        bi_chan = True
+                        break
                     truoc = len(ds)
                     try:
                         pg.mouse.wheel(0, 4000)
@@ -191,14 +205,16 @@ def tim(tu_khoa: str, n: int = 30, log=print, cho_giai: int = 180) -> list:
                     dung = dung + 1 if len(ds) == truoc and ds else 0
                     if dung >= 5:
                         break
-                xong = bool(ds) or not _la_captcha(pg)
             finally:
                 ctx.close()
-        if xong:
-            _ghi_trang_thai(True)
+        if ds or not bi_chan:
             break
     if not ds:
-        raise CanXacNhan("Douyin không trả video (mã xác nhận chưa giải hoặc từ khóa không có kết quả).")
+        if bi_chan:
+            raise CanXacNhan("Douyin bắt giải mã xác nhận: bấm «Đăng nhập Douyin», giải mã (kéo mảnh ghép) trong cửa sổ "
+                             "vừa mở, đóng cửa sổ rồi tìm lại.")
+        raise CanXacNhan("Douyin không trả video cho từ khóa này, thử từ khóa khác.")
+    _ghi_trang_thai(True)
     out = [gon(a) for a in ds.values()]
     log(f"Tìm thấy {len(out)} video cho «{tu_khoa}».")
     return out[:max(n, 1)]

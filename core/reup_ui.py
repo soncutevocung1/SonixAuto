@@ -8,7 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from . import douyin, edit_job, giong, reup, vbee
+from . import douyin, edit_job, reup
 from .config import save_settings
 from .edit_ui import _env, _flags, _job_box, _o_mau
 
@@ -99,7 +99,7 @@ def _douyin_bar():
 def _tim(S):
     c = st.columns(2, gap="large")
     with c[0].container(border=True):
-        st.markdown("**Tìm theo từ khóa** (tool tự đổi sang tiếng Trung, đi tìm và chấm điểm)")
+        st.markdown("**Tìm theo từ khóa** (chạy ẩn: tool tự đổi sang tiếng Trung, đi tìm và chấm điểm)")
         tu = st.text_input("Nội dung cần reup", key="ru_tu", placeholder="vd: bón phân cà phê mùa mưa, trị vàng lá sầu riêng")
         cc = st.columns(2)
         n = cc[0].select_slider("Số video", [10, 20, 30, 40, 60], value=30, key="ru_n")
@@ -320,11 +320,6 @@ def _video_xong(S):
 
 
 # =============================== tab Cài đặt ===============================
-@st.cache_data(ttl=3600, show_spinner=False)
-def _vbee_all():
-    return vbee.danh_sach_giong()
-
-
 def _w(S, key, wkey, widget, *a, **kw):
     """Ô cài đặt tự lưu vào settings."""
     return widget(*a, key=wkey, on_change=_set, args=(S, key, wkey), **kw)
@@ -375,47 +370,11 @@ def _cai_dat(S):
 
 
 def _giong(S):
+    from .edit_ui import _voice_settings
     with st.container(border=True):
-        st.markdown("**Giọng lồng tiếng**")
-        ten = {"vbee": "Vbee (trả phí)", "eleven": "ElevenLabs (trả phí)", "omnivoice": "Giọng của tôi",
-               "mien_phi": "Miễn phí (Microsoft)"}
-        _o_mau("ru_eng")
-        cur = reup.cai(S, "reup_engine")
-        eng = _w(S, "reup_engine", "ru_eng", st.radio, "Giọng", list(ten), index=list(ten).index(cur) if cur in ten else 0,
-                 format_func=ten.get, horizontal=True, label_visibility="collapsed")
-        c = st.columns([3, 1, 2], vertical_alignment="bottom")
-        if eng == "vbee":
-            voices = dict(vbee.VOICES)
-            voices.update(S.get("vbee_voices_extra") or {})
-            voices.update(_vbee_all())
-            cur = S.get("reup_vbee_voice") or S.get("vbee_voice") or vbee.DEFAULT_VOICE
-            voices.setdefault(cur, cur)
-            ks = sorted(voices, key=lambda k: (k not in vbee.VOICES, voices[k]))
-            _w(S, "reup_vbee_voice", "ru_vv", c[0].selectbox, f"Giọng Vbee ({len(ks)} giọng)", ks, index=ks.index(cur),
-               format_func=lambda k: voices[k])
-            with st.popover("Không thấy giọng (vd Thu Huyền)? Thêm theo mã"):
-                st.caption("Một số giọng trên studio Vbee (giọng cao cấp, giọng riêng) không có trong danh sách công "
-                           "khai. Vào studio.vbee.vn, chọn giọng, chép **mã giọng** (voice code) dán vào đây.")
-                code = st.text_input("Mã giọng", key="ru_new_code")
-                nm = st.text_input("Tên hiển thị", key="ru_new_name", placeholder="Thu Huyền")
-                if st.button("Thêm", disabled=not code.strip(), key="ru_new_b"):
-                    ex = S.get("vbee_voices_extra") or {}
-                    ex[code.strip()] = nm.strip() or code.strip()
-                    S["vbee_voices_extra"] = ex
-                    S["reup_vbee_voice"] = code.strip()
-                    save_settings(S)
-                    st.rerun()
-        elif eng == "mien_phi":
-            ks = list(giong.FREE_VOICES)
-            cur = S.get("reup_free_voice") or ks[0]
-            _w(S, "reup_free_voice", "ru_fv", c[0].selectbox, "Giọng miễn phí", ks, index=ks.index(cur) if cur in ks else 0,
-               format_func=giong.FREE_VOICES.get)
-        elif eng == "eleven":
-            c[0].caption("Dùng giọng ElevenLabs đã chọn ở Xưởng Dựng Phim → Giọng đọc.")
-        else:
-            c[0].caption("Dùng giọng của tôi (OmniVoice) đã cài ở Xưởng Dựng Phim. Máy không chạy được thì tự chuyển Vbee.")
-        _w(S, "reup_toc_do", "ru_td", c[1].number_input, "Tốc độ", 0.7, 1.6, float(reup.cai(S, "reup_toc_do")), 0.05)
-        if c[2].button("Nghe thử", icon=":material/volume_up:", width="stretch", key="ru_thu"):
+        st.markdown("**Giọng lồng tiếng** · dùng chung với Xưởng Dựng Phim: đổi ở đây là đổi cả bên đó")
+        _voice_settings(S)
+        if st.button("Nghe thử", icon=":material/volume_up:", key="ru_thu"):
             from . import edit_video
             out = Path(tempfile.gettempdir()) / f"sonix_reup_thu_{int(time.time())}.mp3"
             with st.spinner("Đang đọc thử..."):

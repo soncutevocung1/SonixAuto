@@ -33,9 +33,6 @@ MAC_DINH = {
     "reup_che": "mo",            # mo = làm mờ vùng chữ gốc | dai = che dải màu | khong = để nguyên
     "reup_mau_dai": "#000000",
     "reup_tieng_goc": 0,         # % âm lượng tiếng gốc giữ lại (0 = tắt hẳn)
-    "reup_engine": "vbee",       # vbee | eleven | omnivoice | mien_phi
-    "reup_vbee_voice": "",
-    "reup_toc_do": 1.1,
     "reup_sub_co": 4.0,          # cỡ chữ phụ đề, % chiều cao video
     "reup_sub_mau": "#FFFFFF",
     "reup_sub_vien": "#000000",
@@ -368,20 +365,9 @@ def dich(cau: list, S: dict, chu_de: str = "", log=print) -> list:
 
 # =============================== lồng tiếng ===============================
 def _S_giong(S: dict) -> dict:
-    """Cài đặt giọng riêng của Xưởng Reup đè lên cài đặt giọng chung (để dùng lại bộ lồng tiếng sẵn có)."""
-    S2 = dict(S)
-    S2["edit_voice_engine"] = cai(S, "reup_engine")
-    if S.get("reup_vbee_voice"):
-        S2["vbee_voice"] = S["reup_vbee_voice"]
-    sp = float(cai(S, "reup_toc_do"))
-    S2["vbee_speed"] = sp
-    S2["free_speed"] = sp
-    S2["eleven_speed"] = sp
-    if S.get("reup_free_voice"):
-        S2["free_voice"] = S["reup_free_voice"]
-    if S.get("reup_eleven_voice"):
-        S2["eleven_voice"] = S["reup_eleven_voice"]
-    return S2
+    """Giọng dùng chung với Xưởng Dựng Phim (Vbee / ElevenLabs / Giọng của tôi OmniVoice / miễn phí).
+    Trả bản sao để khi giọng lỗi chỉ đổi sang giọng miễn phí cho video đang làm, không đổi cài đặt."""
+    return dict(S)
 
 
 def _pcm(path, sr=24000):
