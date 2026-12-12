@@ -679,11 +679,24 @@ def run_fb_task(args):
     if args.fb_nhom_tim:  # tìm nhóm gợi ý theo kế hoạch của nick
         from core import fb_nhom
         try:
-            kh = fb_nhom.ke_hoach(args.fb_nhom_tim)
-            uv = fb_nhom.tim_nhom(settings, args.fb_nhom_tim, kh.get("tu_khoa", []), log)[:40]
-            fb_nhom.luu_ke_hoach(args.fb_nhom_tim, ung_vien=uv)
+            from core import tiktok
+            nk = args.fb_nhom_tim
+            kh = fb_nhom.ke_hoach(nk)
+            het = time.time() + 20 * 60
+            while True:  # trình duyệt nick đang bận (rời nhóm, đọc tin nhắn...) -> đợi rảnh rồi tìm
+                try:
+                    fb_nhom.luu_ke_hoach(nk, tim_tt=f"⏳ Đang tìm nhóm (chạy ẩn) từ {datetime.now():%H:%M}, khoảng 1-3 phút...")
+                    uv = fb_nhom.tim_nhom(settings, nk, kh.get("tu_khoa", []), log)[:40]
+                    break
+                except tiktok.BrowserBusy:
+                    if time.time() > het:
+                        raise
+                    fb_nhom.luu_ke_hoach(nk, tim_tt="⏳ Trình duyệt nick đang bận việc khác (rời nhóm / đọc tin nhắn). Tool tự đợi xong rồi tìm...")
+                    time.sleep(20)
+            fb_nhom.luu_ke_hoach(nk, ung_vien=uv, tim_tt=f"✔ Tìm xong lúc {datetime.now():%H:%M}: {len(uv)} nhóm gợi ý.")
             log(f"Tìm thấy {len(uv)} nhóm gợi ý.")
         except Exception as e:
+            fb_nhom.luu_ke_hoach(args.fb_nhom_tim, tim_tt=f"✖ Lỗi tìm nhóm lúc {datetime.now():%H:%M}: {e}")
             log(f"✖ Lỗi tìm nhóm: {type(e).__name__}: {e}")
         return
     if args.fb_nhom_vao:  # mã việc xin vào nhóm

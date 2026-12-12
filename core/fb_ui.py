@@ -972,10 +972,16 @@ def _muc_tieu_nhom(S, nm):
                 with st.spinner("AI đang lập từ khóa tìm nhóm..."):
                     tk = fb_nhom.tao_tu_khoa(S, mo_ta)
                 fb_nhom.luu_ke_hoach(nm, mo_ta=mo_ta, tu_khoa=tk, bat=bat, moi_ngay=int(moi), ung_vien=[], sau=0)
-            t0 = time.time()
+            fb_nhom.luu_ke_hoach(nm, tim_tt="⏳ Đang mở tìm nhóm...")
             _spawn(["--fb-nhom-tim", nm])
-            with st.spinner("Đang tìm nhóm (ẩn), khoảng 1-2 phút..."):
-                _wait_file(fb_nhom.FILE, t0, secs=240)
+            st.session_state[f"fbg_dangtim_{k}"] = time.time()
+            st.rerun()
+        tt_tim = str(kh.get("tim_tt") or "")
+        dang = tt_tim.startswith("⏳") and time.time() - st.session_state.get(f"fbg_dangtim_{k}", time.time()) < 25 * 60
+        if tt_tim:
+            (st.info if dang else st.error if tt_tim.startswith("✖") else st.success)(tt_tim)
+        if st.session_state.get(f"fbg_dangtim_{k}") and not dang:  # vừa tìm xong -> cập nhật cả trang 1 lần
+            st.session_state.pop(f"fbg_dangtim_{k}", None)
             st.rerun()
         if kh.get("tu_khoa"):
             st.caption("Từ khóa đang dùng: " + ", ".join(kh["tu_khoa"]))
@@ -1017,7 +1023,7 @@ def _groups_box(S, nm):
         st.caption("Số nhóm xin vào 7 ngày gần nhất")
         st.bar_chart(pd.DataFrame({"Nhóm xin vào": [n for _, n in tr]}, index=[d for d, _ in tr]), height=140)
     # ---- mục tiêu + tự tìm và xin vào theo mô tả (fragment: không làm mờ phần dưới)
-    st.fragment(_muc_tieu_nhom)(S, nm)
+    st.fragment(_muc_tieu_nhom, run_every=5 if st.session_state.get(f"fbg_dangtim_{k}") else None)(S, nm)
     if tt["cho"] or tt["da_vao"]:
         with st.expander(f"📋 Nhóm đã xin vào ({len(tt['cho'])} chờ duyệt)"):
             for x in tt["cho"][::-1]:
