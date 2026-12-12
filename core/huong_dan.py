@@ -14,6 +14,7 @@ import streamlit.components.v1 as components
 from .config import save_settings
 
 HD_VER = "2026-12-kho"
+BAN = 2  # tăng mỗi lần sửa file này: app đang chạy thấy số khác thì tự nạp lại, khỏi tắt app
 TABS = '[role="tablist"]||.sx-hero'  # "||": thử lần lượt, khu chưa có tab (chưa thêm tài khoản) thì chỉ biển tên khu
 
 # go: khu cần mở ("" = ở đâu cũng được) · sel: chỗ cần chiếu sáng ("" = giữa màn hình) · t: tiêu đề · b: làm thế nào · c: chú ý
